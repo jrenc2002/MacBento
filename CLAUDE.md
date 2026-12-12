@@ -7,6 +7,7 @@ Sources/ - 应用实现与系统桥接，按显示能力分区。
 Tests/ - 独立验证显示模式、配置和硬件协议。
 </directory>
 <config>
+Package.swift - 定义应用、虚拟屏桥接和单元测试三个构建目标。
 README.md - 说明平台、功能边界和使用方法。
 LICENSE - MIT 开源条款。
 .gitignore - 排除本地编译结果、签名和机密文件。
