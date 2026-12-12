@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CoreAudioOutput 提供系统属性。SoftwareAudioRack 按设备保存用户选择的音效。
- * [OUTPUT]: 提供 AudioController.shared，供音量快捷键、菜单与声音面板共用
+ * [OUTPUT]: AudioController.shared 为快捷键、菜单与声音面板共享设备清单和当前读数。
  * [POS]: 主音量跟随默认输出。软件会话留在原设备，身份变化时停止。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -123,6 +123,16 @@ final class AudioController: ObservableObject {
             AudioObservation(property) { [weak self] in self?.refresh() }
         }
         refresh()
+    }
+
+    // MARK: - 首次加载已经枚举设备。仅在系统通知不可用或默认输出改变时重新发现设备。
+    func prepareForDisplay() {
+        guard systemObservers.count == 2, outputID != kAudioObjectUnknown,
+              outputs.contains(where: { $0.id == outputID }), defaultOutput.word == outputID else {
+            refresh()
+            return
+        }
+        readControls(outputID)
     }
 
     func refresh() {

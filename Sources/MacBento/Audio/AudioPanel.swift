@@ -1,5 +1,5 @@
 /**
- * [INPUT]: AudioController 提供默认输出和音量来源。SoftwareAudioRack 按设备保存独立音效。
+ * [INPUT]: AudioController 复用设备清单并刷新当前读数。SoftwareAudioRack 按设备保存独立音效。
  * [OUTPUT]: AudioPanel 切换系统输出，调整主音量，打开指定设备的调音面板。
  * [POS]: 系统输出与调音目标分开选择。查看或编辑音效不会启动系统音频流。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -96,7 +96,7 @@ struct AudioPanel: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { audio.refresh() }
+        .onAppear { audio.prepareForDisplay() }
         .onChange(of: audio.outputs) {
             if let tuning, !audio.outputs.contains(where: { audio.rack(for: $0) === tuning }) { self.tuning = nil }
         }

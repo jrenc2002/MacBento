@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 提供活动屏与模式试用。音量和颜色控制器发布变化。打开时读取一次电量。
+ * [INPUT]: Workspace 提供活动屏与模式试用。复用系统通知更新的音频清单。打开时读取一次电量。
  * [OUTPUT]: QuickMenu 根据实测背光和软件亮度显示组合滑块。按需打开工具页。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -91,7 +91,7 @@ final class QuickMenu: NSViewController {
             buildDisplayRows()
             show(screen)
         }
-        audio.refresh()
+        audio.prepareForDisplay()
         volume.slider.target = self
         volume.slider.action = #selector(changeVolume)
         soundIssue.textColor = .systemOrange

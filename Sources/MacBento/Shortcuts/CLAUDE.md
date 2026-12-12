@@ -5,7 +5,7 @@
 - ScreenShortcut.swift 在指针屏的可用模式间循环收藏。切换 HiDPI 保持桌面尺寸，调刷新率保持渲染尺寸。睡眠针对所有显示器。
 - ShortcutKey.swift 将物理按键和修饰键转换为 Carbon 热键。以稳定动作名区分内屏、通用亮度、分屏和截录屏，按键码判重。
 - ShortcutController.swift 启动判断兼容旧版空集合。删除最后一项时清除绑定偏好。工作区启动时在主线程注册全局快捷键并注入动作。只在录入期间监听本地按键。
-- ShortcutFeedback.swift 在指针所在屏幕复用一个无焦点浮窗。连续操作会延长提示时间。
+- ShortcutFeedback.swift 连按时复用无焦点浮窗。隐藏时释放面板、托管视图和任务。
 - ShortcutsPanel.swift 保存亮度键目标。焦点模式按需展示授权入口。筛选快捷键并显示冲突，通过 SMAppService 配置登录启动。
 
 [亮度快捷键目标](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/target-displays/)不影响显示模式键。默认沿用鼠标指针。

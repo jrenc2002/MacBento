@@ -7,8 +7,8 @@ SoftwareAudioRack.swift: 每个输出只接管本次启动成功的会话。启�
 AudioProfile.swift: 按稳定标识保存用户参数。把音量曲线、双组均衡器和动态调节合成 AudioDSP 参数，排除样本和授权状态。
 AudioRouting.swift: 分开选择音量与静音来源。软件会话失败时保留选择，避免改写未选中的设备控制。
 VolumeMapping.swift: 分段换算硬件和软件音量。重叠区以切换点为中心。硬件读数与软件位置不匹配时返回未知。
-AudioController.swift: 默认设备决定菜单和按键的目标。软件会话保留在原设备，设备标识失效时停止。
-AudioPanel.swift: 分开系统默认输出和调音目标。显示主音量来源、可选的分量滑块和独立的设备状态。
+AudioController.swift: 菜单与面板复用系统通知更新的设备清单。默认输出改变或通知缺失时重读。设备标识失效时停止原会话。
+AudioPanel.swift: 打开时按需读取当前音量。分开系统默认输出和调音目标。显示主音量来源、可选的分量滑块和独立的设备状态。
 AudioMixer.swift: 在用户确认后启停会话。切换音量来源与组合参数。只有电平页可见时读取计量。
 AudioTuningControls.swift: 通过共用数值控件调节声道、双组均衡器、滤波与动态参数。隐藏时保留设置。
 

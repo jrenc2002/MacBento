@@ -1,7 +1,7 @@
 /**
  * [INPUT]: ShortcutController 给出图标、动作名称和可选读数。
  * [OUTPUT]: ShortcutFeedback 在指针所在屏幕短暂显示读数。
- * [POS]: Shortcuts 唯一的浮窗。复用无焦点面板，连续操作时只更新最后一次读数。
+ * [POS]: Shortcuts 唯一的浮窗。连按时复用无焦点面板。隐藏时释放计时任务、面板和托管视图。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -30,15 +30,18 @@ final class ShortcutFeedback {
                                       y: bounds.minY + bounds.height * 0.12))
         window.orderFrontRegardless()
         dismissal?.cancel()
-        dismissal = Task { [weak window] in
+        dismissal = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(1.4)) } catch { return }
-            window?.orderOut(nil)
+            self?.hide()
         }
     }
 
     func hide() {
         dismissal?.cancel()
+        dismissal = nil
         panel?.orderOut(nil)
+        panel?.contentView = nil
+        panel = nil
     }
 
     private func makePanel() -> NSPanel {
