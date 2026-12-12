@@ -27,6 +27,6 @@
 - DisplayApp.swift 分派无窗口命令，按需创建并释放主窗口，退出时还原临时显示状态。
 - [Interface/](Interface/CLAUDE.md) 侧栏和首页共用可搜索的工具索引。定义单屏概览与跨窗口共享状态。
 
-- [Commands/](Commands/CLAUDE.md) 命令行支持系统色彩、单屏硬件读写和模式切换。本地 MCP 仅接收只读查询。
+- [Commands/](Commands/CLAUDE.md) 命令行支持系统色彩、单屏硬件读写和模式切换。可查询缩放目标并导出 XML。本地 MCP 仅接收只读查询。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

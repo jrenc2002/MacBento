@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 接收去掉可执行文件路径的参数，分派合盖诊断、ColorSync 配置、系统色彩与单屏命令。
- * [OUTPUT]: DisplayCommand.run 输出命令结果，区分模式读回确认和硬件指令发送。错误单独送到标准错误。
- * [POS]: 无窗口入口。单屏写入与系统色彩命令分开解析，MCP 路径只使用查询。
+ * [INPUT]: 从去掉可执行路径的参数区分单屏命令、缩放预览、合盖诊断、色彩与 MCP。
+ * [OUTPUT]: DisplayCommand.run 保留缩放文件的原始 XML。错误单独送到标准错误。
+ * [POS]: 无窗口入口。只有本地命令行读取缩放方案。MCP 路径只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -14,6 +14,7 @@ enum CommandAction: Equatable {
     case request(DisplayRequest)
     case systemColor(SystemColorCommand)
     case lid(LidCommand)
+    case scaling(DisplayTarget, String?)
 
     init?(_ args: [String]) {
         let operation = args.first == "--cli" ? Array(args.dropFirst()) : args
@@ -25,6 +26,10 @@ enum CommandAction: Equatable {
             self = .server
         } else if args == ["--cli", "lid"] {
             self = .lid(.report)
+        } else if args.starts(with: ["--cli", "scaling"]) {
+            guard (3...4).contains(args.count),
+                  args.dropFirst(2).allSatisfy({ !$0.isEmpty && !$0.hasPrefix("-") }) else { return nil }
+            self = .scaling(args[2] == "main" ? .main : .script(args[2]), args.count == 4 ? args[3] : nil)
         } else if let query = LidCommand(operation) {
             self = .lid(query)
         } else if operation.count == 2, operation[0] == "get",
@@ -68,6 +73,8 @@ enum DisplayCommand {
       --cli lid                                   合盖诊断 JSON / Lid diagnostic JSON
       get -lidAngle -lidClosed                    铰链角度和合盖状态 / Hinge degrees and lid state
       --cli modes DISPLAY                         显示模式 / List modes
+      --cli scaling DISPLAY                       缩放目标 JSON / Scaling target JSON
+      --cli scaling DISPLAY PLAN.json             只输出 XML，不安装 / Export XML to stdout only
       --cli hardware DISPLAY                      硬件读数 / Read hardware controls
       --cli edid DISPLAY                          识别数据 / Read EDID (Base64)
       --cli read DISPLAY KEY [KEY ...]            按顺序读取属性 / Read properties in order
@@ -99,8 +106,8 @@ enum DisplayCommand {
       --help                                      帮助 / Help
 
     DISPLAY 使用 list 返回的编号或 UUID。Use an ID or UUID from list.
-    read 另支持 main。get 默认选主屏。set 必须指定唯一目标。
-    read also accepts main. get defaults to the main screen. set requires a unique target.
+    read 和 scaling 另支持 main。get 默认选主屏。set 必须指定唯一目标。
+    read and scaling accept main. get defaults to the main screen. set requires a unique target.
     组合条件取交集。偏移量使用所选量程。
     Selectors intersect. Offset values use the chosen range.
     输入源使用十进制 DDC 编号。切换会中断画面。
@@ -130,6 +137,9 @@ enum DisplayCommand {
                 try await DisplayMCP().serve()
             case .lid(let query):
                 print(try query.output(LidReading.read()))
+            case .scaling(let target, let path):
+                let data = try ScalingCommand.execute(target, path: path)
+                try FileHandle.standardOutput.write(contentsOf: data)
             case .systemColor(let command):
                 print(try await command.execute())
             case .request(let request):

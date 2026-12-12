@@ -1,13 +1,93 @@
 /**
- * [INPUT]: 模拟模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
- * [OUTPUT]: 验证模式精确匹配与回退、合盖诊断、选屏唯一性、色彩、量程和 MCP 只读约束。
- * [POS]: Commands 回归。模拟失效编号与系统仍保留的内建屏，测试不改动硬件。
+ * [INPUT]: 模拟缩放目标、方案文件、模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
+ * [OUTPUT]: 验证缩放导出、模式匹配与回退、合盖诊断、选屏唯一性、色彩、量程和 MCP 只读约束。
+ * [POS]: Commands 回归。缩放测试在内存中核对 XML，不安装配置或改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
 @testable import MacBento
 
 final class CommandTests: XCTestCase {
+    func testScalingAcceptsOneDesktopAndNoInstallationFlags() {
+        XCTAssertEqual(CommandAction(["--cli", "scaling", "main"]), .scaling(.main, nil))
+        XCTAssertEqual(CommandAction(["--cli", "scaling", "2"]), .scaling(.script("2"), nil))
+        XCTAssertEqual(CommandAction(["--cli", "scaling", "ABCD", "My Plan.json"]),
+                       .scaling(.script("ABCD"), "My Plan.json"))
+        for args in [[], [""], ["main", ""], ["main", "--install"], ["2", "plan.json", "out.plist"]] {
+            XCTAssertNil(CommandAction(["--cli", "scaling"] + args))
+        }
+        XCTAssertNil(CommandAction(["scaling", "main"]))
+        XCTAssertNil(CommandAction(["--mcp", "scaling", "main", "plan.json"]))
+        XCTAssertNil(DisplayQuery(rawValue: "scaling"))
+    }
+
+    private func scalingTarget(native: DisplayOverride.Size? = nil) -> ScalingTarget {
+        ScalingTarget(model: .init(vendor: 0x610, product: 0x3a), native: native, rotated: true,
+                      matchingNames: ["Other Desk"])
+    }
+
+    func testScalingReportKeepsUnrotatedNativeAndUnknownValues() throws {
+        let mode = DisplayMode(width: 720, height: 1280, pixelWidth: 1440, pixelHeight: 2560, milliHz: 60_000)
+        let screen = DisplayInfo(id: 2, uuid: "Desk", name: "Screen", builtIn: false,
+                                 primary: true, current: mode, modes: [mode])
+        func report(_ target: ScalingTarget) throws -> [String: Any] {
+            let data = try ScalingCommand.report(target, display: screen)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+        let target = scalingTarget(native: .init(width: 3840, height: 2160))
+        let values = try report(target)
+        XCTAssertEqual(values["displayID"] as? Int, 2)
+        XCTAssertEqual(values["name"] as? String, "Screen")
+        XCTAssertEqual(values["native"] as? String, "3840x2160")
+        XCTAssertEqual(values["rotated"] as? Bool, true)
+        XCTAssertEqual(values["vendor"] as? Int, 0x610)
+        XCTAssertEqual(values["product"] as? Int, 0x3a)
+        XCTAssertEqual(values["matchingNames"] as? [String], ["Other Desk"])
+        XCTAssertEqual(values["installPath"] as? String, target.model.installURL.path)
+        XCTAssertTrue(try report(scalingTarget())["native"] is NSNull)
+    }
+
+    func testScalingExportCombinesFlexibleAndCustomSizesInXML() throws {
+        let json = """
+        {"flexible":true,"minimum":"1280x720","maximum":"1920x1080","step":320,
+         "custom":["1280x720","2048x1152"],"includeStandard":false,"name":" Desk "}
+        """
+        let target = scalingTarget(native: .init(width: 3840, height: 2160))
+        let data = try ScalingCommand.export(Data(json.utf8), for: target)
+        var format: PropertyListSerialization.PropertyListFormat = .binary
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: &format) as? [String: Any])
+        XCTAssertEqual(format, .xml)
+        XCTAssertEqual(plist["DisplayProductName"] as? String, "Desk")
+        XCTAssertEqual(plist["DisplayVendorID"] as? Int, 0x610)
+        XCTAssertEqual(plist["DisplayProductID"] as? Int, 0x3a)
+        XCTAssertNil(plist["IODisplayEDID"])
+        let expected = try [1280, 1600, 1920, 2048].map { width in
+            try XCTUnwrap(DisplayOverride.Size(width: width, height: width * 9 / 16)).encoded(as: .highDensity)
+        }
+        XCTAssertEqual(plist["scale-resolutions"] as? [Data], expected)
+    }
+
+    func testScalingPlanAcceptsManualPanelOrCustomSizesWithoutNative() throws {
+        for json in [#"{"flexible":true,"panel":"1920x1080","step":640}"#, #"{"custom":["1280x720"]}"#] {
+            let data = try ScalingCommand.export(Data(json.utf8), for: scalingTarget())
+            let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+            let modes = try XCTUnwrap(plist["scale-resolutions"] as? [Data])
+            XCTAssertEqual(modes.count, json.contains("flexible") ? 6 : 2)
+        }
+    }
+
+    func testScalingFileRejectsInvalidOrIgnoredFieldsBeforeExport() {
+        for json in [
+            "{", "[]", "{}", #"{"flexible":true}"#, #"{"name":"Desk","step":32}"#,
+            #"{"name":"Desk","includeStandard":1}"#, #"{"name":"Desk","vendor":1}"#,
+            #"{"custom":["1280x720","0x720"]}"#, #"{"custom":["3000000000x800"]}"#,
+            #"{"name":"Desk","custom":[{"width":"800","height":"600"}]}"#,
+            #"{"flexible":true,"panel":"3840x2160","step":1}"#
+        ] {
+            XCTAssertThrowsError(try ScalingCommand.export(Data(json.utf8), for: scalingTarget()), json)
+        }
+    }
+
     func testLidQueriesAreGlobalAndReadOnly() {
         XCTAssertNotNil(CommandAction(["--cli", "lid"]))
         XCTAssertNotNil(CommandAction(["get", "-lidAngle", "-lidClosed"]))

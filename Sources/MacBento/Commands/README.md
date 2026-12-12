@@ -22,9 +22,61 @@ Replace `DISPLAY` with an ID or UUID from `--cli list`. IDs can change after rec
 | `--cli lid` | 合盖诊断 JSON / Lid diagnostic JSON |
 | `--cli resolution` | 主屏逻辑分辨率 / Main screen logical resolution |
 | `--cli modes DISPLAY` | 模式数组，刷新率单位为毫赫兹 / JSON array of modes with millihertz refresh rates |
+| `--cli scaling DISPLAY` | 缩放目标 JSON，可用 `main` 选主屏 / Scaling target JSON, accepts `main` |
+| `--cli scaling DISPLAY PLAN.json` | 只向标准输出写覆盖文件 XML / Display override XML on stdout only |
 | `--cli hardware DISPLAY` | 硬件读数 JSON，百分数为 0–100。缺失值省略 / Hardware JSON with percentages from 0 to 100. Unknown values are omitted |
 | `--cli edid DISPLAY` | 含 Base64 字段的 JSON 对象 / JSON object with a `base64` field |
 | `--cli read DISPLAY KEY [KEY ...]` | 接受下表属性，亦可用 `main` 选主屏。按顺序用逗号分隔 / Accepts the properties below and `main` for the primary screen. Outputs values in order, separated by commas |
+
+## 缩放预览 / Scaling preview
+
+先选一台活动的直连屏。镜像、虚拟屏或无法核实的连接会报错。
+使用方案文件时，命令读取同一屏幕的型号并输出 XML。它不会安装文件、请求管理员权限或切换模式。MCP 不读取方案文件。
+
+Choose one active, directly connected display. Mirroring, virtual screens and unverified connections return an error.
+With a plan file, the command uses that display’s model to generate XML on stdout.
+It never installs the file, requests administrator privileges or switches modes. MCP cannot read plans.
+
+```sh
+"$MACBENTO" --cli scaling main
+"$MACBENTO" --cli scaling main plan.json
+```
+
+查询结果包含 `displayID`、`name`、十进制厂商和产品编号 `vendor`、`product`。
+`native` 是面板未旋转时的像素尺寸，如 `3840x2160`。读数不唯一时返回 `null`。
+`rotated` 表示屏幕旋转了 90° 或 270°。
+`matchingNames` 列出其他符合条件的同型号桌面。
+同型号共用目标路径 `installPath`。路径不代表文件已经存在。
+
+The report includes `displayID`, `name` and decimal `vendor` and `product` IDs.
+`native` is the unrotated panel size in pixels, such as `3840x2160`, or `null` without a unique reading.
+`rotated` indicates a 90° or 270° rotation. `matchingNames` lists other eligible desktops of the same model.
+All displays of that model share `installPath`. The path does not indicate whether the file exists.
+
+将下列方案保存为 `plan.json`。尺寸按未旋转的方向填写。
+Save this example as `plan.json`. Enter all sizes in the unrotated orientation.
+
+```json
+{
+  "flexible": true,
+  "minimum": "1280x720",
+  "maximum": "1920x1080",
+  "step": 320,
+  "custom": ["2048x1152"],
+  "includeStandard": false,
+  "name": "Desk"
+}
+```
+
+- `flexible` 默认关闭。开启后，按面板宽高比生成逻辑尺寸。若 `native` 为 `null`，加上实际像素尺寸，如 `"panel": "3840x2160"`。
+- `minimum` 和 `maximum` 限定逻辑宽高。`step` 是宽度步长，默认 32。默认宽度从面板宽度的三分之一到全宽。区间须容纳至少两个尺寸。
+- `custom` 可独立使用，如 `{"custom":["1280x720"]}`。合并去重后最多 256 个尺寸。
+- 每个尺寸都请求 HiDPI。`includeStandard` 默认也请求标准模式。`name` 可选，最多 128 个字符。只填名称也能导出。XML 不含 EDID，导出成功不代表系统支持所请求的模式。
+
+- `flexible` defaults to off. Enable it to generate logical sizes at the panel aspect ratio. If `native` is `null`, supply the actual pixel dimensions, for example `"panel": "3840x2160"`.
+- `minimum` and `maximum` bound logical width and height. The width increment `step` defaults to 32. The default range spans one third to the full panel width. It must fit at least two sizes.
+- `custom` also works alone, for example `{"custom":["1280x720"]}`. The combined list allows up to 256 unique sizes.
+- Every size requests HiDPI. `includeStandard` adds standard modes by default. The optional `name` accepts up to 128 characters and works alone. The XML omits EDID. Exporting a request does not confirm macOS supports the mode.
 
 ## 合盖诊断 / Lid diagnostics
 

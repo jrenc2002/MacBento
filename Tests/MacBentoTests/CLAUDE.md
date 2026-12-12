@@ -30,6 +30,6 @@
 
 - NetworkTests.swift 验证私网地址和协议请求。
 
-- CommandTests.swift 验证模式组合与回退、屏盖读数、选屏交集、单屏写入、色彩命令和本地 MCP 只读边界。
+- CommandTests.swift 验证缩放目标 JSON 与离线 XML、模式组合与回退、屏盖读数、选屏交集、单屏写入、色彩命令和本地 MCP 只读边界。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
