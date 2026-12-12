@@ -6,7 +6,7 @@ Swift 5.9 + SwiftUI + AppKit + CoreGraphics + CryptoKit + Core Audio + C
 Sources/ - 原生界面与设备控制。单独编译虚拟屏桥接和实时音频。
 Tests/ - 独立验证显示模式、配置和硬件协议。
 Packaging/ - 绘制 MacBento 图标，组装并验证 macOS 程序包。
-Benchmarks/ - 同步采样两个主进程的 CPU、内存、唤醒和磁盘读写。
+Benchmarks/ - 同步采样主进程资源与分辨率查询时间。独立测量离线双声道渲染。
 </directory>
 <config>
 Package.swift - 定义 MacBento、VirtualBridge、AudioDSP 和 MacBentoTests 四个构建目标。
