@@ -7,7 +7,7 @@
 - [Power/](Power/CLAUDE.md) 按需读取内建电池与系统热状态。详情页随电源通知更新，菜单只取一次快照。
 - [Activity/](Activity/CLAUDE.md) 只为可见的活动监控页采集进程、整机内存和网络读数。隐藏后清空快照。向铰链角度行和 HDR 检测提供窗口可见性。
 - [Capture/](Capture/CLAUDE.md) 关闭菜单并暂时隐藏主窗口后调用系统截屏工具。仅无声录屏期间提供停止按钮。
-- [TextScan/](TextScan/CLAUDE.md) 仅在用户选图或点击粘贴时读取图片。校正方向后在后台识别文字和二维码。也可在本机生成二维码。离开页面即取消并释放结果。
+- [TextScan/](TextScan/CLAUDE.md) 提供纯文本整理、图片文字识别和二维码。仅在主动粘贴时读取剪贴板。离页取消任务并释放结果。
 
 - [Displays/](Displays/CLAUDE.md) 枚举显示器、模式与缩放基准。窗口和菜单共用档位与比例。
 - [Groups/](Groups/CLAUDE.md) 按在线条件与调节来源同步多屏，匹配界面物理尺寸。

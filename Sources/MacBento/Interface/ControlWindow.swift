@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供屏幕与选择，ToolGroup 给侧栏和工具首页提供同一份目录。
- * [OUTPUT]: ControlWindow 按选中入口挂载常用工具、单屏控制或跨屏工具。分开现有模式与灵活缩放配置。
+ * [OUTPUT]: ControlWindow 按选择挂载工具和显示器页面。纯文本编辑状态由该页持有，切页时释放。
  * [POS]: 详情视图随设备身份重建，防止在切屏时沿用上一台设备的滑块状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -60,6 +60,7 @@ struct ControlWindow: View {
         case .activity: ActivityPanel().navigationTitle("活动监控")
         case .capture: CapturePanel().navigationTitle("截屏与录屏")
         case .textScan: TextScanPanel().navigationTitle("图片转文字")
+        case .plainText: PlainTextPanel().navigationTitle("纯文本工具")
         case .qrCode: QRCodePanel().navigationTitle("二维码")
         case .screen(let id):
             if let screen = workspace.screens.first(where: { $0.id == id }) {

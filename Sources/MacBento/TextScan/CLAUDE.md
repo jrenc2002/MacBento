@@ -1,6 +1,8 @@
 # TextScan/
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
+- PlainTextPanel.swift 分开展示原文与只读预览。输入停顿 150 毫秒后启动转换，离页取消并清空。
+- PlainTextActions.swift 按完整字符和原始行尾转换。只允许当前版本预览写入纯文本剪贴板。
 - ScanImagePicker.swift 文字与二维码共用选图和粘贴按钮。只接受用户选择的图片或明确粘贴的图片字节。
 - TextScanner.swift 读取首帧，按方向校正并限制识别尺寸。文字和二维码共用后台 Vision 请求与取消逻辑。
 - TextScanPanel.swift 用可编辑文本框展示识别结果。取消或失败时保留原文，离开页面后清空。

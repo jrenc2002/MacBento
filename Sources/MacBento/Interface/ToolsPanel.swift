@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页。ToolsPanel 展示搜索结果或可复制的计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分纯文本与图片识别。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -38,6 +38,8 @@ struct ToolGroup: Identifiable {
                       "capture screenshot recording 截图 录制 录像 倒计时 剪贴板"),
             ToolEntry(.textScan, "图片转文字", "识别中英文", "text.viewfinder", .teal,
                       "OCR 图片识别 截图 文字 中英文 剪贴板 text recognition"),
+            ToolEntry(.plainText, "纯文本工具", "清格式、去重与合并", "textformat", .cyan,
+                      "剪贴板 清除格式 去空格 去重 空行 断行 大小写 字数 行数 格式转换 plain text clipboard"),
             ToolEntry(.pixel, "屏幕取色", "采集与转换色值", "eyedropper", .pink,
                       "HEX RGB HSL 颜色 转换 color picker 吸管"),
             ToolEntry(.qrCode, "二维码", "生成或从图片识别", "qrcode", .indigo,

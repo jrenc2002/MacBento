@@ -1,6 +1,6 @@
 /**
  * [INPUT]: NSStatusItem 区分左右键和 Control 点击。用户操作时才向应用委托取得工作区。
- * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键显示电量并分发分屏、截屏、录屏、二维码与导航动作。
+ * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键显示电量并分发分屏、截录屏、文本和二维码动作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             menu.addItem(withTitle: "快速启动", action: #selector(launcher), keyEquivalent: "").target = self
             menu.addItem(withTitle: "屏幕取色", action: #selector(pixel), keyEquivalent: "").target = self
             menu.addItem(withTitle: "图片转文字", action: #selector(textScan), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "纯文本工具", action: #selector(plainText), keyEquivalent: "").target = self
             menu.addItem(withTitle: "二维码", action: #selector(qrCode), keyEquivalent: "").target = self
             let capture = menu.addItem(withTitle: "截屏与录屏", action: nil, keyEquivalent: "")
             let captureMenu = NSMenu(title: capture.title)
@@ -104,6 +105,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     @objc private func launcher() { workspace.show(.launcher) }
     @objc private func pixel() { workspace.show(.pixel) }
     @objc private func textScan() { workspace.show(.textScan) }
+    @objc private func plainText() { workspace.show(.plainText) }
     @objc private func qrCode() { workspace.show(.qrCode) }
     @objc private func captures() { workspace.show(.capture) }
     @objc private func power() { workspace.show(.battery) }

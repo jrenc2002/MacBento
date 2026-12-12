@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证合盖独立启动与接管、工具搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证合盖独立启动与接管、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -101,13 +101,16 @@ final class MenuTests: XCTestCase {
         func found(_ text: String) -> [Page] {
             groups.compactMap { $0.matching(text) }.flatMap(\.entries).map(\.id)
         }
-        XCTAssertEqual(found(""), [.tiling, .launcher, .capture, .textScan, .pixel, .qrCode,
+        XCTAssertEqual(found(""), [.tiling, .launcher, .capture, .textScan, .plainText, .pixel, .qrCode,
                                    .layout, .groups, .virtual, .stream, .battery, .activity, .audio, .network, .shortcuts])
         XCTAssertEqual(found("活动监视器 内存"), [.activity])
         XCTAssertEqual(found("CPU 进程"), [.activity])
         XCTAssertEqual(found("截屏"), [.capture])
         XCTAssertEqual(found("录屏"), [.capture])
         XCTAssertEqual(found("图片 OCR"), [.textScan])
+        XCTAssertEqual(found("去重 空行"), [.plainText])
+        XCTAssertEqual(found("plain text"), [.plainText])
+        XCTAssertEqual(found("计算器"), [.launcher])
         XCTAssertEqual(found("二维码 PNG"), [.qrCode])
         XCTAssertEqual(found("QR 识别"), [.qrCode])
         XCTAssertEqual(found("电量 监控"), [.battery])

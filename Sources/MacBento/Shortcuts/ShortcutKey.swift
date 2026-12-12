@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 复用标准动作的选屏与方向。ShortcutKey 区分录入命令和可注册按键，核对系统和菜单冲突。
+ * [OUTPUT]: ShortcutAction 提供纯文本等入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
  * [POS]: Shortcuts 的值类型边界。按物理键码识别功能键。录入命令不改变原有存档字段。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,6 +23,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case combinedUp, combinedDown
     case fineBrighter, fineDimmer, fineVolumeUp, fineVolumeDown
     case fineBacklightUp, fineBacklightDown, finePanelUp, finePanelDown, fineCombinedUp, fineCombinedDown
+    case openPlainText
 
     var windowTile: WindowTile? { WindowTile(rawValue: rawValue) }
     var captureAction: CaptureAction? { CaptureAction(rawValue: rawValue) }
@@ -88,6 +89,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .openCapture: "打开截屏与录屏"
         case .openTextScan: "打开图片转文字"
         case .openQRCode: "打开二维码"
+        case .openPlainText: "打开纯文本工具"
         default:
             if let windowTile { "分屏 · " + windowTile.title }
             else if let captureAction { (captureAction.recording ? "录屏 · " : "截屏 · ") + captureAction.title }

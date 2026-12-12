@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，模式跟随指针。
- * [OUTPUT]: Workspace 按后台任务决定启动时机。复用标准键和微调键的亮度、音量与提示路径。逐屏核实组合亮度。
+ * [OUTPUT]: Workspace 按后台任务决定启动时机，分发工具入口与调节键。纯文本动作只打开页面，不读取剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,7 +10,7 @@ import Combine
 enum Page: Hashable {
     case tools, screen(CGDirectDisplayID)
     case layout, groups, virtual, stream, audio, shortcuts, network
-    case tiling, launcher, pixel, battery, capture, textScan, qrCode, activity
+    case tiling, launcher, pixel, battery, capture, textScan, qrCode, activity, plainText
 }
 
 @MainActor
@@ -260,6 +260,7 @@ final class Workspace: ObservableObject {
         case .openBattery: show(.battery)
         case .openActivity: show(.activity)
         case .openTextScan: show(.textScan)
+        case .openPlainText: show(.plainText)
         case .openQRCode: show(.qrCode)
         case .openCapture: show(.capture)
         case .restore:
