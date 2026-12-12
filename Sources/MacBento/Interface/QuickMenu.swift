@@ -1,15 +1,38 @@
 /**
- * [INPUT]: Workspace 提供活动屏与模式试用。ScalePresentation 提供按屏缩放方向与读数。菜单可见时请求音频监听。打开时读电量。
- * [OUTPUT]: QuickMenu 根据实测背光和软件亮度显示组合滑块。按需打开工具页。
+ * [INPUT]: Workspace 提供活动屏与模式试用。MenuLayout 确定可见行。MenuReadings 按需访问电量、背光与声音。
+ * [OUTPUT]: QuickMenu 展开或收起次要控件。组合亮度按已启用的范围复用背光读数。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 import Combine
 
+struct MenuReadings {
+    var battery: @MainActor () -> String? = { BatterySnapshot.current.menuTitle }
+    var backlight: @MainActor (CGDirectDisplayID) async throws -> BacklightSample = { try await DisplayHardware.backlight(for: $0) }
+    var audio: @MainActor (Bool) -> Void = { AudioController.shared.setVisible($0, for: .menu) }
+}
+
 @MainActor
 final class QuickMenu: NSViewController {
     private let workspace: Workspace
+    private let layout: MenuLayout
+    private let readings: MenuReadings
+    private var visible = false
+    private var expanded = false
+    private lazy var battery = NSButton(title: "所有工具", target: self, action: #selector(tools))
+    private lazy var more = MenuControls.icon("chevron.down", "展开菜单", self, #selector(toggleExpanded))
+    private lazy var toolsRow = NSStackView(views: [
+        MenuControls.icon("rectangle.split.2x1", "快速分屏", self, #selector(tiling)),
+        MenuControls.icon("camera.viewfinder", "截屏与录屏", self, #selector(captures)),
+        MenuControls.icon("eyedropper", "屏幕取色", self, #selector(pixel)),
+        MenuControls.icon("magnifyingglass", "快速启动", self, #selector(launcher))
+    ])
+    private lazy var resolutionRow = MenuControls.row(MenuControls.label("分辨率"), scales, star)
+    private lazy var rateRow = MenuControls.row(MenuControls.label("刷新率"), rates)
+    private let brightnessSeparator = MenuControls.separator()
+    private let modeSeparator = MenuControls.separator()
+    private let soundSeparator = MenuControls.separator()
     private lazy var audio = AudioController.shared
     private var audioChanges: AnyCancellable?
     private let color = ColorController.shared
@@ -47,7 +70,9 @@ final class QuickMenu: NSViewController {
     var onSelection: ((String) -> Void)?
     var onTopologyChange: (() -> Void)?
 
-    init(workspace: Workspace, preferred: String?) {
+    init(workspace: Workspace, preferred: String?, layout: MenuLayout = .load(), readings: MenuReadings = .init()) {
+        self.layout = layout
+        self.readings = readings
         self.workspace = workspace
         screen = workspace.screens.first { $0.uuid == preferred } ?? workspace.screens.first
         super.init(nibName: nil, bundle: nil)
@@ -64,19 +89,13 @@ final class QuickMenu: NSViewController {
         stack.spacing = 11
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         view = stack
-        let summary = BatterySnapshot.current.menuTitle
-        let battery = NSButton(title: summary ?? "所有工具", target: self,
-                               action: summary == nil ? #selector(tools) : #selector(power))
         battery.isBordered = false
         battery.alignment = .left
         battery.setContentHuggingPriority(.defaultLow, for: .horizontal)
         battery.lineBreakMode = .byTruncatingTail
-        append(MenuControls.row(battery,
-               MenuControls.icon("rectangle.split.2x1", "快速分屏", self, #selector(tiling)),
-               MenuControls.icon("camera.viewfinder", "截屏与录屏", self, #selector(captures)),
-               MenuControls.icon("eyedropper", "屏幕取色", self, #selector(pixel)),
-               MenuControls.icon("magnifyingglass", "快速启动", self, #selector(launcher))),
-               MenuControls.separator())
+        more.isHidden = !layout.hasMore
+        toolsRow.spacing = 8
+        append(MenuControls.row(battery, toolsRow, more), MenuControls.separator())
         if let panel = workspace.missingPanel {
             let angle = panel.lid.angle.map { " · \($0)°" } ?? ""
             let button = NSButton(title: panel.target.name + " · " + panel.state.rawValue + angle,
@@ -89,10 +108,7 @@ final class QuickMenu: NSViewController {
             let arrow = MenuControls.icon("chevron.right", "查看内建屏状态", self, #selector(recover))
             append(MenuControls.row(button, arrow), MenuControls.separator())
         }
-        if let screen {
-            buildDisplayRows()
-            show(screen)
-        }
+        if screen != nil { buildDisplayRows() }
         volume.slider.target = self
         volume.slider.action = #selector(changeVolume)
         soundIssue.textColor = .systemOrange
@@ -100,9 +116,10 @@ final class QuickMenu: NSViewController {
         let restore = NSButton(title: "恢复调光", target: self, action: #selector(resetDimming))
         let quit = NSButton(title: "退出", target: NSApp, action: #selector(NSApplication.terminate(_:)))
         quit.keyEquivalent = "q"
-        append(banner, output, volume.row, soundIssue, MenuControls.separator(),
+        append(banner, output, volume.row, soundIssue, soundSeparator,
                MenuControls.row(open, NSView(), restore, quit))
         soundIssue.isHidden = true
+        applyLayout()
         updateTrial()
         observe()
         fit()
@@ -118,7 +135,12 @@ final class QuickMenu: NSViewController {
     }
 
     private func fit() {
-        let next = stack.fittingSize
+        // NSStackView 在收起后仍会返回上次展开的高度。按本次可见行的原生尺寸计算。
+        let rows = stack.arrangedSubviews.filter { !$0.isHidden }
+        let edges = stack.edgeInsets
+        let height = rows.reduce(edges.top + edges.bottom) { $0 + $1.fittingSize.height }
+        let gaps = CGFloat(max(0, rows.count - 1)) * stack.spacing
+        let next = NSSize(width: MenuControls.width + edges.left + edges.right, height: height + gaps)
         if next != preferredContentSize {
             preferredContentSize = next
             onSizeChange?(next)
@@ -152,10 +174,8 @@ final class QuickMenu: NSViewController {
         saved.pullsDown = true
         saved.widthAnchor.constraint(equalToConstant: MenuControls.width).isActive = true
         append(MenuControls.row(MenuControls.label("显示器"), screens),
-               backlight.row, combined.row, lightIssue, dimmer.row, MenuControls.separator(),
-               scale, scaleLabels,
-               MenuControls.row(MenuControls.label("分辨率"), scales, star),
-               MenuControls.row(MenuControls.label("刷新率"), rates), saved, MenuControls.separator())
+               backlight.row, combined.row, lightIssue, dimmer.row, brightnessSeparator,
+               scale, scaleLabels, resolutionRow, rateRow, saved, modeSeparator)
     }
 
     // MARK: - 只在选屏或系统模式变化后重建列表。读数与倒计时只更新各自所在行。
@@ -183,52 +203,95 @@ final class QuickMenu: NSViewController {
             self?.fit()
         }.store(in: &subscriptions)
         color.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
-            if let self, let screen = self.screen {
-                self.dimmer.display(self.color.brightness(for: screen.id))
+            if let self, self.visible, let screen = self.screen {
+                if self.shows(.dimmer) { self.dimmer.display(self.color.brightness(for: screen.id)) }
                 self.updateCombined()
             }
         }.store(in: &subscriptions)
     }
 
+    // MARK: - 只在控件可见时读取系统数据。隐藏电量后保留“所有工具”入口。
+    private func shows(_ item: QuickItem) -> Bool { layout.shows(item, expanded: expanded) }
+
+    @objc private func toggleExpanded() {
+        expanded.toggle()
+        let title = expanded ? "收起菜单" : "展开菜单"
+        more.image = NSImage(systemSymbolName: expanded ? "chevron.up" : "chevron.down", accessibilityDescription: title)
+        more.toolTip = title
+        more.setAccessibilityLabel(title)
+        applyLayout()
+        fit()
+    }
+
+    private func updateBattery() {
+        let summary = visible && shows(.battery) ? readings.battery() : nil
+        battery.title = summary ?? "所有工具"
+        battery.action = summary == nil ? #selector(tools) : #selector(power)
+    }
+
+    private func applyLayout() {
+        toolsRow.isHidden = !shows(.tools)
+        updateBattery()
+        if let screen { show(screen) }
+        output.isHidden = !shows(.volume)
+        volume.row.isHidden = output.isHidden
+        soundSeparator.isHidden = output.isHidden
+        if output.isHidden { soundIssue.isHidden = true }
+        setAudioVisible(visible && shows(.volume))
+    }
+
     private func show(_ display: DisplayInfo) {
         screen = display
-        options = BrightnessOptions.load(display.uuid, apple: AppleBacklight.accepts(display.id))
-        screens.selectItem(at: screens.indexOfItem(withRepresentedObject: display.uuid))
-        dimmer.display(color.brightness(for: display.id))
-        let presentation = ScalePresentation(display, unit: .load(display.uuid))
-        steps = presentation.modes
-        scale.isHidden = steps.count < 2
+        options = shows(.combined) ? BrightnessOptions.saved(display.uuid) : nil
+        backlight.row.isHidden = !shows(.hardware)
+        dimmer.row.isHidden = !shows(.dimmer)
+        resolutionRow.isHidden = !shows(.resolution)
+        rateRow.isHidden = !shows(.rate)
+        scale.isHidden = !shows(.scale)
         scaleLabels.isHidden = scale.isHidden
-        scale.maxValue = Double(max(1, steps.count - 1))
-        // 密集模式不绘制挤在一起的刻度，松手时仍取最近的真实档位。
-        scale.numberOfTickMarks = steps.count <= 24 ? steps.count : 0
-        scale.allowsTickMarkValuesOnly = scale.numberOfTickMarks > 1
-        scale.integerValue = steps.firstIndex(of: display.current) ?? 0
-        leading.stringValue = presentation.leading
-        trailing.stringValue = presentation.trailing
-        size.stringValue = presentation.label(display.current)
-        scale.setAccessibilityValue(size.stringValue)
+        screens.selectItem(at: screens.indexOfItem(withRepresentedObject: display.uuid))
+        if shows(.dimmer) { dimmer.display(color.brightness(for: display.id)) }
+        if shows(.scale) {
+            let presentation = ScalePresentation(display, unit: .load(display.uuid))
+            steps = presentation.modes
+            scale.isHidden = steps.count < 2
+            scaleLabels.isHidden = scale.isHidden
+            scale.maxValue = Double(max(1, steps.count - 1))
+            // 密集模式不绘制挤在一起的刻度，松手时仍取最近的真实档位。
+            scale.numberOfTickMarks = steps.count <= 24 ? steps.count : 0
+            scale.allowsTickMarkValuesOnly = scale.numberOfTickMarks > 1
+            scale.integerValue = steps.firstIndex(of: display.current) ?? 0
+            leading.stringValue = presentation.leading
+            trailing.stringValue = presentation.trailing
+            size.stringValue = presentation.label(display.current)
+            scale.setAccessibilityValue(size.stringValue)
+        } else {
+            steps.removeAll()
+        }
         func fill(_ picker: NSPopUpButton, _ modes: [DisplayMode], _ title: (DisplayMode) -> String) {
             picker.removeAllItems()
             for mode in modes { picker.menu?.addItem(withTitle: title(mode), action: nil, keyEquivalent: "") }
             picker.selectItem(at: modes.firstIndex(of: display.current) ?? 0)
             picker.isEnabled = modes.count > 1
         }
-        fill(scales, display.choices, { $0.title })
-        fill(rates, display.rates, { $0.rate })
+        if shows(.resolution) { fill(scales, display.choices, { $0.title }) } else { scales.removeAllItems() }
+        if shows(.rate) { fill(rates, display.rates, { $0.rate }) } else { rates.removeAllItems() }
         updateFavorites()
         readBrightness()
     }
 
     private func updateFavorites() {
         guard let screen else { return }
+        defer {
+            modeSeparator.isHidden = scale.isHidden && resolutionRow.isHidden && rateRow.isHidden && saved.isHidden
+        }
         let ids = workspace.favorites[screen.uuid] ?? []
         let selected = ids.contains(screen.current.id)
         star.image = NSImage(systemSymbolName: selected ? "star.fill" : "star", accessibilityDescription: nil)
         star.contentTintColor = selected ? .systemOrange : .secondaryLabelColor
         star.toolTip = selected ? "取消收藏当前模式" : "收藏当前模式"
         star.setAccessibilityLabel(star.toolTip)
-        favorites = screen.modes.filter { ids.contains($0.id) }
+        favorites = shows(.favorites) && !ids.isEmpty ? screen.modes.filter { ids.contains($0.id) } : []
         saved.removeAllItems()
         saved.isHidden = favorites.isEmpty
         if !favorites.isEmpty {
@@ -241,19 +304,24 @@ final class QuickMenu: NSViewController {
 
     override func viewWillAppear() {
         super.viewWillAppear()
-        setAudioVisible(true)
+        visible = true
+        updateBattery()
+        setAudioVisible(shows(.volume))
+        readBrightness()
         fit()
     }
 
     override func viewDidDisappear() {
         super.viewDidDisappear()
+        visible = false
+        readTask?.cancel()
         setAudioVisible(false)
     }
 
     private func setAudioVisible(_ visible: Bool) {
         guard visible != (audioChanges != nil) else { return }
         if visible {
-            audio.setVisible(true, for: .menu)
+            readings.audio(true)
             updateAudio()
             audioChanges = audio.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
                 guard let self, self.audioChanges != nil else { return }
@@ -262,7 +330,7 @@ final class QuickMenu: NSViewController {
             }
         } else {
             audioChanges = nil
-            audio.setVisible(false, for: .menu)
+            readings.audio(false)
         }
     }
 
@@ -290,7 +358,7 @@ final class QuickMenu: NSViewController {
         let trial = workspace.trial
         banner.isHidden = !trial.pending && trial.error == nil
         keep.isHidden = !trial.pending
-        cancel.title = trial.pending ? "还原" : "关闭"
+        cancel.title = trial.pending ? (trial.automatic ? "还原并停用" : "还原") : "关闭"
         trialStatus.stringValue = trial.pending ? "\(trial.remaining) 秒后还原" : (trial.error ?? "")
         trialStatus.toolTip = trial.error
         trialStatus.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -301,9 +369,15 @@ final class QuickMenu: NSViewController {
         readTask?.cancel()
         sample = nil
         combined.row.isHidden = true
+        brightnessSeparator.isHidden = backlight.row.isHidden && dimmer.row.isHidden
+        guard visible, shows(.hardware) || options?.enabled == true else {
+            lightIssue.isHidden = true
+            return
+        }
         backlight.display(nil, missing: "正在读取…")
-        readTask = Task { [weak self] in
-            let sample = try? await DisplayHardware.backlight(for: screen.id)
+        readTask = Task { [weak self, read = readings.backlight] in
+            guard !Task.isCancelled else { return }
+            let sample = try? await read(screen.id)
             guard !Task.isCancelled, let self, self.screen?.uuid == screen.uuid else { return }
             self.sample = sample
             self.backlight.display(sample?.level, missing: "设备未返回亮度")
@@ -313,11 +387,12 @@ final class QuickMenu: NSViewController {
     }
 
     private func updateCombined() {
-        guard let screen, let options, options.enabled, let sample else {
+        guard shows(.combined), let screen, let options, options.enabled, let sample else {
             combined.row.isHidden = true
             return
         }
         combined.row.isHidden = false
+        brightnessSeparator.isHidden = false
         if let position = sample.position(on: options.mapping, software: color.brightness(for: screen.id)) {
             combined.display(position)
         } else {
@@ -367,6 +442,7 @@ final class QuickMenu: NSViewController {
                 }
             } catch {
                 guard let self, self.screen?.uuid == display.uuid else { return }
+                guard self.visible, self.shows(.hardware) || self.options?.enabled == true else { return }
                 self.lightIssue.stringValue = error.localizedDescription
                 self.lightIssue.toolTip = error.localizedDescription
                 self.lightIssue.isHidden = false

@@ -25,6 +25,7 @@
 - ScalePresentationTests.swift 验证默认和原生宽度、放大率方向、估算标记、去重后的档位门槛和按屏偏好。
 - ModeProtectionTests.swift 验证两项保护独立选择、精确像素与刷新率、按屏保存、过期确认、试用回退、设备变化和启动停用。
 - DisplayModeTests.swift 验证生成的横竖屏模式可双向切换。区分摄像头区域，保留密度、搜索与收藏筛选。
+- MenuLayoutTests.swift 用隔离偏好和离屏窗口验证菜单折叠高度、恢复入口、图标、设备读取与关闭释放。
 - MenuTests.swift 验证合盖独立启动、工作区接管原控制器、旧空集合、手动虚拟屏、工具搜索和合盖选屏。离屏核对断开、对齐、手动亮度与音量和缺测状态。
 - GroupTests.swift 验证组成员、调节来源、连接条件、旧版迁移及界面尺寸匹配。
 

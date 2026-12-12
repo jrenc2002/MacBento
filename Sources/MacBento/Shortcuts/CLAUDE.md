@@ -11,7 +11,7 @@
 - ShortcutController.swift 启动判断兼容旧版空集合。主线程注册全局快捷键，拒绝重复绑定。仅在录入时监听本地按键。Esc 取消，删除键清除，Tab 返回系统导航。清空最后一项时移除绑定偏好。
 - FeedbackOptions.swift 独立选择提示屏幕、位置、进度条样式和百分比。受调节屏幕缺失时，退回指针屏。
 - ShortcutFeedback.swift 在所选屏幕的可见区域显示玻璃浮窗。连按时复用，隐藏时释放视图与任务。
-- ShortcutsPanel.swift 核对打包动作后提供苹果快捷指令入口。选择亮度目标和步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
+- ShortcutsPanel.swift 嵌入菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口。选择亮度目标和步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
 
 [亮度快捷键目标](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/target-displays/)不影响显示模式键。默认沿用鼠标指针。
 [自定义快捷键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/shortcuts/)的录入规则适用于键盘事件。MacBento 不接管系统媒体键，同一组合只绑定一个动作。

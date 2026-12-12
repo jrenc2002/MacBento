@@ -1,5 +1,5 @@
 /**
- * [INPUT]: NSStatusItem 区分左右键和 Control 点击。用户操作时才向应用委托取得工作区。
+ * [INPUT]: NSStatusItem 区分左右键和 Control 点击。MenuIcon 切换系统图标。用户操作时才取得工作区。
  * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键按需读取分屏预设与电量，分发分屏、截录屏、文本和二维码动作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -18,11 +18,17 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         loadWorkspace = workspace
         super.init()
         guard let button = item.button else { return }
-        button.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: "MacBento")
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshIcon), name: MenuIcon.changed, object: nil)
+        refreshIcon()
         button.toolTip = "MacBento · 右键显示快捷操作"
         button.target = self
         button.action = #selector(toggle)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
+
+    @objc private func refreshIcon() {
+        let icon = UserDefaults.standard.string(forKey: MenuIcon.key).flatMap(MenuIcon.init(rawValue:)) ?? .grid
+        item.button?.image = NSImage(systemSymbolName: icon.rawValue, accessibilityDescription: "MacBento")
     }
 
     @objc private func toggle() {
@@ -77,6 +83,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             menu.addItem(withTitle: "虚拟显示器", action: #selector(virtual), keyEquivalent: "").target = self
             menu.addItem(withTitle: "画中画与串流", action: #selector(stream), keyEquivalent: "").target = self
             menu.addItem(.separator())
+            menu.addItem(withTitle: "自定菜单栏…", action: #selector(customize), keyEquivalent: "").target = self
             menu.addItem(withTitle: "还原临时显示设置", action: #selector(restore), keyEquivalent: "").target = self
             menu.addItem(withTitle: "退出", action: #selector(NSApp.terminate(_:)), keyEquivalent: "q")
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button)
@@ -116,6 +123,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         guard let key = sender.representedObject as? String, let action = ShortcutAction(rawValue: key) else { return }
         workspace.perform(action)
     }
+    @objc private func customize() { workspace.show(.shortcuts) }
     @objc private func tools() { workspace.show(.tools) }
     @objc private func tiling() { workspace.show(.tiling) }
     @objc private func launcher() { workspace.show(.launcher) }

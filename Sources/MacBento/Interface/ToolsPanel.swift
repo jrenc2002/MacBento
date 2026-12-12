@@ -64,8 +64,8 @@ struct ToolGroup: Identifiable {
                       "audio volume sound 输出设备 静音 balance 平衡 调音 音效 声道 滤波 动态 压缩器 噪声门 电平 eq equalizer"),
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
                       "network remote tv 电视 遥控"),
-            ToolEntry(.shortcuts, "快捷键与启动", "按键和登录项", "command", .blue,
-                      "hotkey shortcuts startup launch 开机 菜单栏 苹果 快捷指令 自动化")
+            ToolEntry(.shortcuts, "快捷键与启动", "菜单栏、按键和登录项", "command", .blue,
+                      "hotkey shortcuts startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化")
         ])
     ]
 

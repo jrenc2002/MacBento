@@ -93,6 +93,16 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 
 ### 快速操作 / Quick actions
 
+**自定菜单栏 / Customize the menu bar**
+
+右键点图标，选择“自定菜单栏…”。在“快捷键与启动 → 菜单栏”选择图标。打开“自定左键菜单”，将十个项目分别设为常显、展开或隐藏。下次打开时点箭头显示展开项。选屏、内屏恢复和模式确认不受影响。隐藏电量后仍可进入“所有工具”。
+
+未显示的电量和音量控件不会请求设备读数。硬件亮度和已启用的组合亮度共用一次背光读取。两者都不显示时，菜单跳过该读取。右键的电量入口独立保留。
+
+Right-click the icon and choose 自定菜单栏… (Customize Menu Bar). Pick a system icon and choose whether each of ten items appears by default, on expansion or never. The next time you open the menu, use the arrow to reveal the expandable rows. Display selection, panel recovery and mode confirmation stay available. Hiding battery status leaves an All Tools button.
+
+Hidden battery and volume controls make no device requests. Hardware and enabled combined brightness share one backlight reading. Hiding both skips it. The right-click menu keeps its own battery entry.
+
 **文字对比度 / Text contrast**
 
 在“屏幕取色”展开“文字对比度”。选择前景或背景，手填颜色、点击取色或选用最近颜色。交换两色可预览不同组合。普通和大文本的 AA、AAA 判定使用未经舍入的原始比值。仅比较不透明的 sRGB 色值。

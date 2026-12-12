@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayHardware 提供实际背光与半档误差。CombinedBrightness 换算两段亮度，界面提供当前屏幕身份。
- * [OUTPUT]: BacklightSample 还原组合位置并核验硬件写入。BrightnessOptions 按 UUID 存储范围，背光确认后再调软件亮度。
+ * [OUTPUT]: BacklightSample 还原组合位置并核验硬件写入。BrightnessOptions 按 UUID 区分已保存范围与首次使用的默认值，背光确认后再调软件亮度。
  * [POS]: 单屏组合亮度和系统快捷指令复用硬件读回。设备切换或读数不符时中止后续操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -52,11 +52,14 @@ struct BrightnessOptions: Codable, Equatable {
 
     private static func key(_ uuid: String) -> String { "combinedBrightness." + uuid }
 
+    static func saved(_ uuid: String, from defaults: UserDefaults = .standard) -> Self? {
+        guard let data = defaults.data(forKey: key(uuid)),
+              let value = try? JSONDecoder().decode(Self.self, from: data), value.mapping.isValid else { return nil }
+        return value
+    }
+
     static func load(_ uuid: String, apple: Bool, from defaults: UserDefaults = .standard) -> Self {
-        if let data = defaults.data(forKey: key(uuid)),
-           let saved = try? JSONDecoder().decode(Self.self, from: data), saved.mapping.isValid {
-            return saved
-        }
+        if let value = saved(uuid, from: defaults) { return value }
         var mapping = CombinedBrightness(apple: apple)
         // 首次使用保留一成硬件亮度。若面板会在零背光时熄灭，软件层仍能继续调暗。
         mapping.minimum = 0.1
