@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 观察 StreamSession 会话，用系统文件面板导入 .cube 色表
- * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整每个窗口的画面
+ * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整裁剪、像素映射、锚点与滤镜
  * [POS]: 串流详情页不持有采集任务，切换侧栏后保留播放状态
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,14 @@ struct StreamingPanel: View {
     @ObservedObject private var session = StreamSession.shared
     @State private var importing = false
     @State private var loading = false
+    @State private var cropSheet: CropSheet?
+
+    private struct CropSheet: Identifiable {
+        let id = UUID()
+        let output: UUID?
+        let selection: StreamCrop
+        let preview: CGImage?
+    }
 
     var body: some View {
         Form {
@@ -24,6 +32,7 @@ struct StreamingPanel: View {
                     }
                 }
                 Picker("长边上限", selection: $session.maxSide) {
+                    Text("原始像素").tag(0)
                     ForEach([1280, 1920, 2560, 3840, 5120, 7680], id: \.self) { length in
                         Text("\(length, format: .number.grouping(.never)) 像素").tag(length)
                     }
@@ -34,6 +43,11 @@ struct StreamingPanel: View {
             styleSection
         }
         .formStyle(.grouped)
+        .sheet(item: $cropSheet) { sheet in
+            StreamCropEditor(selection: sheet.selection, preview: sheet.preview) { crop in
+                if session.editing == sheet.output { session.style.crop = crop }
+            }
+        }
         .fileImporter(isPresented: $importing,
                       allowedContentTypes: [UTType(filenameExtension: "cube") ?? .plainText]) { selection in
             switch selection {
@@ -170,9 +184,35 @@ struct StreamingPanel: View {
                     }
                 }
             }
-            Picker("缩放", selection: $session.style.fill) {
-                Text("完整显示").tag(false)
-                Text("裁切填充").tag(true)
+            LabeledContent("来源选区") {
+                if session.style.crop != nil {
+                    Button("取消裁剪") { session.style.crop = nil }
+                }
+                Button("裁剪…") {
+                    cropSheet = CropSheet(output: session.editing, selection: session.style.crop ?? StreamCrop(),
+                                          preview: session.cropPreview())
+                }
+            }
+            Picker("缩放", selection: $session.style.scale) {
+                ForEach(StreamImage.Scale.allCases, id: \.self) { mode in
+                    Text(mode.rawValue).tag(mode)
+                }
+            }
+            if session.style.scale.pixelAligned {
+                Text("以采集帧为准，最小为原始大小。需要源像素时，请在开始前选择“原始像素”。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                LabeledContent("缩放比例") {
+                    Slider(value: $session.style.zoom, in: 0.25...4, step: 0.05)
+                        .accessibilityLabel("缩放比例")
+                    Text(Double(session.style.zoom), format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit().frame(width: 48)
+                }
+            }
+            Picker("画面对齐", selection: $session.style.anchor) {
+                ForEach(StreamAnchor.allCases, id: \.self) { anchor in
+                    Text(anchor.rawValue).tag(anchor)
+                }
             }
             Picker("顺时针旋转", selection: $session.style.rotation) {
                 ForEach([0, 90, 180, 270], id: \.self) { angle in

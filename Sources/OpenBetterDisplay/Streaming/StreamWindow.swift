@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收 ScreenCaptureKit 最新帧、StreamImage 设置与目标屏幕
- * [OUTPUT]: StreamWindow 为每路输出提供独立滤镜和可复用的最新帧
+ * [OUTPUT]: StreamWindow 为每路输出提供独立滤镜、共享帧与按需裁剪预览
  * [POS]: AppKit 窗口共享绘图资源，最后一个视图释放时归还 Metal 队列与缓存
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,6 +14,13 @@ final class StreamWindow: NSWindow {
 
     private let video: StreamCanvas
     var currentFrame: CIImage? { video.frameImage }
+
+    func cropPreview() -> CGImage? {
+        guard let image = currentFrame else { return nil }
+        let scale = min(1, 1000 / max(image.extent.width, image.extent.height))
+        let small = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        return video.renderer.context.createCGImage(small, from: small.extent.integral)
+    }
 
     var style: StreamImage {
         get { video.style }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用合成颜色、窗口编号和内存色表，不读取屏幕
- * [OUTPUT]: 验证窗口组、共享采集的回收时机、断屏、几何变换和色表
+ * [OUTPUT]: 验证窗口组、共享采集回收、断屏、裁剪、逐像素映射、对齐和色表
  * [POS]: 防止串流的图像处理回归，独立于窗口和录屏授权
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -111,12 +111,61 @@ final class StreamingTests: XCTestCase {
         var style = StreamImage()
         XCTAssertEqual(source.applying(style.transform(from: source, to: bounds)),
                        CGRect(x: 0, y: 25, width: 100, height: 50))
-        style.fill = true
+        style.scale = .fill
         XCTAssertEqual(source.applying(style.transform(from: source, to: bounds)),
                        CGRect(x: -50, y: 0, width: 200, height: 100))
         style.flipX = true
         style.flipY = true
         XCTAssertEqual(source.origin.applying(style.transform(from: source, to: bounds)),
                        CGPoint(x: 150, y: 100))
+    }
+
+    func testCropCoordinatesAndSinglePixelMinimum() {
+        let frame = CGRect(x: 8, y: 12, width: 200, height: 100)
+        let crop = StreamCrop.drag(from: CGPoint(x: 90, y: 30), to: CGPoint(x: 30, y: -12),
+                                   in: CGSize(width: 120, height: 60))
+        XCTAssertEqual(crop, StreamCrop(x: 0.25, y: 0, width: 0.5, height: 0.5))
+        XCTAssertEqual(crop.pixels(in: frame), CGRect(x: 58, y: 62, width: 100, height: 50))
+        XCTAssertEqual(StreamCrop(x: 1, y: 1, width: 0, height: 0).pixels(in: frame),
+                       CGRect(x: 207, y: 12, width: 1, height: 1))
+    }
+
+    func testPixelMappingAndAnchorAcrossOddSizes() {
+        let source = CGRect(x: 8, y: 10, width: 9, height: 6)
+        let target = CGRect(x: 0, y: 0, width: 30, height: 25)
+        var style = StreamImage(scale: .direct, zoom: 2)
+        XCTAssertEqual(source.applying(style.transform(from: source, to: target)),
+                       CGRect(x: 10, y: 9, width: 9, height: 6))
+        style.scale = .integer
+        style.anchor = .topRight
+        XCTAssertEqual(source.applying(style.transform(from: source, to: target)),
+                       CGRect(x: 3, y: 7, width: 27, height: 18))
+        style.flipX = true
+        XCTAssertEqual(source.origin.applying(style.transform(from: source, to: target)),
+                       CGPoint(x: 30, y: 7))
+        style.scale = .stretch
+        style.zoom = 1
+        let stretched = source.applying(style.transform(from: source, to: target))
+        XCTAssertEqual(stretched.minX, target.minX, accuracy: 0.000001)
+        XCTAssertEqual(stretched.minY, target.minY, accuracy: 0.000001)
+        XCTAssertEqual(stretched.width, target.width, accuracy: 0.000001)
+        XCTAssertEqual(stretched.height, target.height, accuracy: 0.000001)
+    }
+
+    func testCropAndIntegerScalingPreserveSharpColorBoundary() throws {
+        let context = CIContext(options: [.useSoftwareRenderer: true])
+        let red = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 1, width: 1, height: 1))
+        let blue = CIImage(color: .blue).cropped(to: CGRect(x: 0, y: 0, width: 2, height: 2))
+        let input = red.composited(over: blue)
+        try XCTSkipIf(context.createCGImage(input, from: input.extent) == nil, "无法渲染合成图。")
+        let style = StreamImage(scale: .integer, crop: StreamCrop(height: 0.5))
+        let bounds = CGRect(x: 0, y: 0, width: 6, height: 3)
+        let output = style.render(input, in: bounds)
+        var pixels = [UInt8](repeating: 0, count: 24)
+        context.render(output, toBitmap: &pixels, rowBytes: 24,
+                       bounds: CGRect(x: 0, y: 1, width: 6, height: 1),
+                       format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+        XCTAssertEqual(pixels, [255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
+                                0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255])
     }
 }

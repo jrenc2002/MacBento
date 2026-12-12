@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收来源和目标选择，通过 ScreenCaptureKit 取得无音频视频帧
- * [OUTPUT]: StreamSession 提供屏幕、窗口和窗口组列表，独立启停各路输出
+ * [OUTPUT]: StreamSession 提供屏幕、窗口和窗口组列表，独立启停、预览和裁剪各路输出
  * [POS]: 按 StreamRequest 共享采集，按 StreamRoute 隔离播放设置和窗口生命周期
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -162,7 +162,8 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     private func configuration(_ filter: SCContentFilter, for request: StreamRequest) -> SCStreamConfiguration {
         let config = SCStreamConfiguration()
         let size = filter.contentRect.size
-        let scale = min(CGFloat(filter.pointPixelScale), CGFloat(request.maxSide) / max(size.width, size.height))
+        let native = CGFloat(filter.pointPixelScale)
+        let scale = request.maxSide == 0 ? native : min(native, CGFloat(request.maxSide) / max(size.width, size.height))
         config.width = max(2, Int((size.width * scale).rounded()))
         config.height = max(2, Int((size.height * scale).rounded()))
         config.minimumFrameInterval = CMTime(value: 1, timescale: request.fps)
@@ -236,6 +237,10 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     func show(_ id: UUID) {
         editing = id
         windows[id]?.makeKeyAndOrderFront(nil)
+    }
+
+    func cropPreview() -> CGImage? {
+        editing.flatMap { windows[$0]?.cropPreview() }
     }
 
     func stopAll() {

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 接收 .cube 文本、Core Image 画面和目标像素尺寸
- * [OUTPUT]: StreamCube 校验色表，StreamImage 排列画面并调色
+ * [INPUT]: 接收 .cube 文本、采集帧、相对选区和目标像素尺寸
+ * [OUTPUT]: StreamCube 校验色表，StreamImage 按原图裁剪，再旋转、对齐、缩放与调色
  * [POS]: 串流的纯图像变换层，与采集权限及窗口生命周期无关
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -71,7 +71,17 @@ struct StreamImage {
         case original = "原色", mono = "灰度", invert = "反色", vivid = "鲜艳", custom = "自定色表"
     }
 
-    var fill = false
+    enum Scale: String, CaseIterable {
+        case fit = "完整显示", fill = "裁切填充", stretch = "拉伸填满"
+        case direct = "像素直映（1∶1）", integer = "整数倍放大"
+
+        var pixelAligned: Bool { self == .direct || self == .integer }
+    }
+
+    var scale = Scale.fit
+    var zoom: CGFloat = 1
+    var anchor = StreamAnchor.center
+    var crop: StreamCrop?
     var flipX = false
     var flipY = false
     var rotation = 0
@@ -80,21 +90,36 @@ struct StreamImage {
 
     func transform(from source: CGRect, to target: CGRect) -> CGAffineTransform {
         let x = target.width / source.width, y = target.height / source.height
-        let scale = fill ? max(x, y) : min(x, y)
-        return CGAffineTransform(translationX: target.midX, y: target.midY)
-            .scaledBy(x: flipX ? -scale : scale, y: flipY ? -scale : scale)
-            .translatedBy(x: -source.midX, y: -source.midY)
+        let sx: CGFloat
+        let sy: CGFloat
+        switch scale {
+        case .direct: sx = 1; sy = 1
+        case .integer: sx = max(1, floor(min(x, y))); sy = sx
+        case .fit: sx = min(x, y) * zoom; sy = sx
+        case .fill: sx = max(x, y) * zoom; sy = sx
+        case .stretch: sx = x * zoom; sy = y * zoom
+        }
+        let size = CGSize(width: source.width * sx, height: source.height * sy)
+        var origin = anchor.origin(of: size, in: target)
+        if scale.pixelAligned {
+            origin = CGPoint(x: floor(origin.x), y: floor(origin.y))
+        }
+        return CGAffineTransform(translationX: origin.x, y: origin.y)
+            .scaledBy(x: flipX ? -sx : sx, y: flipY ? -sy : sy)
+            .translatedBy(x: -(flipX ? source.maxX : source.minX), y: -(flipY ? source.maxY : source.minY))
     }
 
     func render(_ input: CIImage, in bounds: CGRect) -> CIImage {
+        let selected = crop.map { input.cropped(to: $0.pixels(in: input.extent)) } ?? input
         let rotated: CIImage
         switch rotation {
-        case 90: rotated = input.oriented(.right)
-        case 180: rotated = input.oriented(.down)
-        case 270: rotated = input.oriented(.left)
-        default: rotated = input
+        case 90: rotated = selected.oriented(.right)
+        case 180: rotated = selected.oriented(.down)
+        case 270: rotated = selected.oriented(.left)
+        default: rotated = selected
         }
-        let image = rotated.transformed(by: transform(from: rotated.extent, to: bounds))
+        let sampled = scale.pixelAligned ? rotated.samplingNearest() : rotated
+        let image = sampled.transformed(by: transform(from: sampled.extent, to: bounds))
         let adjusted: CIImage
         switch color {
         case .original: adjusted = image
