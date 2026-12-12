@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用内建屏状态、AdvancedDisplayAPI 设备分类、信号字典和 DisplayPreview 的单调时钟。
- * [OUTPUT]: 验证信号格式、断开保护、读回、确认期限与自动恢复，不调用显示器写接口。
+ * [OUTPUT]: 验证设备类别、信号格式、断开保护、读回、确认期限与自动恢复，不调用显示器写接口。
  * [POS]: Advanced 的离线测试，覆盖屏幕被移出系统在线列表后的确认逻辑。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -61,6 +61,17 @@ final class AdvancedTests: XCTestCase {
         XCTAssertEqual(unknown.encoding, "编码 98")
         XCTAssertEqual(unknown.transfer, "曲线 99")
         XCTAssertEqual(unknown.range, "范围未知")
+    }
+
+    func testVirtualStateDistinguishesMissingEvidenceFromPhysicalDisplays() {
+        XCTAssertNil(AdvancedDisplayAPI.virtualState([:]))
+        XCTAssertNil(AdvancedDisplayAPI.virtualState(["kCGDisplayIsAirPlay": false]))
+        XCTAssertEqual(AdvancedDisplayAPI.virtualState(["kCGDisplayIsVirtualDevice": true]), true)
+        XCTAssertEqual(AdvancedDisplayAPI.virtualState(["kCGDisplayIsVirtualDevice": false]), false)
+        XCTAssertEqual(AdvancedDisplayAPI.virtualState(["IODisplayLocation": "IOService:/display"]), false)
+        for key in ["kCGDisplayIsAirPlay", "kCGDisplayIsSidecar"] {
+            XCTAssertEqual(AdvancedDisplayAPI.virtualState([key: true, "kCGDisplayIsVirtualDevice": false]), true)
+        }
     }
 
     func testVirtualScreensAndUnknownDevicesCannotServeAsFallback() {

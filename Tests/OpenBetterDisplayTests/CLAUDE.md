@@ -21,7 +21,7 @@
 
 - ShortcutTests.swift 验证内建屏选取、背光连按、按键组合与冲突规则。
 
-- AdvancedTests.swift 检查内建屏恢复条件、断开保护、确认时限、信号时序和候选色彩格式。
+- AdvancedTests.swift 检查实体与虚拟屏判据、内建屏恢复条件、断开保护、确认时限和信号格式。
 
 - NetworkTests.swift 验证私网地址和协议请求。
 
