@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 观察 StreamSession 会话，导入 .cube 色表，绑定逐窗口 StreamFilterControls
  * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整画面、滤镜与浮窗
- * [POS]: 串流详情页不持有采集任务，切换侧栏后保留播放状态
+ * [POS]: 详情页只持有本次来源读取和裁剪预览，离页时取消读取，播放由会话独立维持
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -13,6 +13,7 @@ struct StreamingPanel: View {
     @State private var importing = false
     @State private var loading = false
     @State private var cropSheet: CropSheet?
+    @State private var sourceRead: Task<Void, Never>?
 
     private struct CropSheet: Identifiable {
         let id = UUID()
@@ -47,6 +48,12 @@ struct StreamingPanel: View {
             }
         }
         .formStyle(.grouped)
+        .onDisappear {
+            sourceRead?.cancel()
+            sourceRead = nil
+            cropSheet = nil
+            session.leaveSourcePanel()
+        }
         .sheet(item: $cropSheet) { sheet in
             StreamCropEditor(selection: sheet.selection, preview: sheet.preview) { crop in
                 if session.editing == sheet.output { session.style.crop = crop }
@@ -87,7 +94,8 @@ struct StreamingPanel: View {
 
             HStack {
                 Button(session.items.isEmpty ? "读取屏幕与窗口" : "刷新来源") {
-                    Task { await session.refresh() }
+                    sourceRead?.cancel()
+                    sourceRead = Task { [session] in await session.refresh() }
                 }
                 if session.busy { ProgressView().controlSize(.small) }
                 Spacer()

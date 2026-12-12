@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用离屏浮窗、合成颜色、窗口编号和内存色表，不读取屏幕
- * [OUTPUT]: 验证浮窗恢复与采集回收、选区与像素映射、色表叠加、视频滤镜旁路和边界
+ * [INPUT]: 来源测试只用内存快照和路由。渲染测试使用离屏浮窗、合成颜色和内存色表
+ * [OUTPUT]: 验证离页释放与迟到刷新、浮窗恢复与采集回收、像素映射、色表叠加和滤镜边界
  * [POS]: 防止串流的图像处理回归，独立于窗口和录屏授权
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,97 @@ import XCTest
 @testable import MacBento
 
 final class StreamingTests: XCTestCase {
+    @MainActor
+    private func playingSession() throws -> (StreamSession, StreamRoute) {
+        let output = StreamRoute(request: try XCTUnwrap(request(.window(8))), target: nil, title: "播放中")
+        var routes = StreamRoutes()
+        routes.add(output)
+        let session = StreamSession(routes: routes)
+        session.editing = output.id
+        return (session, output)
+    }
+
+    @MainActor
+    func testLeavingSourcePanelReleasesSnapshotButKeepsPlayback() async throws {
+        let (session, output) = try playingSession()
+        weak var retained: StreamSession.SourceSnapshot?
+        await session.refresh {
+            let snapshot = StreamSession.SourceSnapshot(content: nil, items: [
+                .init(id: .group(4), title: "窗口组"), .init(id: .window(12), title: "待选窗口")
+            ])
+            retained = snapshot
+            return snapshot
+        }
+        XCTAssertNotNil(retained)
+        XCTAssertEqual(session.items.count, 2)
+        XCTAssertEqual(session.source, .group(4))
+        session.selectedWindows = [12]
+
+        session.leaveSourcePanel()
+
+        XCTAssertNil(retained)
+        XCTAssertTrue(session.items.isEmpty)
+        XCTAssertNil(session.source)
+        XCTAssertTrue(session.selectedWindows.isEmpty)
+        XCTAssertEqual(session.routes.outputs(for: output.request).map(\.id), [output.id])
+        XCTAssertEqual(session.editing, output.id)
+    }
+
+    @MainActor
+    func testLeavingSourcePanelDuringRefreshDiscardsLateSnapshot() async throws {
+        let (session, output) = try playingSession()
+        weak var retained: StreamSession.SourceSnapshot?
+        await session.refresh {
+            XCTAssertTrue(session.busy)
+            session.leaveSourcePanel()
+            let snapshot = StreamSession.SourceSnapshot(content: nil, items: [
+                .init(id: .window(15), title: "迟到的窗口名称")
+            ])
+            retained = snapshot
+            return snapshot
+        }
+
+        XCTAssertNil(retained)
+        XCTAssertTrue(session.items.isEmpty)
+        XCTAssertNil(session.source)
+        XCTAssertFalse(session.busy)
+        XCTAssertEqual(session.routes.outputs(for: output.request).map(\.id), [output.id])
+        XCTAssertEqual(session.editing, output.id)
+    }
+
+    @MainActor
+    func testLeavingSourcePanelDoesNotLetOldReadReplaceNextVisit() async throws {
+        let (session, output) = try playingSession()
+        await session.refresh {
+            session.leaveSourcePanel()
+            await session.refresh {
+                StreamSession.SourceSnapshot(content: nil, items: [.init(id: .window(15), title: "新窗口")])
+            }
+            return StreamSession.SourceSnapshot(content: nil, items: [.init(id: .window(12), title: "旧窗口")])
+        }
+        XCTAssertEqual(session.items.map(\.title), ["新窗口"])
+        XCTAssertEqual(session.source, .window(15))
+        XCTAssertFalse(session.busy)
+        XCTAssertEqual(session.routes.outputs(for: output.request).map(\.id), [output.id])
+    }
+
+    @MainActor
+    func testLeavingSourcePanelBeforeQueuedReadSkipsReader() async throws {
+        let (session, output) = try playingSession()
+        let read = Task { @MainActor in
+            await session.refresh {
+                XCTFail("离开来源页后不应启动读取")
+                return StreamSession.SourceSnapshot(content: nil, items: [])
+            }
+        }
+        read.cancel()
+        session.leaveSourcePanel()
+        await read.value
+        XCTAssertTrue(session.items.isEmpty)
+        XCTAssertFalse(session.busy)
+        XCTAssertEqual(session.editing, output.id)
+    }
+
     private func request(_ source: StreamSource, selection: Set<CGWindowID> = [],
                          fps: Int32 = 30, maxSide: Int = 1920, cursor: Bool = true) -> StreamRequest? {
         StreamRequest(source: source, selection: selection, available: [8, 12, 15],

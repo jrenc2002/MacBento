@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 接收来源和目标选择，通过 ScreenCaptureKit 取得无音频视频帧
- * [OUTPUT]: StreamSession 独立启停、裁剪与定位各路输出，向系统窗口菜单提供恢复命令
- * [POS]: 按 StreamRequest 共享采集。播放和恢复命令不依赖控制窗口存活
+ * [INPUT]: 通过异步读取器取得候选来源快照。ScreenCaptureKit 独立提供各路无音频视频帧
+ * [OUTPUT]: StreamSession 离页时释放候选来源，独立启停、裁剪与定位各路输出，向系统窗口菜单提供恢复命令
+ * [POS]: 读取来源与启动串流互斥。离页仅使当前读取失效，不影响共享采集、输出和恢复命令
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -17,9 +17,27 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         let title: String
     }
 
-    @Published private(set) var items: [Item] = []
+    final class SourceSnapshot {
+        let content: SCShareableContent?
+        let items: [Item]
+
+        init(content: SCShareableContent?, items: [Item]) {
+            self.content = content
+            self.items = items
+        }
+    }
+
+    private enum Operation: Equatable {
+        case idle
+        case reading(UUID)
+        case starting
+    }
+
+    @Published private var sources: SourceSnapshot?
+    var items: [Item] { sources?.items ?? [] }
     @Published private(set) var targets: [NSScreen] = []
-    @Published private(set) var busy = false
+    @Published private var operation = Operation.idle
+    var busy: Bool { operation != .idle }
     @Published private(set) var routes = StreamRoutes()
     @Published private(set) var needsPermission = false
     @Published var message: String?
@@ -54,14 +72,18 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     }
 
     private var defaultStyle = StreamImage()
-    private var content: SCShareableContent?
     private var feeds: [StreamRequest: SCStream] = [:]
     private var windows: [UUID: StreamWindow] = [:]
     private var sequence = 0
     private var restoreItem: NSMenuItem?
 
-    private override init() {
+    init(routes: StreamRoutes) {
         super.init()
+        self.routes = routes
+    }
+
+    private override convenience init() {
+        self.init(routes: StreamRoutes())
         targets = NSScreen.screens
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged(_:)),
@@ -88,40 +110,64 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         }
         if let target, !ids.contains(target) { self.target = nil }
         if let id = source?.display, !ids.contains(id) { source = nil }
-        items.removeAll { item in item.id.display.map { !ids.contains($0) } ?? false }
+        if let sources {
+            let remaining = sources.items.filter { item in item.id.display.map(ids.contains) ?? true }
+            self.sources = SourceSnapshot(content: sources.content, items: remaining)
+        }
     }
 
-    // MARK: - 只读取用户主动请求的来源，列表和帧仅保存在内存中。
+    // MARK: - 仅来源页持有候选清单。播放窗口直接使用启动时选定的采集流。
+
+    private func readSources() async throws -> SourceSnapshot {
+        let list = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        try Task.checkCancellation()
+        let screens: [Item] = list.displays.flatMap { display in
+            let name = targets.first { $0.streamID == display.displayID }?.localizedName ?? "显示器"
+            return [
+                Item(id: .screen(display.displayID), title: "\(name) · \(display.width) × \(display.height)"),
+                Item(id: .group(display.displayID), title: "窗口组 · \(name)")
+            ]
+        }
+        let available: [Item] = list.windows.compactMap { win in
+            guard win.windowLayer == 0, !win.frame.isEmpty, let app = win.owningApplication,
+                  app.processID != ProcessInfo.processInfo.processIdentifier else { return nil }
+            let title = win.title.flatMap { $0.isEmpty ? nil : $0 } ?? "窗口 \(win.windowID)"
+            return Item(id: .window(win.windowID), title: "\(app.applicationName) · \(title)")
+        }
+        let ordered = available.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        return SourceSnapshot(content: list, items: screens + ordered)
+    }
+
+    func leaveSourcePanel() {
+        if case .reading = operation { operation = .idle }
+        sources = nil
+        source = nil
+        selectedWindows.removeAll()
+        needsPermission = false
+        message = nil
+    }
 
     func refresh() async {
-        guard !busy else { return }
-        busy = true
-        defer { busy = false }
+        await refresh(read: readSources)
+    }
+
+    func refresh(read: @MainActor () async throws -> SourceSnapshot) async {
+        guard !busy, !Task.isCancelled else { return }
+        let current = Operation.reading(UUID())
+        operation = current
+        defer { if operation == current { operation = .idle } }
         message = nil
         needsPermission = false
         do {
-            let list = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-            content = list
-            let screens: [Item] = list.displays.flatMap { display in
-                let name = targets.first { $0.streamID == display.displayID }?.localizedName ?? "显示器"
-                return [
-                    Item(id: .screen(display.displayID), title: "\(name) · \(display.width) × \(display.height)"),
-                    Item(id: .group(display.displayID), title: "窗口组 · \(name)")
-                ]
-            }
-            let available: [Item] = list.windows.compactMap { win in
-                guard win.windowLayer == 0, !win.frame.isEmpty, let app = win.owningApplication,
-                      app.processID != ProcessInfo.processInfo.processIdentifier else { return nil }
-                let title = win.title.flatMap { $0.isEmpty ? nil : $0 } ?? "窗口 \(win.windowID)"
-                return Item(id: .window(win.windowID), title: "\(app.applicationName) · \(title)")
-            }
-            items = screens + available.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            let result = try await read()
+            guard operation == current, !Task.isCancelled else { return }
+            sources = result
             if !items.contains(where: { $0.id == source }) { source = items.first?.id }
             selectedWindows.formIntersection(groupIDs)
             if items.isEmpty { message = "未找到可用的屏幕或窗口。" }
         } catch {
-            content = nil
-            items = []
+            guard operation == current, !Task.isCancelled else { return }
+            sources = nil
             source = nil
             needsPermission = !CGPreflightScreenCaptureAccess()
             message = needsPermission ? "请在系统设置中允许屏幕录制，再重新打开应用。" : error.localizedDescription
@@ -129,7 +175,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     }
 
     var groupItems: [Item] {
-        guard case let .group(id) = source, let content,
+        guard case let .group(id) = source, let content = sources?.content,
               let display = content.displays.first(where: { $0.displayID == id }) else { return [] }
         let visible = Set(content.windows.filter { $0.frame.intersects(display.frame) }.map(\.windowID))
         return items.filter {
@@ -151,7 +197,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     }
 
     private func filter(for request: StreamRequest) -> SCContentFilter? {
-        guard let content else { return nil }
+        guard let content = sources?.content else { return nil }
         switch request.source {
         case let .screen(id):
             let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
@@ -205,8 +251,8 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             message = "当前设备无法使用 Metal 绘图。"
             return
         }
-        busy = true
-        defer { busy = false }
+        operation = .starting
+        defer { operation = .idle }
         message = nil
         sequence += 1
         let title = items.first { $0.id == request.source }?.title ?? "本地串流"

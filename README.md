@@ -198,11 +198,11 @@ Layouts use the space available around the menu bar and Dock. Set gaps from 0 to
 
 1. 在“快捷键与启动”分别录制提高和降低内建屏亮度的组合键。指针留在外接屏时，这对按键仍控制内建屏。已有背光同步组的成员会跟随变化。
 2. 在“虚拟显示器”选择关联屏幕。可在任一或全部关联屏在线时连接。条件失效只会断开自动建立的连接。手动断开后，应用等条件再次满足才重连。
-3. 浮窗穿透后，鼠标点击会落在它下面的窗口。切回本应用按 ⌥⌘R 恢复全部串流窗口，或在“画中画与串流”中单独恢复。画面裁剪只改变输出，采集范围保持不变。
+3. 浮窗穿透后，鼠标点击会落在它下面的窗口。切回本应用按 ⌥⌘R 恢复全部串流窗口，或在“画中画与串流”中单独恢复。画面裁剪只改变输出，采集范围保持不变。离开页面会清空候选窗口清单、选择和裁剪预览。已启动的串流继续播放。
 
 1. Under Shortcuts, record keys to raise and lower the built-in backlight. They target the panel even with the pointer on another screen. Enabled backlight groups still apply.
 2. Link a virtual display to physical screens. Connect when any or all are present. Losing the condition releases only automatic connections. After manual disconnection the rule waits for a new match.
-3. Click-through sends clicks to the window below. Bring this app forward and press ⌥⌘R to restore all streams, or restore one output in Picture in Picture. Cropping affects the output only. The capture still covers the selected source.
+3. Click-through sends clicks to the window below. Bring this app forward and press ⌥⌘R to restore all streams, or restore one output in Picture in Picture. Cropping affects the output only. The capture still covers the selected source. Leaving the page clears candidate windows, selection and crop previews. Active streams keep playing.
 
 **内建屏与恢复 / Built-in displays and recovery**
 
