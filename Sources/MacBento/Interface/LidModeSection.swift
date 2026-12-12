@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 持有 LidModeController，LidReading 区分铰链角度与系统电源标志。
- * [OUTPUT]: LidModeSection 在原生表单中提供模拟合盖开关、屏盖状态和手动检测。
+ * [OUTPUT]: LidModeSection 分开显示模拟合盖开关与无外屏睡眠复选框，并提供角度与手动检测。
  * [POS]: Interface 只观察控制器。关闭功能时进入页面单次检测，持续检测和屏幕操作归控制器。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,6 +22,9 @@ private struct LidModeControls: View {
             Toggle("模拟合盖", isOn: Binding(get: { mode.enabled }, set: { mode.setEnabled($0) }))
                 .toggleStyle(.switch)
                 .disabled(!mode.enabled && mode.reading?.angle == nil)
+            Toggle("无外接屏时让内屏睡眠", isOn: $mode.sleepWhenAlone)
+                .toggleStyle(.checkbox)
+                .disabled(!mode.enabled)
             LabeledContent("铰链角度") {
                 Text(status).monospacedDigit()
                 Button("重新检测") { mode.refresh() }
@@ -38,7 +41,7 @@ private struct LidModeControls: View {
         } header: {
             Text("屏盖")
         } footer: {
-            Text("合盖时，有外接屏就只关闭内建屏。没有外接屏时让显示器睡眠，电脑继续运行。开盖只恢复本功能关闭的屏幕。")
+            Text("外接屏独立显示时，合盖只关闭内建屏。没有外接屏时，默认保持内屏原状。勾选后仅让内屏睡眠，电脑继续运行。")
         }
         .onAppear { if !mode.enabled { mode.refresh() } }
     }

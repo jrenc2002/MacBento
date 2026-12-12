@@ -1,10 +1,11 @@
 /**
- * [INPUT]: LidSensor 提供实测角度，Workspace 通知桌面变化。LidPolicy 根据外屏状态选择动作。
- * [OUTPUT]: LidModeController 提供模拟合盖启动偏好，显示角度与错误，验证每次内建屏连接变化。
- * [POS]: 仅启用时保留传感器。连接控制沿用 AdvancedDisplayAPI，显示器睡眠由 DisplayTrial 发起。
+ * [INPUT]: LidSensor 提供角度。桌面变化与可选唤醒通知触发重新判断。LidPolicy 根据实况选动作。
+ * [OUTPUT]: LidModeController 分别保存模拟合盖和无外屏睡眠开关，核验内屏连接与睡眠结果。
+ * [POS]: 仅开启模拟合盖时保留传感器。仅另选睡眠时订阅唤醒事件，由 DisplayTrial 请求关屏。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
+import Combine
 import IOKit.pwr_mgt
 
 // MARK: - 串行读取，不让传感器延迟阻塞菜单交互。
@@ -23,11 +24,25 @@ private actor HingeMonitor {
 final class LidModeController: ObservableObject {
     private typealias API = AdvancedDisplayAPI
     static let preference = "simulateClosedLid"
+    static let sleepPreference = "sleepDisplayOnLidClose"
+    private let defaults: UserDefaults
     @Published private(set) var enabled = false
+    @Published var sleepWhenAlone: Bool {
+        didSet {
+            guard oldValue != sleepWhenAlone else { return }
+            defaults.set(sleepWhenAlone, forKey: Self.sleepPreference)
+            observeWake()
+            message = nil
+            policy.retry()
+            needsUpdate = true
+            if !sleepWhenAlone && policy.sleeping && !applying { perform(.wake) }
+        }
+    }
     @Published private(set) var reading: LidReading?
     @Published private(set) var message: String?
     private var policy = LidPolicy()
     private var monitor: Task<Void, Never>?
+    private var wakeObserver: AnyCancellable?
     private var applying = false
     private var needsUpdate = true
     private var previous: Bool?
@@ -35,8 +50,13 @@ final class LidModeController: ObservableObject {
     var isPreviewing: () -> Bool = { false }
     var onChange: (() -> Void)?
 
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        sleepWhenAlone = defaults.bool(forKey: Self.sleepPreference)
+    }
+
     func start() {
-        guard UserDefaults.standard.bool(forKey: Self.preference) else { return }
+        guard defaults.bool(forKey: Self.preference) else { return }
         enabled = true
         watch()
     }
@@ -63,12 +83,13 @@ final class LidModeController: ObservableObject {
             }
         }
         self.enabled = enabled
-        UserDefaults.standard.set(enabled, forKey: Self.preference)
+        defaults.set(enabled, forKey: Self.preference)
         message = nil
         if enabled { watch() }
         else {
             monitor?.cancel()
             monitor = nil
+            wakeObserver = nil
             previous = nil
             _ = policy.sample(nil)
             policy.retry()
@@ -76,7 +97,20 @@ final class LidModeController: ObservableObject {
         }
     }
 
+    private func observeWake() {
+        wakeObserver = nil
+        guard enabled && sleepWhenAlone else { return }
+        wakeObserver = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                // 开盖与唤醒可先后到达。等待两次新读数，再决定是否还需要关屏。
+                _ = self?.policy.sample(nil)
+                self?.screensChanged()
+            }
+    }
+
     private func watch() {
+        observeWake()
         monitor?.cancel()
         needsUpdate = true
         monitor = Task { [weak self] in
@@ -112,7 +146,15 @@ final class LidModeController: ObservableObject {
         previous = closed
         let external = Self.external()
         let active = Self.currentPanel()
-        if let action = policy.next(closed: closed, active: active, external: external) {
+        let asleep = active.flatMap { panel -> Bool? in
+            switch CGDisplayIsAsleep(panel.id) {
+            case 0: return false
+            case 1: return true
+            default: return nil
+            }
+        }
+        if let action = policy.next(closed: closed, active: active, external: external,
+                                    sleepWhenAlone: sleepWhenAlone, panelAsleep: asleep) {
             perform(action)
         } else if closed && active == nil && external == .independent {
             message = "内建屏已关闭，外接屏保持使用。"
@@ -171,25 +213,35 @@ final class LidModeController: ObservableObject {
                     }
                 }
                 try API.apply(.connected(restoring), to: target)
-                Task { [weak self] in
-                    for _ in 0..<20 {
-                        try? await Task.sleep(for: .milliseconds(200))
-                        if (API.onlineID(target) != nil) == restoring {
-                            self?.finish(action)
-                            return
-                        }
-                    }
-                    self?.finish(action, error: "系统未确认内建屏连接变化，请重新检测。")
+                verify(action, failure: "系统未确认内建屏连接变化，请重新检测。") {
+                    (API.onlineID(target) != nil) == restoring
                 }
             } catch { finish(action, error: error.localizedDescription) }
         case .sleep:
-            guard Self.external() == .none, let active = Self.currentPanel(),
+            guard enabled, sleepWhenAlone, Self.external() == .none, let active = Self.currentPanel(),
                   CGDisplayIsAsleep(active.id) == 0 else { applying = false; return }
-            DisplayTrial.requestDisplaySleep { [weak self] in self?.finish(action, error: $0) }
+            DisplayTrial.requestDisplaySleep { [weak self] error in
+                if let error { self?.finish(action, error: error); return }
+                self?.verify(action, failure: "系统未确认内建屏睡眠，请重新检测。") {
+                    guard let id = API.onlineID(active) else { return false }
+                    return CGDisplayIsAsleep(id) == 1
+                }
+            }
         case .wake:
             let result = IOPMAssertionDeclareUserActivity("MacBento Lid Open" as CFString,
                                                          kIOPMUserActiveLocal, &activity)
             finish(action, error: result == kIOReturnSuccess ? nil : "系统未接受唤醒请求。")
+        }
+    }
+
+    private func verify(_ action: LidPolicy.Action, failure: String, confirmed: @escaping @MainActor () -> Bool) {
+        Task { [weak self] in
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard self != nil else { return }
+                if confirmed() { self?.finish(action); return }
+            }
+            self?.finish(action, error: failure)
         }
     }
 
@@ -200,5 +252,6 @@ final class LidModeController: ObservableObject {
         needsUpdate = true
         onChange?()
         if !enabled { restoreIfNeeded() }
+        else if action == .sleep && !sleepWhenAlone { perform(.wake) }
     }
 }

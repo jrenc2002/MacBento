@@ -193,11 +193,13 @@ Layouts use the space available around the menu bar and Dock. Set gaps from 0 to
 **内建屏与恢复 / Built-in displays and recovery**
 
 - “模拟合盖”默认关闭。在侧栏选内建屏，打开“高级”。如果内屏没有独立桌面，直接在内建屏页面操作。
-- 开启后，应用持续读取铰链角度。连续两次读到 0° 才按合盖执行。连接独立且已点亮的外接实体屏时，只断开内建屏。仅使用内屏时，让显示器睡眠，电脑继续运行。镜像、休眠或无法确认身份的外屏会让自动关屏暂停。
-- 开盖或停用时，只恢复本功能关闭的屏幕。合盖时拔掉最后一台外屏，应用会先恢复自己关闭的内屏，再请求显示器睡眠。角度缺失时不自动关屏。该功能只在应用运行时生效，不修改系统睡眠策略。
+- 开启后，应用持续读取铰链角度。连续两次读到 0° 才按合盖执行。连接独立且已点亮的外接实体屏时，只断开内建屏。镜像、休眠或无法确认身份的外屏会让自动关屏暂停。
+- “无外接屏时让内屏睡眠”默认不勾选。从旧版升级也要单独选择。只有内屏时，默认保持屏幕原状。若勾选，合盖只让显示器睡眠，电脑继续运行。收到屏幕唤醒通知后，应用重新核对角度和屏幕状态。
+- 开盖或停用时，只恢复本功能关闭的屏幕。合盖时拔掉最后一台外屏，应用先恢复自己关闭的内屏。只有勾选睡眠选项后，才会请求内屏睡眠。角度缺失时不自动关屏。该功能只在应用运行时生效，不修改系统睡眠策略。
 - Simulated lid closure is off by default. Select the built-in display in the sidebar and open Advanced. If the panel has no independent desktop, use the switch directly on its page.
-- Two consecutive 0° readings trigger the rule. With an active independent physical monitor, the app disconnects only the built-in panel. With only the internal panel, it requests display sleep and keeps the Mac running. Mirrored, sleeping or unidentified external displays suspend automatic shutoff.
-- Opening the lid or disabling the feature restores only what this feature turned off. Unplugging the last external monitor while closed restores a panel disconnected by this feature before requesting display sleep. Missing angles never trigger shutoff. The app must be running. System sleep preferences are unchanged.
+- Two consecutive 0° readings trigger the rule. With an active independent physical monitor, the app disconnects only the built-in panel. Mirrored, sleeping or unidentified external displays suspend automatic shutoff.
+- Sleep the internal display without an external monitor is a separate checkbox. It starts unchecked, including on upgrades. With only the internal panel, closing the lid leaves its state unchanged by default. Opt in to request display sleep while the Mac keeps running. After a display wake, MacBento rechecks the hinge and display state.
+- Opening the lid or disabling the feature restores only what this feature turned off. Unplugging the last external monitor while closed restores the panel if this feature disconnected it. Only the separate opt-in permits a subsequent sleep request. Missing angles never trigger shutoff. The app must be running. System sleep preferences are unchanged.
 
 - 应用只在你点“重新连接”后尝试点亮原本离线的内建屏。系统必须仍能识别屏幕。重连会改变桌面布局。应用退出后，系统可撤销此次重连。
 - A previously offline panel stays off until you choose Reconnect. macOS must still identify the panel. Reconnection changes the desktop layout and may revert on app exit.
@@ -270,11 +272,12 @@ With the lid closed and an external monitor in use, run this read-only test to c
 MACBENTO_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithExternalDesktop
 ```
 
-只连接内屏并已合盖时，可从现有远程会话只读核对铰链、屏幕连接和睡眠状态。此测试不触发睡眠或唤醒。
+只连接内屏并已合盖时，可从现有远程会话只读核对铰链和屏幕状态。按当前状态选择一条命令。第一条验证内屏保持唤醒。第二条仅在已选择睡眠且内屏确实睡眠时使用。
 
-With the lid closed and only the internal panel connected, use an existing remote session to verify the hinge, connection and sleep state. The test sends no sleep or wake requests.
+With only the internal panel and the lid closed, use an existing remote session. Run the first command for an awake panel. Use the second only for a sleeping panel after opting in. Both tests are read-only.
 
 ```sh
+MACBENTO_TEST_AWAKE_LID=1 swift test --filter AdvancedTests.testClosedLidLeavesOnlyPanelAwake
 MACBENTO_TEST_SLEEPING_LID=1 swift test --filter AdvancedTests.testClosedLidWithoutExternalDesktop
 ```
 

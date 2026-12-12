@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 连续铰链角度、内建屏身份、外接实体屏状态以及上次系统请求的结果。
- * [OUTPUT]: LidPolicy 选择断开、恢复内建屏或让显示器睡眠。只接管自己完成的操作。
+ * [INPUT]: 连续铰链角度、内屏睡眠实况、外屏状态与用户独立选择的无外屏睡眠偏好。
+ * [OUTPUT]: LidPolicy 在外屏可用时切换内屏连接。无外屏时仅按明确选择请求睡眠，只恢复自己的操作。
  * [POS]: 独立于 AppKit 和硬件。角度失效不触发合盖，外接屏离线时保留内建屏连接。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,17 +22,20 @@ struct LidPolicy {
         return closed == lastClosed ? closed : nil
     }
 
-    mutating func next(closed: Bool, active: DisplayEndpoint?, external: External) -> Action? {
+    mutating func next(closed: Bool, active: DisplayEndpoint?, external: External,
+                       sleepWhenAlone: Bool = false, panelAsleep: Bool? = nil) -> Action? {
         if active?.uuid == owned?.uuid { owned = nil }
+        // 外部唤醒使上一次睡眠失效。系统自行睡眠时不接管唤醒。
+        if panelAsleep == false { sleeping = false }
         let action: Action?
         if let owned, !closed || external == .none {
             action = .restore(owned)
-        } else if sleeping, !closed || external == .independent {
+        } else if sleeping, !closed || external == .independent || !sleepWhenAlone {
             action = .wake
         } else if closed, let active {
             switch external {
             case .independent: action = .disconnect(active)
-            case .none: action = sleeping ? nil : .sleep
+            case .none: action = sleepWhenAlone && !sleeping && panelAsleep != true ? .sleep : nil
             case .unavailable: action = nil
             }
         } else {

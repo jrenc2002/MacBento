@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 读取铰链报告、内建屏与摄像头模式、设备分类、信号和单调时钟。
  * [OUTPUT]: 验证合盖判定、摄像头区域、设备类别、信号格式、断开保护与恢复，不写实体屏。
- * [POS]: 默认使用离线数据。单独指定合盖实测场景，分别核对外屏桌面与独立内屏睡眠。
+ * [POS]: 默认使用离线数据。按实测场景分别核对外屏桌面、独立内屏保持唤醒与可选睡眠。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
@@ -12,6 +12,16 @@ final class AdvancedTests: XCTestCase {
     @MainActor func testClosedLidWithoutExternalDesktop() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["MACBENTO_TEST_SLEEPING_LID"] == "1",
                           "仅在合盖且只连接内屏时检查睡眠。只读取状态。")
+        try await checkSinglePanel(asleep: true)
+    }
+
+    @MainActor func testClosedLidLeavesOnlyPanelAwake() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["MACBENTO_TEST_AWAKE_LID"] == "1",
+                          "仅在合盖、只连接内屏且未选择睡眠时核对。只读取状态。")
+        try await checkSinglePanel(asleep: false)
+    }
+
+    @MainActor private func checkSinglePanel(asleep: Bool) async throws {
         var count: UInt32 = 0
         XCTAssertEqual(CGGetOnlineDisplayList(0, nil, &count), .success)
         XCTAssertEqual(count, 1)
@@ -19,11 +29,11 @@ final class AdvancedTests: XCTestCase {
         let screens = DisplayCatalog.screens(includeModes: false)
         let panel = try XCTUnwrap(screens.first(where: \.builtIn))
         XCTAssertEqual(CGDisplayIsOnline(panel.id), 1)
-        XCTAssertEqual(CGDisplayIsAsleep(panel.id), 1)
-        XCTAssertNil(ScalingTarget.inspect(panel, screens: screens))
+        XCTAssertEqual(CGDisplayIsAsleep(panel.id), asleep ? 1 : 0)
+        if asleep { XCTAssertNil(ScalingTarget.inspect(panel, screens: screens)) }
         let request = try XCTUnwrap(DisplayRequest(["get", "-builtIn=on", "-connected", "-asleep"]))
         let state = try await request.read(desktops: screens, panel: nil)
-        XCTAssertEqual(state, "on,on")
+        XCTAssertEqual(state, asleep ? "on,on" : "on,off")
     }
 
     @MainActor func testClosedLidWithExternalDesktop() async throws {
