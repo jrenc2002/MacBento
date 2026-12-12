@@ -23,4 +23,7 @@
 
 - [Network/](Network/CLAUDE.md) 加入局域网接收机和电视的手动控制。
 
+- DisplayApp.swift 创建原生窗口与菜单栏，退出时还原临时显示状态。
+- [Interface/](Interface/CLAUDE.md) 定义侧栏、单屏概览与跨窗口共享状态。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
