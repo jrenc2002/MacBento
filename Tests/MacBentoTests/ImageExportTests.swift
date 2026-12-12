@@ -1,15 +1,44 @@
 /**
  * [INPUT]: CGContext 合成透明像素，Image I/O 写入方向、来源标记和多页 TIFF。文件用例各自创建临时目录。
- * [OUTPUT]: 验证格式、像素预算、方向、透明度、原图元数据隔离、重名保护、失败字节统计和取消。
+ * [OUTPUT]: 离屏核对格式按钮宽度。验证像素预算、方向、透明度、原图元数据隔离、重名保护、失败字节统计和取消。
  * [POS]: Images 的离线回归。不打开选择器，不读取用户图片、桌面或剪贴板。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
 import XCTest
 @testable import MacBento
 
 final class ImageExportTests: XCTestCase {
+    @MainActor func testFormatPickerFitsEveryEncoderOnFirstAppearance() async throws {
+        _ = NSApplication.shared
+        let box = CGRect(x: 0, y: 0, width: 650, height: 555)
+        let view = NSHostingView(rootView: ImageExportPanel().frame(width: box.width, height: box.height))
+        let window = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = view
+        view.frame = box
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        view.layoutSubtreeIfNeeded()
+        func picker(in parent: NSView) -> NSSegmentedControl? {
+            if let control = parent as? NSSegmentedControl { return control }
+            for child in parent.subviews {
+                if let control = picker(in: child) { return control }
+            }
+            return nil
+        }
+        let control = try XCTUnwrap(picker(in: view))
+        let formats = ImageExport.Format.available()
+        XCTAssertEqual(control.segmentCount, formats.count)
+        let font = control.font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let labels = formats.map { ($0.rawValue as NSString).size(withAttributes: [.font: font]).width }
+        XCTAssertGreaterThanOrEqual(control.bounds.width, labels.reduce(0, +), "格式按钮被挤在一起")
+        XCTAssertFalse(window.isVisible)
+    }
+
     private func fixture(_ type: UTType = .png, frames: Int = 1, tags: [CFString: Any] = [:]) throws -> Data {
         let context = try XCTUnwrap(CGContext(data: nil, width: 256, height: 128, bitsPerComponent: 8,
                                              bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

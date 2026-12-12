@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用户选择本地图片、输出格式、缩放上限和导出目录。ImageExportBatch 按完成顺序报告结果。
- * [OUTPUT]: ImageExportPanel 提供多选、进度、取消和逐图结果。只对成功的图片比较字节数。
+ * [OUTPUT]: ImageExportPanel 首次布局前取得可用格式，提供多选、进度、取消和逐图结果。只对成功的图片比较字节数。
  * [POS]: Images 的入口。页面独占批次，离开后取消未完成的任务并清空文件记录。不保存路径或访问剪贴板。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,7 +10,8 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct ImageExportPanel: View {
-    @State private var formats: [ImageExport.Format] = []
+    // 分段按钮首次布局就需要全部标题。只在进入工具页时创建这份列表。
+    private let formats = ImageExport.Format.available()
     @State private var options = ImageExport()
     @State private var resize = false
     @State private var side = "1920"
@@ -116,7 +117,6 @@ struct ImageExportPanel: View {
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
-            formats = ImageExport.Format.available()
             if let first = formats.first, !formats.contains(options.format) { options.format = first }
         }
         .onDisappear { clear() }
