@@ -73,6 +73,42 @@ MACBENTO_APP=dist/0.10.0/MacBento.app MACBENTO_BASELINE=dist/0.9.1/MacBento.app 
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
 
+## 活动监控开关测试 / Activity visibility test
+
+`activity.swift` 仅编入正式采样代码。它模拟页面显示与隐藏，读取实际整机和进程计数。只输出进程数和基准进程自身的记账内存。它不启动应用，不显示窗口，也不测排序或绘制开销。
+
+`activity.swift` links the production sampling code and simulates visibility changes. It reads live system and process counters and prints only counts and the probe's physical footprint. It does not launch the app, render windows or measure sorting.
+
+```sh
+tmp=$(mktemp -d)
+a=Sources/MacBento/Activity
+swiftc -O -parse-as-library "$a/ActivitySession.swift" "$a/SystemMeter.swift" "$a/ProcessMeter.swift" Benchmarks/activity.swift -o "$tmp/activity"
+for run in 1 2 3; do "$tmp/activity" || break; done
+```
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.10.0 (`76ded6d`)
+
+每个独立进程开关 10 次，刷新间隔 2 秒。每次等待 CPU 和内存趋势都有数据，再读取内存并模拟隐藏。每轮读到 501–515 个进程。表中列出 3 个独立进程的中位数和范围。
+
+Each of three fresh processes cycled visibility ten times at a two-second refresh interval. Each visible reading required both CPU and memory trends and a nonempty snapshot. Snapshots contained 501–515 processes. The table shows medians and ranges across processes.
+
+| 阶段 / Stage | 记账内存 / Physical footprint (MiB) |
+|---|---:|
+| 创建会话前 / Before creating a session | 1.938 (1.922–1.938) |
+| 首次显示 / First visible sample with trends | 2.391 (2.329–2.407) |
+| 首次隐藏 250 毫秒后 / 250 ms after first hide | 2.391 (2.360–2.407) |
+| 第五次隐藏 250 毫秒后 / 250 ms after fifth hide | 2.594 (2.516–2.594) |
+| 第十次隐藏 250 毫秒后 / 250 ms after tenth hide | 2.704 (2.672–2.704) |
+| 再等待 2 秒 / After two more seconds | 2.704 (2.672–2.704) |
+
+30 次隐藏时，快照和两条趋势均立即清空。250 毫秒后及末次多等 2 秒后仍为空。按进程计算，末次读数比创建会话前高 0.766 MiB（中位数）。此数值包含 Swift 运行时及分配器开销。清空数据后，记账内存没有回到起点。
+
+In all 30 cycles the snapshot and both histories were empty immediately and 250 ms after hiding. Each final check two seconds later also passed. The median final increase within each process was 0.766 MiB over the pre-session reading. This figure includes Swift runtime and allocator costs. Clearing the data did not restore the initial footprint.
+
+另取一个独立进程，将 `cycles` 从 10 改为 60。第 30、40、50 次隐藏后的读数均为 2.860 MiB。第 60 次隐藏后为 2.782 MiB，再等两秒为 2.547 MiB。60 次数据清空检查都通过了。这一轮未见持续线性增长。
+
+A separate run changed only `cycles` from 10 to 60 in the probe. Hidden footprint was 2.860 MiB at cycles 30, 40 and 50, then 2.782 MiB at cycle 60 and 2.547 MiB two seconds later. All 60 cleanup checks passed. This run showed no sustained linear growth.
+
 ## 活动监控与菜单栏启动 / Activity and menu-only launch
 
 2026-12-13 · Apple M4 · macOS 27.0 · Universal Release · 0.8.0 (`143fdee`) · 0.9.0 (`c9521b6`) · 0.9.1 (`ba0419c`)
