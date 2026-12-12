@@ -9,4 +9,6 @@
 
 - [Audio/](Audio/CLAUDE.md) 接入系统声音输出、音量、静音与平衡。
 
+- [Layout/](Layout/CLAUDE.md) 支持拖动排列、镜像、主屏切换和布局恢复。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

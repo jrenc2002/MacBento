@@ -9,4 +9,6 @@
 
 - AudioTests.swift 验证声音属性与音量边界。
 
+- LayoutTests.swift 验证吸附、布局试用和热插拔。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
