@@ -1,7 +1,7 @@
 /**
  * [INPUT]: Darwin 提供进程编号、短名称和资源计数。后台采样器决定何时读取。
  * [OUTPUT]: ProcessMeter.sample 返回可读进程的名称、CPU 百分比、记账内存和磁盘每秒读写字节数。
- * [POS]: Activity 的只读进程边界。每轮每个编号只读一次，原位更新 CPU 与磁盘基线，不读取路径或文件内容。
+ * [POS]: Activity 的只读进程边界。每轮每个编号只读一次，共用 CPU 与磁盘基线，批量退出后缩小计数表，不读取路径或文件内容。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Darwin
@@ -83,11 +83,19 @@ struct ProcessMeter {
     // MARK: - 未读到的进程不沿用旧值。下一轮重现时先建立新基线。
     mutating func sample(_ ids: ArraySlice<pid_t>, secondsPerTick: Double? = ProcessMeter.secondsPerTick,
                          read: (pid_t) -> (String, Counters, UInt64)?) -> [ProcessReading] {
-        var seen = Set<pid_t>(minimumCapacity: ids.count)
+        // 先移除已退出的进程，避免新旧两批同时占用计数表。留出一倍余量吸收短时波动。
+        var pending = Set(ids)
+        if previous.capacity > 2 * ids.count {
+            previous = previous.filter { pending.contains($0.key) }
+        } else {
+            let removed = previous.keys.filter { !pending.contains($0) }
+            for id in removed { previous.removeValue(forKey: id) }
+        }
         previous.reserveCapacity(ids.count)
         var rows: [ProcessReading] = []
         rows.reserveCapacity(ids.count)
-        for id in ids where id >= 0 && seen.insert(id).inserted {
+        // 保留系统顺序。无论读数成功与否，同一轮各编号只尝试一次。
+        for id in ids where id >= 0 && pending.remove(id) != nil {
             guard let (name, counters, footprint) = read(id) else {
                 previous.removeValue(forKey: id)
                 continue
@@ -96,11 +104,6 @@ struct ProcessMeter {
             let disk = counters.diskRates(since: old, secondsPerTick: secondsPerTick)
             rows.append(ProcessReading(id: id, name: name, cpu: counters.percent(since: old), footprint: footprint,
                                        readPerSecond: disk.read, writtenPerSecond: disk.written))
-        }
-        // 读数失败已在循环内移除。剩余多出的条目只来自已退出的进程。
-        if previous.count != rows.count {
-            let removed = previous.keys.filter { !seen.contains($0) }
-            for id in removed { previous.removeValue(forKey: id) }
         }
         return rows
     }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 合成进程编号、启动时刻和资源计数。用闭包模拟系统读数与失败。
- * [OUTPUT]: 核对多核百分比、编号复用、重复编号首次读取失败、缺测、进程消失和计数边界。
+ * [OUTPUT]: 核对多核百分比、编号复用、重复编号首次读取失败、缺测、批量退出后的容量和计数边界。
  * [POS]: Activity 的进程离线测试。不枚举或操作真实进程。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -69,6 +69,25 @@ final class ProcessMeterTests: XCTestCase {
         XCTAssertEqual(next.map(\.cpu), [nil, nil])
         XCTAssertEqual(next.map(\.readPerSecond), [nil, nil])
         XCTAssertEqual(next.map(\.writtenPerSecond), [nil, nil])
+    }
+
+    func testBaselineShrinksAfterSpikeWithoutResettingSurvivors() throws {
+        var meter = ProcessMeter()
+        for (index, count) in [2500, 540, 20, 0].enumerated() {
+            let ids = (0..<Int32(count)).map { $0 }
+            let rows = meter.sample(ids[...], secondsPerTick: 1) { _ in
+                let t = UInt64(index)
+                return ("示例", Counts(started: 1, sampled: 10 + t, user: t, system: 0, readBytes: 2 * t), 0)
+            }
+            // 只检查缓冲容量，不把可变计数表暴露给应用。
+            let capacity = try XCTUnwrap(Mirror(reflecting: meter).children.compactMap {
+                ($0.value as? [Int32: Counts])?.capacity
+            }.first)
+            let fresh = Dictionary<Int32, Counts>(minimumCapacity: count).capacity
+            XCTAssertLessThanOrEqual(capacity, max(fresh, count * 2))
+            XCTAssertEqual(rows.count, count)
+            if index > 0 { XCTAssertTrue(rows.allSatisfy { $0.cpu == 100 && $0.readPerSecond == 2 }) }
+        }
     }
 
     func testCounterRegressionAndInvalidInterval() {
