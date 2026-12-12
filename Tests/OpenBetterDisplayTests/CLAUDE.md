@@ -11,4 +11,6 @@
 
 - LayoutTests.swift 验证吸附、布局试用和热插拔。
 
+- ColorTests.swift 验证临时调光及色彩曲线。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

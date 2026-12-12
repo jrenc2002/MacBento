@@ -11,4 +11,6 @@
 
 - [Layout/](Layout/CLAUDE.md) 支持拖动排列、镜像、主屏切换和布局恢复。
 
+- [Color/](Color/CLAUDE.md) 支持分屏调光、校色曲线和色彩配置切换。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
