@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 接收来源和目标选择，通过 ScreenCaptureKit 取得无音频视频帧
- * [OUTPUT]: StreamSession 提供屏幕、窗口和窗口组列表，独立启停、预览和裁剪各路输出
- * [POS]: 按 StreamRequest 共享采集，按 StreamRoute 隔离播放设置和窗口生命周期
+ * [OUTPUT]: StreamSession 独立启停、裁剪与定位各路输出，向系统窗口菜单提供恢复命令
+ * [POS]: 按 StreamRequest 共享采集。播放和恢复命令不依赖控制窗口存活
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -35,7 +35,16 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     @Published var maxSide = 1920
     @Published var cursor = true
     @Published var editing: UUID? {
-        didSet { style = editing.flatMap { windows[$0]?.style } ?? defaultStyle }
+        didSet {
+            let output = editing.flatMap { windows[$0] }
+            style = output?.style ?? defaultStyle
+            options = output?.options ?? StreamWindowOptions()
+        }
+    }
+    @Published var options = StreamWindowOptions() {
+        didSet {
+            if let editing { windows[editing]?.options = options }
+        }
     }
     @Published var style = StreamImage() {
         didSet {
@@ -49,6 +58,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     private var feeds: [StreamRequest: SCStream] = [:]
     private var windows: [UUID: StreamWindow] = [:]
     private var sequence = 0
+    private var restoreItem: NSMenuItem?
 
     private override init() {
         super.init()
@@ -211,6 +221,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         let previous = routes.outputs(for: request).first
         windows[route.id] = output
         routes.add(route)
+        syncRestoreCommand()
         if let previous {
             // 静止桌面不再发新帧。复用已有帧，避免第二个输出长期黑屏。
             output.displayFrame(windows[previous.id]?.currentFrame)
@@ -243,6 +254,40 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         editing.flatMap { windows[$0]?.cropPreview() }
     }
 
+    func place(_ anchor: StreamAnchor, on screen: NSScreen? = nil) {
+        if let editing { windows[editing]?.place(anchor, on: screen) }
+    }
+
+    func needsRestore(_ id: UUID) -> Bool {
+        guard let output = windows[id] else { return false }
+        return output.options != StreamWindowOptions()
+    }
+
+    func restoreWindow(_ id: UUID) {
+        if editing != id { objectWillChange.send() }
+        windows[id]?.restoreControls()
+        if editing == id { options = StreamWindowOptions() }
+    }
+
+    // MARK: - 穿透窗口无法点击，恢复入口挂在应用菜单，控制窗口关闭时仍保留。
+
+    @objc private func restoreAllWindows() {
+        for route in routes.entries where needsRestore(route.id) { restoreWindow(route.id) }
+    }
+
+    private func syncRestoreCommand() {
+        if routes.entries.isEmpty {
+            if let restoreItem { restoreItem.menu?.removeItem(restoreItem) }
+            restoreItem = nil
+        } else if restoreItem == nil, let menu = NSApp.windowsMenu {
+            let item = menu.addItem(withTitle: "恢复所有串流窗口", action: #selector(restoreAllWindows),
+                                    keyEquivalent: "r")
+            item.target = self
+            item.keyEquivalentModifierMask = [.command, .option]
+            restoreItem = item
+        }
+    }
+
     func stopAll() {
         for route in routes.entries { stop(route.id) }
     }
@@ -253,7 +298,9 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         output.displayFrame(nil)
         if !alreadyClosing { output.close() }
         if editing == id { editing = nil }
-        guard let request = routes.remove(id), let capture = feeds.removeValue(forKey: request) else { return }
+        let released = routes.remove(id)
+        syncRestoreCommand()
+        guard let request = released, let capture = feeds.removeValue(forKey: request) else { return }
         try? capture.removeStreamOutput(self, type: .screen)
         capture.stopCapture { [weak self] error in
             guard let error else { return }

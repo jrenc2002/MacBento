@@ -4,7 +4,7 @@
 - DisplayModeTests.swift 验证分辨率分组、刷新率和当前项保留。
 - GroupTests.swift 验证组成员、调节来源、连接条件、旧版迁移及界面尺寸匹配。
 
-- StreamingTests.swift 验证窗口组、共享采集、裁剪、像素映射、对齐与色表。
+- StreamingTests.swift 验证窗口组、共享采集、裁剪、像素映射、对齐、穿透恢复与色表。
 
 - HardwareTests.swift 验证自动亮度、尼特读数、离线报错、控制报文与设备匹配。
 

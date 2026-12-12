@@ -1,10 +1,12 @@
 /**
- * [INPUT]: 使用合成颜色、窗口编号和内存色表，不读取屏幕
- * [OUTPUT]: 验证窗口组、共享采集回收、断屏、裁剪、逐像素映射、对齐和色表
+ * [INPUT]: 使用离屏浮窗、合成颜色、窗口编号和内存色表，不读取屏幕
+ * [OUTPUT]: 验证浮窗恢复、窗口组、共享采集回收、断屏、裁剪、逐像素映射、对齐和色表
  * [POS]: 防止串流的图像处理回归，独立于窗口和录屏授权
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import AppKit
 import CoreImage
+import Metal
 import XCTest
 @testable import OpenBetterDisplay
 
@@ -128,6 +130,45 @@ final class StreamingTests: XCTestCase {
         XCTAssertEqual(crop.pixels(in: frame), CGRect(x: 58, y: 62, width: 100, height: 50))
         XCTAssertEqual(StreamCrop(x: 1, y: 1, width: 0, height: 0).pixels(in: frame),
                        CGRect(x: 207, y: 12, width: 1, height: 1))
+    }
+
+    func testInvisibleWindowsNeverBlockClicks() {
+        var options = StreamWindowOptions()
+        XCTAssertFalse(options.ignoresMouse)
+        options.opacity = 0
+        XCTAssertTrue(options.ignoresMouse)
+        options.opacity = 0.5
+        XCTAssertFalse(options.ignoresMouse)
+        options.clickThrough = true
+        XCTAssertTrue(options.ignoresMouse)
+    }
+
+    @MainActor
+    func testRestoringControlsKeepsTheFrameAndItsStyle() throws {
+        try XCTSkipIf(MTLCreateSystemDefaultDevice() == nil, "当前环境无法绘制离屏浮窗。")
+        _ = NSApplication.shared
+        let style = StreamImage(scale: .direct, anchor: .topRight, flipX: true)
+        let output = try XCTUnwrap(StreamWindow(target: nil, style: style))
+        defer { output.close() }
+        let frame = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 16, height: 16))
+        output.displayFrame(frame)
+        output.options = StreamWindowOptions(opacity: 0, clickThrough: true, locked: true,
+                                             titleBar: false, shadow: false, floating: false)
+        XCTAssertTrue(output.ignoresMouseEvents)
+        XCTAssertFalse(output.isMovable)
+        XCTAssertFalse(output.hasShadow)
+        XCTAssertFalse(output.styleMask.contains(.titled))
+        output.restoreControls()
+        XCTAssertTrue(output.currentFrame === frame)
+        XCTAssertTrue(output.style.flipX)
+        XCTAssertEqual(output.style.scale, .direct)
+        XCTAssertEqual(output.style.anchor, .topRight)
+        XCTAssertEqual(output.alphaValue, 1)
+        XCTAssertEqual(output.level, .floating)
+        XCTAssertTrue(output.isMovable)
+        XCTAssertTrue(output.hasShadow)
+        XCTAssertTrue(output.styleMask.contains(.titled))
+        XCTAssertFalse(output.ignoresMouseEvents)
     }
 
     func testPixelMappingAndAnchorAcrossOddSizes() {

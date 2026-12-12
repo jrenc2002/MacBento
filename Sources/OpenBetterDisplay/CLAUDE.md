@@ -4,7 +4,7 @@
 - [Displays/](Displays/CLAUDE.md) 枚举显示器和显示模式，向窗口和菜单提供同一份状态。
 - [Groups/](Groups/CLAUDE.md) 按在线条件与调节来源同步多屏，匹配界面物理尺寸。
 
-- [Streaming/](Streaming/CLAUDE.md) 按采集请求共享画面，支持多路输出、窗口组和三维色表。
+- [Streaming/](Streaming/CLAUDE.md) 按采集请求共享画面，支持多路输出、窗口组、选区裁剪、像素映射和浮窗恢复。
 
 - [Hardware/](Hardware/CLAUDE.md) 按设备身份匹配外接屏并实现硬件控制协议。
 

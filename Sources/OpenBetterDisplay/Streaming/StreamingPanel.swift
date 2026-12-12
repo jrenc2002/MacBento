@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 观察 StreamSession 会话，用系统文件面板导入 .cube 色表
- * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整裁剪、像素映射、锚点与滤镜
+ * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整画面与窗口并恢复操作
  * [POS]: 串流详情页不持有采集任务，切换侧栏后保留播放状态
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,6 +41,9 @@ struct StreamingPanel: View {
             }
             .disabled(session.busy)
             styleSection
+            if let route = session.routes.entries.first(where: { $0.id == session.editing }) {
+                windowControls(route)
+            }
         }
         .formStyle(.grouped)
         .sheet(item: $cropSheet) { sheet in
@@ -160,6 +163,9 @@ struct StreamingPanel: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                    if session.needsRestore(route.id) {
+                        Button("恢复窗口") { session.restoreWindow(route.id) }
+                    }
                     Button("显示") { session.show(route.id) }
                     Button("停止", role: .destructive) { session.stop(route.id) }
                 }
@@ -171,6 +177,42 @@ struct StreamingPanel: View {
             Text("本地输出 · \(session.routes.entries.count) 路")
         } footer: {
             Text("按 Esc 停止当前播放窗口。相同来源和采集设置的多个输出共享一次采集。")
+        }
+    }
+
+    private func windowControls(_ route: StreamRoute) -> some View {
+        Section {
+            LabeledContent("不透明度") {
+                Slider(value: $session.options.opacity, in: 0...1, step: 0.01)
+                    .accessibilityLabel("窗口不透明度")
+                Text(Double(session.options.opacity), format: .percent.precision(.fractionLength(0)))
+                    .monospacedDigit().frame(width: 48)
+            }
+            Toggle("鼠标穿透", isOn: $session.options.clickThrough)
+            if route.target == nil {
+                LabeledContent("浮窗位置") {
+                    Menu("移到屏幕…") {
+                        ForEach(session.targets, id: \.streamID) { screen in
+                            Button(screen.localizedName) { session.place(.center, on: screen) }
+                        }
+                    }
+                    Menu("对齐到…") {
+                        ForEach(StreamAnchor.allCases, id: \.self) { anchor in
+                            Button(anchor.rawValue) { session.place(anchor) }
+                        }
+                    }
+                }
+                Toggle("始终置顶", isOn: $session.options.floating)
+                Toggle("锁定位置", isOn: $session.options.locked)
+                Toggle("显示标题栏", isOn: $session.options.titleBar)
+                Toggle("显示阴影", isOn: $session.options.shadow)
+            }
+            Button("恢复窗口") { session.restoreWindow(route.id) }
+                .disabled(!session.needsRestore(route.id))
+        } header: {
+            Text("窗口 · \(route.title)").lineLimit(1)
+        } footer: {
+            Text("完全透明时自动穿透。切回本应用后按 ⌥⌘R 恢复所有串流窗口，也可在本地输出列表逐个恢复。")
         }
     }
 

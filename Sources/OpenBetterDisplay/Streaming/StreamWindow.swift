@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收 ScreenCaptureKit 最新帧、StreamImage 设置与目标屏幕
- * [OUTPUT]: StreamWindow 为每路输出提供独立滤镜、共享帧与按需裁剪预览
+ * [OUTPUT]: StreamWindow 控制独立浮窗的外观、穿透、定位与恢复，按需生成裁剪预览
  * [POS]: AppKit 窗口共享绘图资源，最后一个视图释放时归还 Metal 队列与缓存
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,11 +8,37 @@ import AppKit
 import CoreImage
 import MetalKit
 
+struct StreamWindowOptions: Equatable {
+    var opacity: CGFloat = 1
+    var clickThrough = false
+    var locked = false
+    var titleBar = true
+    var shadow = true
+    var floating = true
+
+    var ignoresMouse: Bool { clickThrough || opacity == 0 }
+}
+
 @MainActor
 final class StreamWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 
     private let video: StreamCanvas
+    let isPictureInPicture: Bool
+    var options = StreamWindowOptions() {
+        didSet {
+            guard options != oldValue else { return }
+            if isPictureInPicture {
+                if options.titleBar != oldValue.titleBar { setTitleBar(options.titleBar) }
+                level = options.floating ? .floating : .normal
+                isMovableByWindowBackground = !options.locked
+                isMovable = !options.locked
+                hasShadow = options.shadow
+            }
+            alphaValue = options.opacity
+            ignoresMouseEvents = options.ignoresMouse
+        }
+    }
     var currentFrame: CIImage? { video.frameImage }
 
     func cropPreview() -> CGImage? {
@@ -30,6 +56,7 @@ final class StreamWindow: NSWindow {
     init?(target: NSScreen?, style: StreamImage) {
         guard let canvas = StreamCanvas(style: style) else { return nil }
         self.video = canvas
+        isPictureInPicture = target == nil
         let frame = target?.frame ?? CGRect(x: 0, y: 0, width: 512, height: 288)
         let mask: StyleMask = target == nil ? [.titled, .closable, .resizable] : .borderless
         super.init(contentRect: frame, styleMask: mask, backing: .buffered, defer: false)
@@ -47,6 +74,32 @@ final class StreamWindow: NSWindow {
             isMovableByWindowBackground = true
             center()
         }
+    }
+
+    private func setTitleBar(_ visible: Bool) {
+        let previous = contentRect(forFrameRect: frame)
+        let savedTitle = title
+        styleMask = visible ? [.titled, .closable, .resizable] : [.borderless, .resizable]
+        title = savedTitle
+        setFrame(frameRect(forContentRect: previous), display: true)
+    }
+
+    func place(_ anchor: StreamAnchor, on destination: NSScreen? = nil) {
+        guard isPictureInPicture, let available = (destination ?? screen ?? NSScreen.main)?.visibleFrame else {
+            return
+        }
+        let size = CGSize(width: min(frame.width, available.width), height: min(frame.height, available.height))
+        let origin = anchor.origin(of: size, in: available)
+        setFrame(CGRect(origin: origin, size: size), display: true)
+    }
+
+    func restoreControls() {
+        options = StreamWindowOptions()
+        if isPictureInPicture, let available = (screen ?? NSScreen.main)?.visibleFrame,
+           !available.contains(frame) {
+            place(.center)
+        }
+        if isVisible { orderFront(nil) }
     }
 
     override func cancelOperation(_ sender: Any?) { close() }
