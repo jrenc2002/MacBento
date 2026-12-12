@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 通知提供前台应用，NSScreen 提供可用区域，WindowAccess 只在用户操作时读写目标窗口。
- * [OUTPUT]: WindowTiler 为菜单、工具页和快捷键执行同一组动作。WindowHistory 为每个窗口保留分屏前的位置。
+ * [OUTPUT]: WindowTiler 为预设和自选网格共用一条窗口写入路径。WindowHistory 保留连续分屏前的位置。
  * [POS]: 分屏的应用边界。后台只记住最近的前台应用，不读取标题、监控鼠标或轮询窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -72,6 +72,16 @@ final class WindowTiler: ObservableObject {
     }
 
     func apply(_ tile: WindowTile, feedback: Bool = false) {
+        apply(title: tile.title, restore: tile == .tileRestore, crossesScreens: tile.crossesScreens,
+              feedback: feedback, layout: tile.target)
+    }
+
+    func apply(_ selection: WindowGrid) {
+        apply(title: "网格分屏", layout: selection.target)
+    }
+
+    private func apply(title: String, restore: Bool = false, crossesScreens: Bool = false,
+                       feedback: Bool = false, layout: (CGRect, [CGRect], CGFloat) -> CGRect?) {
         remember(NSWorkspace.shared.frontmostApplication)
         do {
             guard let target, !target.isTerminated else {
@@ -79,7 +89,7 @@ final class WindowTiler: ObservableObject {
             }
             let window = try WindowAccess.focused(pid: target.processIdentifier)
             let areas = Self.areas
-            if tile == .tileRestore {
+            if restore {
                 guard let original = history.original(window) else {
                     return report("这个窗口没有分屏记录。", error: true, feedback: feedback)
                 }
@@ -91,14 +101,14 @@ final class WindowTiler: ObservableObject {
             } else {
                 let current = try window.frame()
                 let gap = CGFloat(UserDefaults.standard.integer(forKey: Self.gapKey))
-                guard let desired = tile.target(for: current, screens: areas, gap: gap) else {
-                    let reason = tile.crossesScreens && areas.count < 2 ? "需要第二块屏幕。" : "找不到可用的分屏区域。"
+                guard let desired = layout(current, areas, gap) else {
+                    let reason = crossesScreens && areas.count < 2 ? "需要第二块屏幕。" : "找不到可用的分屏区域。"
                     return report(reason, error: true, feedback: feedback)
                 }
                 let actual = try window.place(desired)
                 history.record(window, from: current, to: actual)
             }
-            report((target.localizedName ?? "窗口") + " · " + tile.title, error: false, feedback: feedback)
+            report((target.localizedName ?? "窗口") + " · " + title, error: false, feedback: feedback)
         } catch { report(error.localizedDescription, error: true, feedback: feedback) }
     }
 

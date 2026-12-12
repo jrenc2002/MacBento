@@ -1,7 +1,7 @@
 /**
- * [INPUT]: WindowTiler 给出最近应用，WindowTile 提供布局，WindowAccess 只读授权状态。复用首页的玻璃控件。
- * [OUTPUT]: TilingPanel 预览每种布局，按用户选择分屏或还原。间距以逻辑点保存。
- * [POS]: 分屏的原生工具页。权限提示仅由授权按钮触发，预览和执行使用同一份分区算法。
+ * [INPUT]: WindowTiler 给出最近应用，WindowTile 提供预设，WindowGrid 将本地手势换算成选区。
+ * [OUTPUT]: TilingPanel 预览预设，支持单击选格或拖动框选。确认选区才移动窗口，间距以逻辑点保存。
+ * [POS]: 分屏的原生工具页。网格仅在面板内响应手势，权限提示仅由授权按钮触发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -44,6 +44,7 @@ struct TilingPanel: View {
                     Label(message, systemImage: tiler.failed ? "exclamationmark.triangle" : "checkmark.circle")
                         .foregroundStyle(tiler.failed ? Color.orange : Color.secondary)
                 }
+                WindowGridPicker(ready: trusted && tiler.target?.isTerminated == false) { tiler.apply($0) }
                 ForEach(WindowTile.groups, id: \.title) { group in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(group.title).font(.headline)
@@ -74,6 +75,91 @@ struct TilingPanel: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             multiple = NSScreen.screens.count > 1
+        }
+    }
+}
+
+// MARK: - 拖动只更新临时高亮。抬起指针后才保留选区，取消手势则回到上次选择。
+private struct WindowGridPicker: View {
+    let ready: Bool
+    let apply: (WindowGrid) -> Void
+    @State private var columns = 6
+    @State private var rows = 4
+    @State private var selection: WindowGrid?
+    @GestureState private var dragging: WindowGrid?
+
+    private var summary: String {
+        guard let region = dragging ?? selection else { return "单击选一格，拖动选多格。" }
+        func label(_ range: Range<Int>) -> String {
+            range.count == 1 ? "\(range.lowerBound + 1)" : "\(range.lowerBound + 1)–\(range.upperBound)"
+        }
+        return "第 \(label(region.across)) 列 · 第 \(label(region.down)) 行"
+    }
+
+    var body: some View {
+        DisclosureGroup {
+            VStack(spacing: 10) {
+                HStack(spacing: 18) {
+                    Stepper("\(columns) 列", value: $columns, in: WindowGrid.limits).fixedSize()
+                    Stepper("\(rows) 行", value: $rows, in: WindowGrid.limits).fixedSize()
+                    Spacer()
+                    Text(summary).font(.callout).foregroundStyle(.secondary)
+                }
+                .monospacedDigit()
+                GeometryReader { proxy in
+                    canvas(dragging ?? selection)
+                        .contentShape(Rectangle())
+                        .gesture(drag(in: proxy.size))
+                        .accessibilityLabel("网格选区")
+                        .accessibilityValue(summary)
+                }
+                .frame(height: 204)
+                HStack {
+                    Text("沿用下方的窗口间距。").font(.callout).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("放入选区") {
+                        if let selection { apply(selection) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!ready || selection == nil || dragging != nil)
+                }
+            }
+            .padding(.top, 10)
+        } label: {
+            Label("网格分屏", systemImage: "square.grid.3x3").font(.headline)
+        }
+        .padding(13)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
+        .onChange(of: columns) { selection = nil }
+        .onChange(of: rows) { selection = nil }
+    }
+
+    private func drag(in size: CGSize) -> some Gesture {
+        func region(_ value: DragGesture.Value) -> WindowGrid? {
+            WindowGrid(columns: columns, rows: rows, from: value.startLocation, to: value.location, in: size)
+        }
+        return DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .updating($dragging) { value, state, _ in state = region(value) }
+            .onEnded { value in selection = region(value) }
+    }
+
+    private func canvas(_ region: WindowGrid?) -> some View {
+        Canvas { context, size in
+            let width = size.width / CGFloat(columns), height = size.height / CGFloat(rows)
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let rect = CGRect(x: CGFloat(column) * width, y: CGFloat(row) * height, width: width, height: height)
+                    let cell = Path(roundedRect: rect.insetBy(dx: 2, dy: 2), cornerRadius: 4)
+                    context.fill(cell, with: .color(.primary.opacity(0.08)))
+                }
+            }
+            if let region {
+                let rect = CGRect(x: CGFloat(region.across.lowerBound) * width, y: CGFloat(region.down.lowerBound) * height,
+                                  width: CGFloat(region.across.count) * width, height: CGFloat(region.down.count) * height)
+                let outline = Path(roundedRect: rect.insetBy(dx: 2, dy: 2), cornerRadius: 5)
+                context.fill(outline, with: .color(.accentColor.opacity(0.32)))
+                context.stroke(outline, with: .color(.accentColor), lineWidth: 2)
+            }
         }
     }
 }

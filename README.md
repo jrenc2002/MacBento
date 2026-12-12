@@ -154,9 +154,13 @@ Choose a brightness target in Shortcuts. The default follows the pointer. With m
 
 在“快速分屏”点击“请求授权”，在系统设置的“辅助功能”中允许 MacBento。切到目标窗口，右键单击菜单栏图标，选择“快速分屏”。也可在“快捷键与启动”搜索“分屏”并录制按键。分屏页针对最近使用的其他应用。它不读取窗口标题。
 
+展开“网格分屏”，设置 2 至 12 行和列。单击选一格，拖动框选多格。点“放入选区”才移动窗口。调整网格行列会清空选区。
+
 分屏避开菜单栏和程序坞。窗口间距为 0 至 32 点。跨屏按从左到右、再从上到下的顺序循环。连续分屏后可还原到起始位置，最多保留 20 个窗口的记录。全屏、最小化或限制尺寸的窗口会拒绝部分操作。
 
 In Quick tiling, click 请求授权 (Request Access) and allow MacBento in Accessibility settings. Switch to the target window and right-click the menu bar icon to tile it. To bind keys, search for 分屏 under Shortcuts. The tiling page targets the last active external app without reading window titles.
+
+Expand 网格分屏 (Grid) and set 2 to 12 rows and columns. Click one cell or drag across a rectangle. Choose 放入选区 to move the window. Changing grid dimensions clears the selection.
 
 Layouts use the space available around the menu bar and Dock. Set gaps from 0 to 32 points. Displays cycle from left to right and then top to bottom. Restore returns to the start of consecutive moves, keeping up to 20 windows in memory. Full-screen, minimized or size-constrained windows can reject moves.
 

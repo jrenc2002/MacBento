@@ -31,7 +31,7 @@ struct ToolGroup: Identifiable {
     static let utilities = [
         ToolGroup(id: "常用工具", entries: [
             ToolEntry(.tiling, "快速分屏", "平铺、跨屏和还原窗口", "rectangle.split.2x1", .blue,
-                      "window tile snap halves thirds 分屏 左右 上下 四角 三等分 居中"),
+                      "window tile snap halves thirds grid 网格 框选 分屏 左右 上下 四角 三等分 居中"),
             ToolEntry(.launcher, "快速启动", "找应用、收藏和打开", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母"),
             ToolEntry(.capture, "截屏与录屏", "主屏、窗口和选区", "camera.viewfinder", .orange,

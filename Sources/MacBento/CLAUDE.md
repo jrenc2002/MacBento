@@ -1,7 +1,7 @@
 # MacBento/
 > L2 | 父级: [Sources](../CLAUDE.md)
 
-- [Tiling/](Tiling/CLAUDE.md) 按窗口覆盖面积选择可用桌面，计算分屏和跨屏位置。
+- [Tiling/](Tiling/CLAUDE.md) 按窗口覆盖面积选择可用桌面，按预设或网格选区计算分屏和跨屏位置。
 - [Launcher/](Launcher/CLAUDE.md) 按需在后台检索本机应用，支持名称、拼音和首字母。仅收藏标识落盘。
 - [Pixel/](Pixel/CLAUDE.md) 接收系统取色器或手填色值，转换 sRGB 格式。最近颜色只保存在内存中。
 - [Power/](Power/CLAUDE.md) 按需读取内建电池与系统热状态。详情页随电源通知更新，菜单只取一次快照。

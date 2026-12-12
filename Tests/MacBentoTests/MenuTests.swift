@@ -114,6 +114,7 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(ShortcutAction.allCases.compactMap(\.captureAction), CaptureAction.allCases)
         XCTAssertTrue(ShortcutAction.allCases.allSatisfy { $0.title != $0.rawValue })
         XCTAssertEqual(found("窗口 分屏"), [.tiling])
+        XCTAssertEqual(found("网格 grid"), [.tiling])
         XCTAssertEqual(found("应用 拼音"), [.launcher])
         XCTAssertEqual(found("RGB 取色"), [.pixel])
         XCTAssertEqual(ShortcutAction.allCases.compactMap(\.windowTile), WindowTile.allCases)

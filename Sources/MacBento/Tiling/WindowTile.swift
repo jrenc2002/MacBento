@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 屏幕可用区域、当前窗口和间距。坐标以主屏左上角为原点，向下为正。
- * [OUTPUT]: WindowTile 为界面预览与实际分屏计算同一组矩形。不可用的目标返回 nil。
+ * [OUTPUT]: WindowTile.Area 为预设与网格选区提供相同的分割线与间距。不可用的目标返回 nil。
  * [POS]: 分屏的纯几何层。不读取窗口、权限或显示器状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -90,38 +90,49 @@ enum WindowTile: String, CaseIterable {
     }
 
     // MARK: - 共享分割线。余数分给相邻格，间距同时用于边缘和窗口之间。
-    func region(in area: CGRect, window: CGRect, gap: CGFloat) -> CGRect? {
-        guard Self.isUsable(area), gap.isFinite else { return nil }
-        let inset = max(0, min(32, gap.rounded()))
-        let box = area.insetBy(dx: inset, dy: inset)
-        guard Self.isUsable(box) else { return nil }
-        func cell(_ x: Int, _ y: Int, _ columns: Int, _ rows: Int, span: Int = 1) -> CGRect? {
+    struct Area {
+        let box: CGRect
+        private let inset: CGFloat
+
+        init?(_ area: CGRect, gap: CGFloat) {
+            guard WindowTile.isUsable(area), gap.isFinite else { return nil }
+            inset = max(0, min(32, gap.rounded()))
+            box = area.insetBy(dx: inset, dy: inset)
+            guard WindowTile.isUsable(box) else { return nil }
+        }
+
+        func cell(_ x: Int, _ y: Int, _ columns: Int, _ rows: Int, span: Int = 1, depth: Int = 1) -> CGRect? {
             func cut(_ index: Int, _ count: Int, _ length: CGFloat) -> CGFloat {
                 ((length + inset) * CGFloat(index) / CGFloat(count)).rounded(.down)
             }
             let left = cut(x, columns, box.width), top = cut(y, rows, box.height)
             let right = cut(x + span, columns, box.width) - inset
-            let bottom = cut(y + 1, rows, box.height) - inset
+            let bottom = cut(y + depth, rows, box.height) - inset
             guard right - left >= 1, bottom - top >= 1 else { return nil }
             return CGRect(x: box.minX + left, y: box.minY + top, width: right - left, height: bottom - top)
         }
+    }
+
+    func region(in area: CGRect, window: CGRect, gap: CGFloat) -> CGRect? {
+        guard let grid = Area(area, gap: gap) else { return nil }
         switch self {
-        case .tileLeft: return cell(0, 0, 2, 1)
-        case .tileRight: return cell(1, 0, 2, 1)
-        case .tileTop: return cell(0, 0, 1, 2)
-        case .tileBottom: return cell(0, 1, 1, 2)
-        case .tileTopLeft: return cell(0, 0, 2, 2)
-        case .tileTopRight: return cell(1, 0, 2, 2)
-        case .tileBottomLeft: return cell(0, 1, 2, 2)
-        case .tileBottomRight: return cell(1, 1, 2, 2)
-        case .tileFirst: return cell(0, 0, 3, 1)
-        case .tileMiddle: return cell(1, 0, 3, 1)
-        case .tileLast: return cell(2, 0, 3, 1)
-        case .tileFirstTwo: return cell(0, 0, 3, 1, span: 2)
-        case .tileLastTwo: return cell(1, 0, 3, 1, span: 2)
-        case .tileMaximize: return box
+        case .tileLeft: return grid.cell(0, 0, 2, 1)
+        case .tileRight: return grid.cell(1, 0, 2, 1)
+        case .tileTop: return grid.cell(0, 0, 1, 2)
+        case .tileBottom: return grid.cell(0, 1, 1, 2)
+        case .tileTopLeft: return grid.cell(0, 0, 2, 2)
+        case .tileTopRight: return grid.cell(1, 0, 2, 2)
+        case .tileBottomLeft: return grid.cell(0, 1, 2, 2)
+        case .tileBottomRight: return grid.cell(1, 1, 2, 2)
+        case .tileFirst: return grid.cell(0, 0, 3, 1)
+        case .tileMiddle: return grid.cell(1, 0, 3, 1)
+        case .tileLast: return grid.cell(2, 0, 3, 1)
+        case .tileFirstTwo: return grid.cell(0, 0, 3, 1, span: 2)
+        case .tileLastTwo: return grid.cell(1, 0, 3, 1, span: 2)
+        case .tileMaximize: return grid.box
         case .tileCenter:
             guard Self.isUsable(window) else { return nil }
+            let box = grid.box
             let w = min(box.width, window.width), h = min(box.height, window.height)
             return CGRect(x: box.minX + floor((box.width - w) / 2), y: box.minY + floor((box.height - h) / 2),
                           width: w, height: h)
