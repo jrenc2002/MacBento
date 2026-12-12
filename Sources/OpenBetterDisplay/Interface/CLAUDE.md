@@ -5,6 +5,6 @@
 - ControlWindow.swift 用系统侧栏组织设备与工具，在切屏时重建详情。
 - QuickMenu.swift 按需装载单个屏幕的菜单栏控制。
 - ScaleControls.swift 复用模式选择、试用确认和软件亮度滑块。
-- HardwareBrightness.swift 读取硬件当前值，结束拖动时才发送设置。
+- HardwareBrightness.swift 首次渲染先挂载读取状态，异步显示硬件当前值，结束拖动时才发送设置。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
