@@ -7,6 +7,7 @@
 - LauncherTests.swift 以临时应用包验证扫描范围、去重、拼音排序、收藏和按键选择。
 - PixelTests.swift 验证 HEX、RGB、HSL 换算、异常输入、八位量化及最近颜色去重。
 - PowerTests.swift 验证内建电池筛选、容量换算、充放电估时与缺测显示。
+- ProcessMeterTests.swift 验证多核百分比、进程编号复用、缺测和消失后的记录释放。
 - TextScanTests.swift 使用内存合成图验证方向、下采样、中英文识别、无效输入及取消。
 - CaptureTests.swift 验证截图参数、录屏不请求声音、延时、选区坐标和同名保护。
 
