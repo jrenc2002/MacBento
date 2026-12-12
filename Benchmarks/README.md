@@ -8,6 +8,15 @@ Measure both main processes on the same Mac. The script leaves applications and 
 swift Benchmarks/compare.swift 60
 ```
 
+若同时打开了多份 OpenBetterDisplay，用 `OBD_APP` 指定被测程序包。默认按可执行文件名匹配。查询脚本默认使用 `dist/OpenBetterDisplay.app`。
+
+Use `OBD_APP` to select a particular app bundle when multiple copies are running. Process sampling defaults to executable name matching. The query script defaults to `dist/OpenBetterDisplay.app`.
+
+```sh
+OBD_APP=dist/universal/OpenBetterDisplay.app swift Benchmarks/compare.swift 60
+OBD_APP=dist/universal/OpenBetterDisplay.app swift Benchmarks/resolution.swift
+```
+
 ## 复现步骤 / Reproduction
 
 1. 使用发布版。记录系统、芯片、两款应用的版本和当前提交。
@@ -54,7 +63,41 @@ swift Benchmarks/resolution.swift
 
 Both executables receive `get -resolution`. The order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the current logical resolution. These times apply only to this command.
 
-## 本机样本 / Local measurements
+## 0.2.0 本机样本 / Local measurements
+
+2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.2.0 universal Release (`f70392b` app code) · BetterDisplay 5.3.3
+
+外接屏 1920 × 1080，渲染尺寸 3840 × 2160，60 Hz。内建屏离线。直接调用通用包执行 20 次查询，均返回 1920x1080。
+
+One external display at 1920 × 1080 logical, 3840 × 2160 backing pixels, 60 Hz. The built-in panel was offline. The universal app and the reference each returned 1920x1080 for all 20 timed queries.
+
+| 查询延迟 / Query latency | OpenBetterDisplay | BetterDisplay |
+|---|---:|---:|
+| 中位数 / Median (ms) | 24.33 | 69.32 |
+| P95 (ms) | 34.67 | 79.84 |
+| 范围 / Range (ms) | 21.22–34.77 | 65.14–84.00 |
+
+改用 `OBD_APP` 指定相同的程序包复测，各 20 次。中位数分别为 25.37 和 81.82 毫秒，P95 为 33.57 和 97.96 毫秒。
+
+A second run selected the same bundle with `OBD_APP`. Over 20 queries each, median latency was 25.37 and 81.82 ms, with P95 of 33.57 and 97.96 ms respectively.
+
+### 常驻开销 / Idle process costs
+
+以下两列均是 OpenBetterDisplay。测试副本使用独立的应用标识和偏好设置。旧版本继续运行，按程序包路径排除。每种场景静置 30 秒后采样三轮，每轮 20 秒。报告三轮均值的中位数和范围。两款应用的窗口数在采样期间不一致，因此只列本应用的数据。
+
+Both columns cover OpenBetterDisplay. A separate bundle identifier isolated test preferences. An older copy remained running and was excluded by path. Each scenario used 30 seconds of settling time and three 20-second runs. Values are the median and range of per-run means. The reference app's window count varied, so its process figures are excluded.
+
+| 主进程 / Main process | 仅菜单栏启动，未打开界面 / Menu only, before first use | 浏览各面板后关闭窗口 / Closed after visiting panels |
+|---|---:|---:|
+| CPU (%) | 0.001 (0–0.026) | 0.013 (0–0.023) |
+| 系统记账内存 / Physical footprint (MiB) | 16.560 (16.500–16.564) | 66.067 (66.058–66.079) |
+| 驻留内存 / RSS (MiB) | 65.262 (63.500–73.801) | 84.321 (72.406–128.572) |
+
+“快捷键与启动”中可开启“启动时只显示菜单栏图标”。常用面板在首次打开时加载。关闭窗口后，进程仍保留部分内存。下表的旧版空闲样本来自另一轮测试。
+
+Enable menu-bar-only launch under Shortcuts. Views load on first use. The process retains some memory after closing a window. Earlier idle measurements below come from a different run.
+
+## 0.1.0 历史样本 / Earlier measurements
 
 2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.1.0 arm64 Release (`4583177`) · BetterDisplay 5.3.3
 
