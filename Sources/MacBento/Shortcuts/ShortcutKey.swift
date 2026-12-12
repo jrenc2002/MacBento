@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 提供五个模式收藏位、连续选档、原生与默认模式、模式往返、色彩收藏位及循环、临时防休眠和纯文本入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
+ * [OUTPUT]: ShortcutAction 提供五个模式收藏位、连续选档、原生与默认模式、模式往返、色彩收藏位及循环、临时防休眠、图片转换和纯文本入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
  * [POS]: Shortcuts 的值类型边界。按物理键码识别功能键。录入命令不改变原有存档字段。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,6 +29,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case defaultMode, nativeMode, nativeHiDPI, lastMode
     case mode1, mode2, mode3, mode4, mode5
     case scaleForward, scaleBackward
+    case openImageExport
 
     var stepsThroughScale: Bool { self == .scaleForward || self == .scaleBackward }
 
@@ -131,6 +132,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .openBattery: "查看电池状态"
         case .openActivity: "打开活动监控"
         case .openCapture: "打开截屏与录屏"
+        case .openImageExport: "打开图片转换"
         case .openTextScan: "打开图片转文字"
         case .openQRCode: "打开二维码"
         case .openPlainText: "打开纯文本工具"

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，新按键跟随指针。连续选档锁定起始屏，松键后核实桌面。
- * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。按音量键时读取当前输出。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。纯文本动作只打开页面，不读取剪贴板。
+ * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。按音量键时读取当前输出。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。图片转换和纯文本动作只打开页面，不读取文件或剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,7 +10,7 @@ import Combine
 enum Page: Hashable {
     case tools, screen(CGDirectDisplayID)
     case layout, groups, virtual, stream, audio, shortcuts, network
-    case tiling, launcher, pixel, battery, capture, textScan, qrCode, activity, plainText
+    case tiling, launcher, pixel, battery, capture, textScan, qrCode, activity, plainText, imageExport
 }
 
 @MainActor
@@ -339,6 +339,7 @@ final class Workspace: ObservableObject {
                                    title: session.error ?? session.status, value: nil)
         case .openActivity: show(.activity)
         case .openTextScan: show(.textScan)
+        case .openImageExport: show(.imageExport)
         case .openPlainText: show(.plainText)
         case .openQRCode: show(.qrCode)
         case .openCapture: show(.capture)

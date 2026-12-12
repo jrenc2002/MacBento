@@ -10,7 +10,7 @@ import PackageDescription
 // SwiftPM 缓存清单，新增文件不会使目录遍历的旧结果失效。
 let appMaps = [
     "Activity", "Advanced", "Audio", "Capture", "Color", "Commands", "Diagnostics", "Displays",
-    "Groups", "Hardware", "Interface", "Launcher", "Layout", "Network", "Pixel", "Power",
+    "Groups", "Hardware", "Images", "Interface", "Launcher", "Layout", "Network", "Pixel", "Power",
     "Shortcuts", "Streaming", "TextScan", "Tiling", "Virtual"
 ].map { $0 + "/CLAUDE.md" }
 let bridgeMaps = ["CLAUDE.md", "include/CLAUDE.md"]

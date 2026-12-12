@@ -92,6 +92,7 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 | 截屏与录屏 / Capture | 截取主屏、窗口或选区。可录制主屏或选区，在页面单次启用麦克风。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture the main screen, a window or a selection. Record the main screen or a region with optional microphone input. Click Stop in the menu bar or repeat the same shortcut. |
 | 二维码 / QR codes | 在本机把文字或网址生成二维码，复制图片或导出 PNG。选图或粘贴图片可识别多个二维码。只显示文字，不自动打开链接。离页即清空。 | Create QR codes locally from text or a URL. Copy the image or export PNG. Choose or paste an image to read multiple codes as text. Links stay closed. Leaving clears the page. |
 | 纯文本工具 / Plain text | 手动输入或粘贴，清除格式、去除行首尾空格、删除空行、逐行去重、合并断行或转换大小写。核对字数和预览后复制。离开时清空。 | Type or paste text. Strip formatting, trim lines, remove blank or duplicate lines, join wrapped text or change case. Review counts and preview before copying. Leaving clears the text. |
+| 图片转换 / Image export | 多选本机图片，批量缩小、压缩或转换格式。 | Resize, compress or convert local images in batches. |
 | 图片转文字 / Text recognition | 选图或点击粘贴图片。在本机识别中英文，支持编辑和复制。离开页面后清空。 | Choose or explicitly paste an image. Recognize, edit and copy Chinese and English text locally. Results clear when leaving the page. |
 | 所有工具 / All tools | 按名称或用途搜索。只有一个结果时按回车打开。右键菜单栏图标可返回首页。 | Search by name or use. Press Return to open a single match. Right-click the menu bar icon to return home. |
 | 菜单栏 / Menu bar | 点击图标调节亮度、音量和缩放。右键打开工具。可选仅在菜单栏启动。 | Click for brightness, volume and scaling. Right-click for tools. Menu-bar-only startup is optional. |
@@ -189,6 +190,16 @@ Opening Activity creates the sampler. It refreshes every 5 seconds by default, w
 System CPU spans all cores. A process using one full core reads 100%. System memory estimates non-purgeable anonymous pages plus wired and compressed physical pages. The process column shows physical footprint. Disk space refers to the startup data volume. The same per-process query supplies disk counters across volumes. Rates use the time between samples. Network rates sum active numbered `en` interfaces. Dashes indicate missing or initial rate data.
 
 ![示例进程按磁盘读出速率排序 / Sample processes sorted by disk read rate](Packaging/DiskRates.png)
+
+**图片转换 / Image export**
+
+在“常用工具 → 图片转换”多选本地 PNG、JPEG、TIFF 或 HEIC。每份文件只接受一张静态图片，上限 64 MiB 和 3600 万像素。可设置最长边，保留原比例，只缩小。PNG 保留透明度。JPEG 和 HEIC 可调质量，透明部分合成白色。只显示系统可编码的格式。
+
+确认输出目录后逐张导出。统一为 8 位 sRGB，广色域和 HDR 会有变化。输出不复制定位和拍摄信息。重名自动加序号，保留原文件。取消或离页时保留已完成的副本。进度页只比较成功文件的前后大小。压缩结果也会因内容和格式而变大。
+
+Choose 图片转换 (Image Export) under Utilities. Select local PNG, JPEG, TIFF or HEIC files. Each file must hold one still image up to 64 MiB and 36 megapixels. Set an optional maximum edge to scale down proportionally. PNG keeps transparency. JPEG and HEIC offer adjustable quality and flatten transparency onto white. Available encoders depend on the system.
+
+After you confirm the destination, the app exports one image at a time in 8-bit sRGB. Wide-gamut and HDR content can change. Copies omit source location and camera metadata. Name conflicts receive a numeric suffix. Cancelling or leaving the page keeps completed copies and preserves originals. Size totals cover successful exports. Some conversions increase file size.
 
 **置顶图片 / Pin images**
 

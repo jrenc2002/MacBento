@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 接收用户选择的本地图片，或 CaptureController 核验过的最近截图。Image I/O 提供真实格式、方向和尺寸。
- * [OUTPUT]: PinnedImage 按需解码首帧。复制时从预览像素生成 PNG，不携带原文件的路径与附加信息。
- * [POS]: 置顶图片的文件边界。登记时只记文件身份。打开后先查文件大小，再串行解码。浮窗只持有小图。
+ * [OUTPUT]: PinnedImage 为置顶和批量导出核实并读取原图。置顶只解码首帧。复制时从预览像素生成 PNG，不携带原文件的路径与附加信息。
+ * [POS]: 置顶与图片转换共用的文件边界。登记时只记文件身份。打开后先查文件大小，再串行解码。浮窗只持有小图。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Darwin
@@ -57,7 +57,9 @@ struct PinnedImage: Sendable {
         expected = identity
     }
 
-    func load() throws -> CGImage {
+    func load() throws -> CGImage { try Self.preview(readData()) }
+
+    func readData() throws -> Data {
         try Task.checkCancellation()
         guard file.isFileURL, (file.host ?? "").isEmpty else { throw PinError.file }
         let scoped = file.startAccessingSecurityScopedResource()
@@ -79,7 +81,7 @@ struct PinnedImage: Sendable {
         guard let data = try? handle.read(upToCount: Int(before.size)),
               data.count == before.size, try identity() == before else { throw PinError.file }
         try Task.checkCancellation()
-        return try Self.preview(data)
+        return data
     }
 
     // MARK: - 长条图片受边长限制，普通图片按像素数分配解码预算。
