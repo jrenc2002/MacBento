@@ -33,9 +33,13 @@ The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterD
 |---|---|
 | ![前景和背景对比度 / Foreground and background contrast](Packaging/Contrast.png) | ![录屏选项 / Recording options](Packaging/Recording.png) |
 
-以上为原生界面预览。活动监控、缩放、取色和配置核验使用示例数据。活动监控页仅在可见时读取进程列表。
+| 菜单布局 / Menu layout | 分屏预设 / Window presets |
+|---|---|
+| ![菜单栏的显示选项 / Menu visibility options](Packaging/MenuLayout.png) | ![保存分屏网格 / Save a tiling grid](Packaging/GridPresets.png) |
 
-These previews show native views. Activity, scaling, the color picker and the availability report use sample data. The Activity panel samples the process list only while visible.
+以上为原生界面预览。活动监控、缩放、取色、菜单布局、分屏预设和配置核验使用示例数据。活动监控页仅在可见时读取进程列表。
+
+These previews show native views. Activity, scaling, the color picker, menu layout, window presets and the availability report use sample data. The Activity panel samples the process list only while visible.
 
 ## 安装与构建 / Install and build
 
@@ -154,6 +158,8 @@ Enable menu-bar-only launch under Shortcuts. Mode protection, layout protection,
 Opening Activity creates the sampler. It refreshes every 5 seconds by default, with 2 and 10 seconds available. Pause retains the visible values. Switching pages, minimizing, fully covering or closing the window cancels sampling and clears the snapshot. Only the previous counters, one process list and 30 points per trend are kept in memory. The monitor saves no logs and cannot terminate processes.
 
 System CPU spans all cores. A process using one full core reads 100%. System memory estimates non-purgeable anonymous pages plus wired and compressed physical pages. The process column shows physical footprint. Disk space refers to the startup data volume. The same per-process query supplies disk counters across volumes. Rates use the time between samples. Network rates sum active numbered `en` interfaces. Dashes indicate missing or initial rate data.
+
+![示例进程按磁盘读出速率排序 / Sample processes sorted by disk read rate](Packaging/DiskRates.png)
 
 **截屏和录屏 / Screenshots and recordings**
 
