@@ -77,6 +77,13 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 **内建屏与恢复 / Built-in displays and recovery**
 
+- “模拟合盖”默认关闭。在侧栏选内建屏，打开“高级”。如果内屏没有独立桌面，直接在内建屏页面操作。
+- 开启后，应用持续读取铰链角度。连续两次读到 0° 才按合盖执行。连接独立且已点亮的外接实体屏时，只断开内建屏。仅使用内屏时，让显示器睡眠，电脑继续运行。镜像、休眠或无法确认身份的外屏会让自动关屏暂停。
+- 开盖或停用时，只恢复本功能关闭的屏幕。合盖时拔掉最后一台外屏，应用会先恢复自己关闭的内屏，再请求显示器睡眠。角度缺失时不自动关屏。该功能只在应用运行时生效，不修改系统睡眠策略。
+- Simulated lid closure is off by default. Select the built-in display in the sidebar and open Advanced. If the panel has no independent desktop, use the switch directly on its page.
+- Two consecutive 0° readings trigger the rule. With an active independent physical monitor, the app disconnects only the built-in panel. With only the internal panel, it requests display sleep and keeps the Mac running. Mirrored, sleeping or unidentified external displays suspend automatic shutoff.
+- Opening the lid or disabling the feature restores only what this feature turned off. Unplugging the last external monitor while closed restores a panel disconnected by this feature before requesting display sleep. Missing angles never trigger shutoff. The app must be running. System sleep preferences are unchanged.
+
 - 应用只在你点“重新连接”后尝试点亮原本离线的内建屏。系统必须仍能识别屏幕。重连会改变桌面布局。应用退出后，系统可撤销此次重连。
 - A previously offline panel stays off until you choose Reconnect. macOS must still identify the panel. Reconnection changes the desktop layout and may revert on app exit.
 
@@ -91,6 +98,8 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 app=dist/OpenBetterDisplay.app/Contents/MacOS/OpenBetterDisplay
 "$app" --help
 "$app" --cli list
+"$app" --cli lid
+"$app" get -lidAngle -lidClosed
 "$app" get -resolution -hiDPI -refreshRate
 "$app" get -displayWithMouse -name -connected
 "$app" get -type=Display -builtIn=on -name -connected
@@ -122,6 +131,14 @@ Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to l
 - Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, system override installation, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC, broader TV protocols, software audio effects, advanced automation and localization.
 
 ## 实机测试 / Live test
+
+已合盖并使用外接屏时，可单独运行只读识别测试。它检查内屏页面是否识别合盖，不发送睡眠命令。
+
+With the lid closed and an external monitor in use, run this read-only test to check lid detection. It sends no sleep commands.
+
+```sh
+OBD_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithExternalDesktop
+```
 
 默认测试不切换屏幕。下列命令短暂增加一个 27 英寸虚拟桌面。它核对设备类型、像素密度和首选模式，再切换和还原 HiDPI 模式，最后断开虚拟屏。桌面排列会短暂变化。
 
