@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。
- * [OUTPUT]: 核对屏幕分类、物理尺寸与生成的 HiDPI 档位，验证切换、还原和断开。
+ * [OUTPUT]: 核对屏幕分类、物理尺寸与 HiDPI 档位，依次验证试用和命令行切换、还原、断开。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -93,6 +93,17 @@ final class LiveVirtualTests: XCTestCase {
         trial.revert()
         try await waitFor("还原") { live()?.current == desktop.current }
         print("Restored", desktop.current.id, "after", next.id)
+        // 命令行必须同时匹配虚拟屏类别、刚建立的编号和 UUID。
+        for mode in [next, desktop.current] {
+            let request = try XCTUnwrap(DisplayRequest([
+                "set", "-type=VirtualScreen", "-displayID=\(id)", "-UUID=\(desktop.uuid)",
+                "-resolution=\(mode.width)x\(mode.height)", "-hiDPI=on", "-refreshRate=60Hz"
+            ]))
+            let result = try await request.execute()
+            XCTAssertEqual(result, #"{"confirmed":true}"#)
+            try await waitFor("命令行读回") { live()?.current == mode }
+            print("CLI verified", mode.id)
+        }
         autoreleasepool { store.disconnect(profile.id) }
         try await waitFor("断开") { !DisplayCatalog.isOnline(id) && live() == nil }
         let state = try await DisplayProperty.connected.read(desktop)

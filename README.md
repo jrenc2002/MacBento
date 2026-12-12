@@ -122,6 +122,10 @@ Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to l
 
 [命令参数与示例 / Command reference and examples](Sources/OpenBetterDisplay/Commands/README.md)
 
+`set -UUID=… -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz` 立即切换指定屏幕。可省略任意一项以保留当前值。命令行不显示试用窗口。读回不符时尝试恢复原模式。
+
+This command immediately switches the specified display. Omit individual mode options to keep their current values. The CLI has no preview window. It attempts to restore the previous mode if verification fails.
+
 ## 权限与边界 / Permissions and limitations
 
 - 读取画中画来源时才请求录屏权限。视频帧只在内存中传递。本地串流支持多路视频，不含声音。相同采集参数可复用画面。EDID 可含硬件序列号，公开分享前请检查。

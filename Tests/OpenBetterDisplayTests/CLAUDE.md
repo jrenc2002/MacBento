@@ -16,7 +16,7 @@
 - ColorTests.swift 核对五个独立的色彩收藏位、暂停调色、夜览、曲线、ICC 变换和撤回条件。
 
 - VirtualTests.swift 验证首选模式反馈隔离、物理尺寸、同比例范围、横竖切换、关联条件与手动接管。
-- LiveVirtualTests.swift 显式启用后创建临时虚拟屏。核对分类、毫米尺寸、自动缩放和断开后的桌面。
+- LiveVirtualTests.swift 显式启用后创建临时虚拟屏。核对分类、毫米尺寸、自动缩放、命令行切换与断开后的桌面。
 
 - DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。
 
@@ -27,6 +27,6 @@
 
 - NetworkTests.swift 验证私网地址和协议请求。
 
-- CommandTests.swift 验证屏盖读数、选屏交集、单屏写入、色彩命令和本地 MCP 只读边界。
+- CommandTests.swift 验证模式组合与回退、屏盖读数、选屏交集、单屏写入、色彩命令和本地 MCP 只读边界。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

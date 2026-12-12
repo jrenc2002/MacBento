@@ -127,6 +127,30 @@ These are system-wide settings. Omit the display selector. Query multiple fields
 
 Use `set -nightShift=on` or `set -trueTone=off` for explicit changes. Use `toggle -nightShift` or `toggle -trueTone` to invert a switch. Set warmth using `set -nightShiftValue=50%` or a fraction from 0 to 1.
 
+## 设置显示模式 / Set a display mode
+
+参照 [BetterDisplay 命令示例](https://betterdisplay.pro/guide/integration/cli-examples/)，
+先用 `get -displayWithMainStatus -displayModeList` 检查主屏提供的组合。
+下列命令会修改所选显示器。将示例值换成设备报告的模式。
+
+Following the [BetterDisplay CLI reference](https://betterdisplay.pro/guide/integration/cli-reference/),
+check the available combinations with `get -displayWithMainStatus -displayModeList` first.
+The commands below change the selected display. Substitute values from its mode list.
+
+```sh
+"$OBD" set -displayWithMainStatus -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz
+"$OBD" set -name="Desk Monitor" -hiDPI=off
+"$OBD" set -displayID=3 -refreshRate=59.94
+```
+
+目标必须匹配唯一活动桌面。分辨率为逻辑尺寸。可单独指定任一项，或一次提交多项。省略的尺寸、HiDPI 和刷新率保持当前值。单独修改刷新率还会保留渲染尺寸。刷新率支持定频，精确到 0.001 Hz，支持小数点或逗号。不支持 VRR 范围和 ProMotion 名称。
+
+Select exactly one active desktop. Resolution uses logical dimensions. Set any one option or combine them in a single change. Omitted dimensions, HiDPI and refresh rate retain their current values. A rate-only change also preserves render dimensions. Fixed rates accept a decimal point or comma with up to three decimal places in Hz. VRR ranges and ProMotion labels are unsupported.
+
+命令不选择近似值。无法唯一匹配时不写入。系统读回与目标一致才返回 `{"confirmed":true}`。读回不符时，命令核对目标身份后尝试恢复并复查原模式。若设备已更换，不再写入。命令行不显示倒计时确认窗。读回确认只核对系统报告，无法验证面板画面。
+
+The command requires a unique exact match. It returns `{"confirmed":true}` only after the system reports the requested mode. A mismatch triggers an identity check, a rollback attempt if needed and a second read. A replacement display receives no further writes. The CLI has no timed confirmation dialog. Readback verifies the system report and cannot verify the visible image.
+
 ## 硬件写入 / Hardware writes
 
 写入前须选中唯一屏幕。一次只写一个值。
@@ -157,8 +181,8 @@ Continuous hardware controls default to 0–1. Numeric `-min` and `-max` set the
 
 An offset cannot exceed the full span. The app reads the current level and rechecks the display identity before writing. The result is clamped to the hardware range. Concurrent processes can interleave these operations.
 
-`submitted` 表示发送成功。再次读取以核实。系统显示模式、任意 DDC 写入及恢复出厂设置均未开放。
-A successful submission needs readback for confirmation. Display mode changes, arbitrary DDC writes and factory resets are unavailable.
+`submitted` 表示硬件指令发送成功。再次读取以核实。硬件设置和模式设置分开执行。任意 DDC 写入及恢复出厂设置均未开放。
+A successful hardware submission needs readback for confirmation. Issue hardware and display mode commands separately. Arbitrary DDC writes and factory resets are unavailable.
 
 ## 本地 MCP / Local MCP
 

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收去掉可执行文件路径的参数，分派合盖诊断、ColorSync 配置、系统色彩与单屏命令。
- * [OUTPUT]: DisplayCommand.run 写入标准输出并返回进程退出码。错误单独送到标准错误。
+ * [OUTPUT]: DisplayCommand.run 输出命令结果，区分模式读回确认和硬件指令发送。错误单独送到标准错误。
  * [POS]: 无窗口入口。单屏写入与系统色彩命令分开解析，MCP 路径只使用查询。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -74,6 +74,8 @@ enum DisplayCommand {
       --cli set DISPLAY brightness|contrast|volume 0..100
       --cli set DISPLAY input 1..255
       get [TARGET] -resolution -hiDPI -refreshRate
+      get [TARGET] -displayModeList | -refreshRateList
+      set TARGET -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz
       get [TARGET] -hdr -rotation -identifier=name
       get [TARGET] -colorProfileURL | -xdrPreset | -xdrPresetList
       get -installedColorProfileURLs
@@ -103,8 +105,10 @@ enum DisplayCommand {
     Selectors intersect. Offset values use the chosen range.
     输入源使用十进制 DDC 编号。切换会中断画面。
     Use a decimal DDC input code. Changing inputs can interrupt the picture.
-    硬件写入返回指令发送状态。请重新读取以确认结果。
-    Writes report submission. Read back the setting to verify the result.
+    显示模式可单独或组合设置。未指定项保持当前值。只接受固定刷新率。
+    Combine mode options or set one. Omitted values stay unchanged. Fixed rates only.
+    显示模式写入后自动核对。硬件指令请重新读取确认。
+    Mode changes check readback. Verify hardware controls with a separate read.
     """
 
     static func run(_ arguments: [String]) async -> Int32 {

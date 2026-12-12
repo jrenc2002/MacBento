@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 构造合盖传感器与电源服务读数、设备快照、脚本参数和 JSON-RPC 请求。
- * [OUTPUT]: 验证合盖诊断、组合筛选、目标唯一性、色彩查询、量程、增量边界和 MCP 只读约束。
+ * [INPUT]: 模拟模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
+ * [OUTPUT]: 验证模式精确匹配与回退、合盖诊断、选屏唯一性、色彩、量程和 MCP 只读约束。
  * [POS]: Commands 回归。模拟失效编号与系统仍保留的内建屏，测试不改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -192,6 +192,101 @@ final class CommandTests: XCTestCase {
         XCTAssertNil(CommandAction(["get", "-resolution", "invalid"]))
     }
 
+    func testDisplayModeWriteSyntax() {
+        for option in ["-resolution=1280x720", "-hiDPI=on", "--refreshRate=59.94Hz"] {
+            XCTAssertNotNil(CommandAction(["set", "-displayID=2", option]))
+        }
+        let combined = ["set", "-name=Desk", "-resolution=1920x1080", "-hiDPI=on", "-refreshRate=59,94 hz"]
+        XCTAssertNotNil(CommandAction(combined))
+        XCTAssertEqual(CommandAction(combined), CommandAction(["--cli"] + combined))
+        XCTAssertNil(CommandAction(["set", "-resolution=1280x720"]))
+        for option in ["-resolution=0x10", "-resolution=100x", "-hiDPI=yes", "-refreshRate=0",
+                       "-refreshRate=60.0001", "-refreshRate=40-120Hz", "-refreshRate=ProMotion"] {
+            XCTAssertNil(CommandAction(["set", "-name=Desk", option]))
+        }
+        for option in ["-offset", "-min=0", "-value=off", "-hiDPI=off", "-brightness=0.4"] {
+            XCTAssertNil(CommandAction(["set", "-displayID=2", "-hiDPI=on", option]))
+        }
+    }
+
+    @MainActor
+    func testModeSelectionKeepsOmittedFieldsAndRequiresUniqueDesktop() async throws {
+        let original = DisplayMode(width: 1280, height: 720, pixelWidth: 1280, pixelHeight: 720, milliHz: 60_000)
+        let retina = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 60_000)
+        let target = DisplayMode(width: 1920, height: 1080, pixelWidth: 3840, pixelHeight: 2160, milliHz: 59_940)
+        let near = DisplayMode(width: 1920, height: 1080, pixelWidth: 3840, pixelHeight: 2160, milliHz: 60_000)
+        let available = [original, retina, near, target]
+        let args = ["set", "-name=Desk", "-refreshRate=59,94 hz", "-resolution=1920x1080", "-hiDPI=on"]
+        let request = try XCTUnwrap(DisplayRequest(args))
+        guard case .mode(let combined) = request.write else { return XCTFail("显示模式被错误解析为硬件指令") }
+        let screens = [UInt32(1), 2].map {
+            DisplayInfo(id: $0, uuid: "device-\($0)", name: "Desk", builtIn: false, primary: $0 == 1,
+                        current: original, modes: available)
+        }
+        XCTAssertThrowsError(try request.target.select(screens, requireUnique: true))
+        XCTAssertEqual(try combined.select(current: original, available: available), target)
+        XCTAssertThrowsError(try combined.select(current: original, available: [near]))
+        let density = try XCTUnwrap(ModeCommand([("hidpi", "on")]))
+        XCTAssertEqual(try density.select(current: original, available: available), retina)
+        let size = try XCTUnwrap(ModeCommand([("resolution", "1920x1080")]))
+        XCTAssertEqual(try size.select(current: retina, available: available), near)
+        XCTAssertThrowsError(try size.select(current: original, available: available))
+        let rate = try XCTUnwrap(ModeCommand([("refreshrate", "60")]))
+        XCTAssertEqual(try rate.select(current: target, available: available), near)
+        let otherPixels = DisplayMode(width: 1920, height: 1080, pixelWidth: 5760, pixelHeight: 3240, milliHz: 60_000)
+        XCTAssertThrowsError(try rate.select(current: target, available: [otherPixels]))
+        XCTAssertThrowsError(try size.select(current: retina, available: available + [otherPixels]))
+    }
+
+    func testModeReadbackRollbackAndIdentityChanges() throws {
+        let original = DisplayMode(width: 1280, height: 720, pixelWidth: 1280, pixelHeight: 720, milliHz: 60_000)
+        let requested = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 60_000)
+        let wrong = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 59_940)
+        let screen = DisplayInfo(id: 2, uuid: "example", name: "Desk", builtIn: false, primary: true,
+                                 current: original, modes: [original, requested])
+        let command = try XCTUnwrap(ModeCommand([("hidpi", "on")]))
+        var writes = [DisplayMode]()
+        func apply(online: () -> Bool = { true }, observed: DisplayMode? = requested,
+                   rollback: Bool = true, accepted: Bool = true) throws {
+            writes.removeAll()
+            var current: DisplayMode? = original
+            try command.apply(to: screen, available: screen.modes, matches: online, read: { current }) { next in
+                writes.append(next)
+                if next == original {
+                    if rollback { current = next }
+                    return rollback
+                }
+                current = observed
+                return accepted
+            }
+        }
+        try apply()
+        XCTAssertEqual(writes, [requested])
+        XCTAssertThrowsError(try apply(observed: wrong)) { XCTAssertEqual($0 as? ModeCommand.Failure, .restored) }
+        XCTAssertEqual(writes, [requested, original])
+        XCTAssertThrowsError(try apply(observed: nil)) { XCTAssertEqual($0 as? ModeCommand.Failure, .restored) }
+        XCTAssertEqual(writes, [requested, original])
+        XCTAssertThrowsError(try apply(observed: wrong, rollback: false)) {
+            XCTAssertEqual($0 as? ModeCommand.Failure, .restoreFailed)
+        }
+        XCTAssertThrowsError(try apply(observed: original, accepted: false))
+        XCTAssertEqual(writes, [requested])
+        // 系统已接受切换但仍报告旧值时，重新提交原模式，避免延后生效。
+        XCTAssertThrowsError(try apply(observed: original, accepted: true))
+        XCTAssertEqual(writes, [requested, original])
+        XCTAssertThrowsError(try apply(online: { false })) { XCTAssertEqual($0 as? ModeCommand.Failure, .changed) }
+        XCTAssertEqual(writes, [])
+        XCTAssertThrowsError(try apply(online: { writes.isEmpty }, observed: wrong)) {
+            XCTAssertEqual($0 as? ModeCommand.Failure, .changed)
+        }
+        XCTAssertEqual(writes, [requested])
+        let same = try XCTUnwrap(ModeCommand([("hidpi", "off")]))
+        try same.apply(to: screen, available: screen.modes, matches: { true }, read: { original }) { _ in
+            XCTFail("模式已匹配，不应写入")
+            return false
+        }
+    }
+
     func testPropertyQueriesPreserveOrderAndSupportDoubleHyphens() throws {
         let args = ["get", "--displayWithMainStatus", "-resolution", "-hiDPI", "--refreshRate", "-identifier=name"]
         let request = try XCTUnwrap(DisplayRequest(args))
@@ -215,7 +310,7 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(DisplayRequest(["set", "-displayID=3", "-mute=off"])?.write, .mute(false))
         XCTAssertEqual(DisplayRequest(["set", "-displayWithMainStatus", "-changeInputSource=15"])?.write, .input(15))
         for option in ["-brightness=80", "-volume=101%", "-hardwareContrast=-1%", "-volume=nan", "-mute=true",
-                       "-input=0", "-resolution=1280x720", "-hdr=on", "-connected=off", "-ddc=16"] {
+                       "-input=0", "-hdr=on", "-connected=off", "-ddc=16"] {
             XCTAssertNil(CommandAction(["set", "-displayID=2", option]))
         }
         XCTAssertNil(CommandAction(["set", "-brightness=0.8"]))

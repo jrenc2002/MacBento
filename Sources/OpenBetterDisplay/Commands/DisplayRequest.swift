@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 通过 AdvancedDisplayAPI 分辨虚拟与实体屏幕。DisplayLevel 统一数值量程。
- * [OUTPUT]: DisplayRequest 取筛选条件交集。读操作保留属性顺序，写操作限定唯一活动桌面。
+ * [INPUT]: 通过 AdvancedDisplayAPI 分辨设备类型。DisplayLevel 转换量程，ModeCommand 校验模式组合。
+ * [OUTPUT]: DisplayRequest 取筛选条件交集。一次只对唯一桌面写入一项硬件值或一组模式条件。
  * [POS]: 参数校验先于屏幕访问。偏移写入重查屏幕身份，避免在读写间换屏。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -93,11 +93,17 @@ enum DisplayTarget: Equatable {
 }
 
 enum DisplayWrite: Equatable {
+    case mode(ModeCommand)
     case level(DDCFeature, Double), offset(DDCFeature, Double)
     case mute(Bool), autoBrightness(Bool)
     case input(UInt16)
 
-    init?(_ key: String, _ text: String, scale: DisplayLevel = .init()) {
+    init?(_ fields: [(String, String?)], scale: DisplayLevel) {
+        if scale.isDefault, let mode = ModeCommand(fields) {
+            self = .mode(mode)
+            return
+        }
+        guard fields.count == 1, let (key, value) = fields.first, let text = value else { return nil }
         if let feature = DisplayProperty.levels[key] {
             guard let ratio = scale.normalized(text) else { return nil }
             self = scale.offset ? .offset(feature, ratio) : .level(feature, ratio)
@@ -118,6 +124,7 @@ enum DisplayWrite: Equatable {
     func submit(to screen: DisplayInfo) async throws {
         guard DisplayCatalog.identity(screen.id) == screen.uuid else { throw HardwareError.noDevice }
         switch self {
+        case .mode(let mode): try mode.apply(to: screen)
         case .autoBrightness(let value): try await DisplayHardware.setAutoBrightness(value, for: screen.id)
         case .mute(let value): try await DisplayHardware.setMuted(value, for: screen.id)
         case .input(let code): try await DisplayHardware.selectInput(code, for: screen.id)
@@ -208,9 +215,11 @@ struct DisplayRequest: Equatable {
         let target = selectors.count > 1 ? DisplayTarget.intersection(selectors) : selectors.first
         guard scale.valid else { return nil }
         if operation == "set" {
-            guard let target, fields.count == 1, let (key, local) = fields.first,
-                  (local == nil) != (explicitValue == nil), let value = local ?? explicitValue,
-                  let write = DisplayWrite(key, value, scale: scale) else { return nil }
+            if let explicitValue {
+                guard fields.count == 1, fields[0].1 == nil else { return nil }
+                fields[0].1 = explicitValue
+            }
+            guard let target, let write = DisplayWrite(fields, scale: scale) else { return nil }
             self.target = target
             self.properties = []
             self.write = write
@@ -246,6 +255,7 @@ struct DisplayRequest: Equatable {
         if let write {
             let screens = try target.select(desktops, requireUnique: true)
             try await write.submit(to: screens[0])
+            if case .mode = write { return #"{"confirmed":true}"# }
             return #"{"submitted":true}"#
         }
         let panel = target.needsPanel ? AdvancedDisplayAPI.missingBuiltIn(among: desktops) : nil
