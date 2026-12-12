@@ -28,11 +28,14 @@ final class ScalingEditor: ObservableObject {
     @Published var request: Request?
     @Published var message: String?
 
-    init(target: ScalingTarget) {
-        self.target = target
-        shelf = ScalingDraft(target: target)
+    convenience init(target: ScalingTarget) {
+        self.init(shelf: ScalingDraft(target: target), state: ScalingInstallation(model: target.model).read())
+    }
+
+    init(shelf: ScalingDraft, state: ScalingInstallation.State) {
+        self.shelf = shelf
+        target = shelf.target
         installation = ScalingInstallation(model: target.model)
-        let state = installation.read()
         self.state = state
         (plan, baseline) = shelf.restore(state)
         prepare()
@@ -60,7 +63,7 @@ final class ScalingEditor: ObservableObject {
                 guidance = "已跳过 \(incomplete) 行无效尺寸。请补全或删除后再应用。"
             } else if state == .conflict {
                 guidance = "已有其他配置，或文件已修改。仍可预览和导出。"
-            } else if try installation.state(for: prepared) == state {
+            } else if state.installed, try installation.state(for: prepared) == state {
                 guidance = "与已安装的配置相同。"
             } else {
                 guidance = prepared.sizes.isEmpty ? "此配置只设置显示名称。" : "更改只保存在草稿中。"

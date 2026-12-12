@@ -21,7 +21,7 @@
 - DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。
 - ScalingTests.swift 使用合成面板核对缩放范围、异常输入、去重、大小端、转屏和实际可用性。
 - ScalingTargetTests.swift 用模拟驱动和显示模式核对实体屏资格、转向、同型号提示和过期身份。
-- ScalingDraftTests.swift 验证草稿隔离、匹配已安装文件、授权返回顺序和移除后保留编辑内容。
+- ScalingDraftTests.swift 验证草稿隔离、确认快照、冲突下的只读预览、授权返回顺序和移除后保留编辑内容。
 - ScalingInstallationTests.swift 在临时目录内核对创建、更新、移除和冲突保护。全程不执行管理员授权。
 
 - ShortcutTests.swift 验证指针屏收藏与模式选择、显示器睡眠请求、内建屏选取、背光连按和旧按键存档。

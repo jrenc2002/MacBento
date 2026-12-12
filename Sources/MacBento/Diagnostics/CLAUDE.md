@@ -8,7 +8,7 @@ DisplayOverride.swift: 用数值型号确定安装路径，生成大端的标准
 ScalingPlan.swift: 按原生宽高比裁剪缩放区间，合并自定义尺寸并去重。用系统模式独立判断当前可用性。
 ScalingTarget.swift: 比对桌面身份、驱动链和原生模式标志。排除虚拟屏与镜像，区分未旋转的面板尺寸和显示尺寸。
 ScalingDraft.swift: 按型号分开保存草稿与上次应用记录。仅当记录能还原磁盘文件时才用于撤销编辑。
-ScalingEditor.swift: 缓存草稿对应的预览。确认时冻结内容，写入前重新定位设备，成功后登记方案。
+ScalingEditor.swift: 缓存草稿对应的预览。仅在已安装时逐次比对文件。确认时冻结内容，写入前重新定位设备，成功后登记方案。
 ScalingPanel.swift: 显示面板尺寸、配置和冲突。按桌面尺寸对照渲染尺寸与系统模式，分开导出和授权入口。
 ScalingInstallation.swift: 以 XML 注释和摘要识别本工具写入的文件。授权后再次比对旧内容，按型号安装、替换或移除。系统文件与实际可用模式分开核对。
 DiagnosticsPanel.swift: 分开显示系统记录、显示通道和导入文件。仅按选定来源导出，不改系统配置。

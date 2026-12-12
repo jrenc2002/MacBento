@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 临时偏好域、模拟型号、缩放草稿与带校验标记的内存文件。
- * [OUTPUT]: 核对按型号恢复、只读打开、撤销基准、授权返回顺序和移除后的状态。
+ * [OUTPUT]: 核对按型号恢复、确认快照、冲突下的导出、撤销基准和授权返回顺序。
  * [POS]: 覆盖面板与安装层的边界。不会读取或修改用户的显示偏好。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,5 +56,53 @@ final class ScalingDraftTests: XCTestCase {
         XCTAssertFalse(shelf.restore(installed).baseline.flexible)
         shelf.recordApplied(nil)
         XCTAssertEqual(shelf.restore(.absent).draft, later)
+    }
+
+    @MainActor func testConfirmationSnapshotsOnlyCompleteEdits() async throws {
+        let editor = ScalingEditor(shelf: store(), state: .absent)
+        XCTAssertFalse(editor.canInstall)
+        editor.editing.wrappedValue.flexible = true
+        XCTAssertEqual(editor.result?.sizes.count, 81)
+        editor.editing.wrappedValue.custom.append(.init(width: "1440"))
+        XCTAssertFalse(editor.canInstall)
+        editor.confirm(removing: false)
+        XCTAssertNil(editor.request)
+        editor.editing.wrappedValue.custom.removeAll()
+        editor.confirm(removing: false)
+        let request = try XCTUnwrap(editor.request)
+        editor.editing.wrappedValue.step = 64
+        XCTAssertEqual(editor.result?.sizes.count, 41)
+        XCTAssertEqual(request.count, 81)
+        XCTAssertEqual(request.plan?.step, 32)
+        editor.request = nil
+        editor.edit(nil)
+        XCTAssertNil(editor.result)
+        XCTAssertFalse(editor.canInstall)
+    }
+
+    @MainActor func testConflictAllowsPreviewOnlyAndMatchingFileAllowsRemoval() async throws {
+        let shelf = store()
+        var plan = ScalingPlan()
+        plan.flexible = true
+        shelf.save(plan)
+        let locked = ScalingEditor(shelf: shelf, state: .conflict)
+        let result = try XCTUnwrap(locked.result)
+        for removal in [true, false] {
+            locked.confirm(removing: removal)
+            XCTAssertNil(locked.request)
+        }
+        let installed = try ScalingInstallation(model: shelf.target.model).state(for: result)
+        shelf.recordApplied(plan)
+        let editor = ScalingEditor(shelf: shelf, state: installed)
+        XCTAssertFalse(editor.canInstall)
+        editor.confirm(removing: true)
+        XCTAssertNotNil(editor.request)
+        XCTAssertNil(editor.request?.plan)
+        editor.request = nil
+        editor.editing.wrappedValue.name = "Changed"
+        XCTAssertTrue(editor.canInstall)
+        editor.edit(nil)
+        XCTAssertFalse(editor.canInstall)
+        XCTAssertEqual(editor.plan, plan)
     }
 }
