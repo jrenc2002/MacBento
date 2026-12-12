@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 使用 AppKit 离屏排列菜单控件，不触发硬件写入或系统设置。
- * [OUTPUT]: 验证设备断开关闭菜单、缩放行两端对齐及亮度读数缺失时的禁用状态。
- * [POS]: 只检查 Interface 的菜单布局，不要求可见窗口和辅助功能授权。
+ * [OUTPUT]: 验证工具目录与搜索、设备断开关闭菜单、缩放行对齐及亮度缺测状态。
+ * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -9,6 +9,29 @@ import XCTest
 @testable import MacBento
 
 final class MenuTests: XCTestCase {
+    func testToolsShareUniqueRoutesAndSupportMultipleSearchTerms() {
+        let groups = ToolGroup.catalog(screens: [], panel: nil)
+        func found(_ text: String) -> [Page] {
+            groups.compactMap { $0.matching(text) }.flatMap(\.entries).map(\.id)
+        }
+        XCTAssertEqual(found(""), [.layout, .groups, .virtual, .stream, .audio, .network, .shortcuts])
+        XCTAssertEqual(found("HiDPI 虚拟"), [.virtual])
+        XCTAssertEqual(found("菜单栏 启动"), [.shortcuts])
+        XCTAssertEqual(found("音量"), [.audio])
+        XCTAssertEqual(found("pip"), [.stream])
+        XCTAssertTrue(found("声音 镜像").isEmpty)
+    }
+
+    func testHingeSearchTargetsOnlyTheBuiltInDisplay() {
+        let mode = DisplayMode(width: 1280, height: 800, pixelWidth: 2560, pixelHeight: 1600, milliHz: 60000)
+        let screens = [true, false].enumerated().map { index, builtIn in
+            DisplayInfo(id: UInt32(index + 1), uuid: String(index), name: "Display", builtIn: builtIn,
+                        primary: builtIn, current: mode, modes: [mode])
+        }
+        let groups = ToolGroup.catalog(screens: screens, panel: nil)
+        XCTAssertEqual(groups.compactMap { $0.matching("合盖") }.flatMap(\.entries).map(\.id), [.screen(1)])
+    }
+
     @MainActor func testDisconnectClosesMenuInsteadOfRetargeting() async {
         _ = NSApplication.shared
         let model = Workspace()

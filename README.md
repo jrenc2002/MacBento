@@ -41,6 +41,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 | 入口 / View | 中文 | English |
 |---|---|---|
+| 所有工具 / All tools | 按名称或用途搜索。只有一个结果时按回车打开。右键菜单栏图标可返回首页。 | Search by name or use. Press Return to open a single match. Right-click the menu bar icon to return home. |
 | 菜单栏 / Menu bar | 点击图标调节亮度、音量和缩放。右键打开工具。可选仅在菜单栏启动。 | Click for brightness, volume and scaling. Right-click for tools. Menu-bar-only startup is optional. |
 | 内建显示屏 / Built-in display | 开盖后选择已断开的内建屏，点击“重新连接”。镜像时可从这里进入排列设置。 | With the lid open, select the disconnected built-in panel and choose 重新连接 (Reconnect). Mirrored panels link to Layout. |
 | 概览 / Overview | 滑块按同一宽高比缩放。下拉菜单保留全部系统模式。选定刷新率后可收藏。未确认的变更在 15 秒后还原。 | The slider keeps the aspect ratio. The picker lists all available modes. Star a mode and refresh rate together. Unconfirmed changes revert after 15 seconds. |

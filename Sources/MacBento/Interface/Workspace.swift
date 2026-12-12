@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。ScreenShortcut 按指针选屏。
- * [OUTPUT]: Workspace 分开保管活动桌面与未显示的内建屏。按设备收藏当前或指定模式，分派快捷动作并通知面板重读硬件亮度。
+ * [OUTPUT]: Workspace 默认进入所有工具，分开保管活动桌面与未显示的内建屏。按设备收藏当前或指定模式，分派快捷动作并通知面板重读硬件亮度。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,7 +8,7 @@ import AppKit
 import Combine
 
 enum Page: Hashable {
-    case screen(CGDirectDisplayID)
+    case tools, screen(CGDirectDisplayID)
     case layout, groups, virtual, stream, audio, shortcuts, network
 }
 
@@ -16,7 +16,7 @@ enum Page: Hashable {
 final class Workspace: ObservableObject {
     @Published var screens = [DisplayInfo]()
     @Published private(set) var missingPanel: BuiltInRecovery?
-    @Published var page: Page?
+    @Published var page: Page? = .tools
     @Published var favorites = [String: Set<String>]()
     @Published var groups = DisplayGroup.load(from: .standard) {
         didSet {
@@ -72,7 +72,7 @@ final class Workspace: ObservableObject {
                 page = nil
             }
         }
-        if page == nil { page = screens.first.map { .screen($0.id) } ?? .virtual }
+        if page == nil { page = .tools }
     }
 
     func refreshPanel() {

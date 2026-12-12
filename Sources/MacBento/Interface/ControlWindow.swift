@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 分开提供活动桌面、未显示的内建屏和导航选择。
+ * [INPUT]: Workspace 提供屏幕与选择，ToolGroup 给侧栏和工具首页提供同一份目录。
  * [OUTPUT]: ControlWindow 以系统分栏布局组织单屏控制和跨屏工具。
  * [POS]: 详情视图随设备身份重建，防止在切屏时沿用上一台设备的滑块状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,46 +10,32 @@ struct ControlWindow: View {
     @EnvironmentObject var workspace: Workspace
 
     var body: some View {
+        let catalog = ToolGroup.catalog(screens: workspace.screens, panel: workspace.missingPanel)
         NavigationSplitView {
             List(selection: $workspace.page) {
-                Section("显示器") {
-                    ForEach(workspace.screens) { screen in
-                        Label {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(screen.name).lineLimit(1)
-                                Text(screen.current.size).font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: { Image(systemName: screen.symbol) }
-                        .padding(.vertical, 4)
-                        .tag(Page.screen(screen.id))
+                Label("所有工具", systemImage: "square.grid.2x2").tag(Page.tools)
+                ForEach(catalog) { group in
+                    Section(group.id) {
+                        ForEach(group.entries) { entry in
+                            Label {
+                                if case .screen = entry.id {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(entry.title).lineLimit(1)
+                                        Text(entry.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }.padding(.vertical, 4)
+                                } else {
+                                    Text(entry.title)
+                                }
+                            } icon: { Image(systemName: entry.symbol) }
+                            .tag(entry.id)
+                        }
                     }
-                    if let panel = workspace.missingPanel {
-                        Label {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(panel.target.name)
-                                Text(panel.state.rawValue).font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: { Image(systemName: "laptopcomputer") }
-                        .padding(.vertical, 4)
-                        .tag(Page.screen(panel.target.id))
-                    }
-                }
-                Section("工作区") {
-                    Label("排列与镜像", systemImage: "rectangle.3.group").tag(Page.layout)
-                    Label("显示器组", systemImage: "rectangle.connected.to.line.below").tag(Page.groups)
-                    Label("虚拟显示器", systemImage: "plus.rectangle.on.rectangle").tag(Page.virtual)
-                    Label("画中画与串流", systemImage: "pip").tag(Page.stream)
-                }
-                Section("控制") {
-                    Label("声音", systemImage: "speaker.wave.2").tag(Page.audio)
-                    Label("局域网设备", systemImage: "network").tag(Page.network)
-                    Label("快捷键与启动", systemImage: "command").tag(Page.shortcuts)
                 }
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 184, ideal: 215, max: 310)
         } detail: {
-            detail
+            detail(catalog)
                 .frame(minWidth: 540, maxWidth: .infinity, minHeight: 545, maxHeight: .infinity)
                 .safeAreaInset(edge: .bottom) { TrialBanner(trial: workspace.trial) }
                 .toolbar {
@@ -64,8 +50,9 @@ struct ControlWindow: View {
         }
     }
 
-    @ViewBuilder private var detail: some View {
+    @ViewBuilder private func detail(_ catalog: [ToolGroup]) -> some View {
         switch workspace.page {
+        case .tools: ToolsPanel(catalog: catalog).navigationTitle("所有工具")
         case .screen(let id):
             if let screen = workspace.screens.first(where: { $0.id == id }) {
                 DisplayDetail(screen: screen).id(screen.uuid).navigationTitle(screen.name)

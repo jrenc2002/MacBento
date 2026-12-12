@@ -2,7 +2,7 @@
 > L2 | 父级: [Tests](../CLAUDE.md)
 
 - DisplayModeTests.swift 验证分辨率分组、当前项保留、横竖比例、尺寸搜索与收藏组合筛选。
-- MenuTests.swift 用离屏 AppKit 控件验证断开选屏、弹窗对齐和背光读数缺失时的状态。
+- MenuTests.swift 验证工具入口、组合搜索、合盖选屏和离屏 AppKit 控件的断开、对齐与缺测状态。
 - GroupTests.swift 验证组成员、调节来源、连接条件、旧版迁移及界面尺寸匹配。
 
 - StreamingTests.swift 验证窗口组、选区与像素映射、浮窗恢复、色表叠加和滤镜旁路。

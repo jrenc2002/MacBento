@@ -1,6 +1,6 @@
 /**
  * [INPUT]: NSStatusItem 区分左右键和 Control 点击。打开弹窗前核对屏盖状态。
- * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键显示原生操作菜单。
+ * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键提供所有工具与常用操作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,7 +30,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             close()
             let menu = NSMenu()
-            menu.addItem(withTitle: "打开控制窗口", action: #selector(openControls), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "所有工具", action: #selector(tools), keyEquivalent: "").target = self
             menu.addItem(withTitle: "排列与镜像", action: #selector(arrange), keyEquivalent: "").target = self
             menu.addItem(withTitle: "虚拟显示器", action: #selector(virtual), keyEquivalent: "").target = self
             menu.addItem(withTitle: "画中画与串流", action: #selector(stream), keyEquivalent: "").target = self
@@ -64,6 +64,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     }
 
     @objc private func openControls() { workspace.openWindow?() }
+    @objc private func tools() { workspace.page = .tools; openControls() }
     @objc private func arrange() { workspace.page = .layout; openControls() }
     @objc private func virtual() { workspace.page = .virtual; openControls() }
     @objc private func stream() { workspace.page = .stream; openControls() }
