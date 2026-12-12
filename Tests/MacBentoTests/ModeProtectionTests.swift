@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 合成桌面模式、隔离偏好和可替换的显示器读写闭包。
- * [OUTPUT]: 验证模式保护的精确选择、逐屏保存、用户确认与失败回退。
+ * [OUTPUT]: 验证模式保护的精确选择、逐屏保存、超时确认与失败回退。
  * [POS]: 离线验证避免接触实体屏。临时虚拟屏转交 LiveVirtualTests。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -68,6 +68,21 @@ final class ModeProtectionTests: XCTestCase {
                 return true
             })
         }
+    }
+
+    @MainActor func testLateKeepWhenCountdownHasNotUpdated() async throws {
+        let prefs = preferences()
+        let device = Device()
+        device.current = a
+        let trial = ModeTrial(defaults: prefs.defaults, prepare: device.prepare)
+        let rule = ModeProtection(milliHz: b.milliHz)
+        prefs["one"] = rule
+        trial.preview(b, on: screen([a,b]), restoring: rule)
+        XCTAssertEqual(trial.remaining, 15)
+        trial.keep(at: .now.advanced(by: .seconds(15)))
+        XCTAssertFalse(trial.pending)
+        XCTAssertEqual(device.current, a)
+        XCTAssertFalse(prefs.enabled)
     }
 
     @MainActor func testLaunchAndOptionBypass() async {

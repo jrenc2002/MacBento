@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 传入当前屏幕快照与目标模式。ModeSwitch 保留原生模式和设备身份。ModePreferences 提供保护项。
- * [OUTPUT]: ModeTrial 共用 15 秒确认期。用户保留前复核模式。自动试用超时、退出或失败均停用该屏的保护。
+ * [OUTPUT]: ModeTrial 用连续时钟限制 15 秒确认期。界面延迟后仍复核截止时间和模式。自动试用超时、退出或失败均停用该屏的保护。
  * [POS]: 窗口、菜单和屏幕保护共用唯一试用。后台自动恢复不能覆盖后续手动选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,7 +30,7 @@ final class ModeTrial: ObservableObject {
     @Published var error: String?
     let preferences: ModePreferences
     private let prepare: (DisplayInfo, DisplayMode) -> ModeSwitch?
-    private var active: (screen: DisplayInfo, mode: DisplayMode, change: ModeSwitch, rule: ModeProtection?)?
+    private var active: (screen: DisplayInfo, mode: DisplayMode, change: ModeSwitch, rule: ModeProtection?, end: ContinuousClock.Instant)?
     private var deadline: Task<Void, Never>?
     var pending: Bool { active != nil }
     var automatic: Bool { active?.rule != nil }
@@ -57,19 +57,31 @@ final class ModeTrial: ObservableObject {
             return
         }
         error = nil
-        active = (display, mode, change, rule)
+        let end = ContinuousClock.now.advanced(by: .seconds(15))
+        active = (display, mode, change, rule, end)
         remaining = 15
         deadline = Task { [weak self] in
             for value in (0..<15).reversed() {
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                do {
+                    try await Task.sleep(until: end.advanced(by: .seconds(-value)), clock: .continuous)
+                } catch { return }
                 guard let self, !Task.isCancelled else { return }
-                if value == 0 { self.revert() } else { self.remaining = value }
+                if value == 0 || .now >= end {
+                    self.revert()
+                    return
+                }
+                self.remaining = value
             }
         }
     }
 
-    func keep() {
+    func keep(at instant: ContinuousClock.Instant = .now) {
         guard let active else { return }
+        // 主线程繁忙或睡眠时倒计时界面会停留在旧值。保留动作自行复核期限。
+        guard instant < active.end else {
+            revert()
+            return
+        }
         guard active.change.read() == active.mode else {
             error = "未能核实目标模式，无法保留。"
             revert()
