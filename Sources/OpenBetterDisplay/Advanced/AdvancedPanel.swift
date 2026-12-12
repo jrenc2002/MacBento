@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 AdvancedDisplayAPI 的设备能力与 DisplayTrial 的试用状态。
+ * [INPUT]: 依赖 AdvancedDisplayAPI 的设备能力、DisplaySignal 的时序表与 DisplayTrial 的试用状态。
  * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
  * [POS]: Advanced 的原生界面。按设备暴露操作，在任一在线屏幕上提供重新连接入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -13,6 +13,8 @@ struct AdvancedPanel: View {
     @State private var status = AdvancedCapabilities()
     @State private var showDisconnect = false
     @State private var showSleep = false
+    @State private var signal: DisplaySignal?
+    @State private var signalRevision = 0
 
     var body: some View {
         Form {
@@ -26,6 +28,7 @@ struct AdvancedPanel: View {
                 }
             }
             presentation
+            if let signal { signalSection(signal) }
             connection
             Section("睡眠") {
                 LabeledContent {
@@ -50,6 +53,12 @@ struct AdvancedPanel: View {
         .formStyle(.grouped)
         .disabled(trial.busy)
         .onChange(of: displayID, initial: true) { refresh() }
+        .task(id: signalRevision) {
+            guard let path = AdvancedDisplayAPI.signalPath(displayID), !trial.busy else { return }
+            let result = await Task.detached(priority: .utility) { DisplaySignal.read(at: path) }.value
+            guard !Task.isCancelled, AdvancedDisplayAPI.signalPath(displayID) == path else { return }
+            signal = result
+        }
         .onChange(of: trial.busy) { if !trial.busy { refresh() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             refresh()
@@ -100,6 +109,31 @@ struct AdvancedPanel: View {
         }
     }
 
+    private func signalSection(_ signal: DisplaySignal) -> some View {
+        Section {
+            if let transport = signal.transport { LabeledContent("连接方式", value: transport) }
+            LabeledContent("输出信号", value: signal.timing)
+            if !signal.candidates.isEmpty {
+                DisclosureGroup("候选色彩格式（\(signal.candidates.count)）") {
+                    ForEach(signal.candidates) { mode in
+                        LabeledContent {
+                            Text("\(mode.depth) · \(mode.range)")
+                        } label: {
+                            Text(mode.encoding)
+                            Text([mode.transfer, mode.color, mode.compressed ? "需 DSC 压缩" : nil]
+                                .compactMap { $0 }.joined(separator: " · "))
+                        }
+                        .textSelection(.enabled)
+                    }
+                }
+            }
+        } header: {
+            Text("信号格式")
+        } footer: {
+            Text("仅显示当前分辨率和刷新率下的候选格式。暂时无法确认或切换当前传输的色彩格式。")
+        }
+    }
+
     @ViewBuilder private var connection: some View {
         Section("连接") {
             LabeledContent {
@@ -119,6 +153,8 @@ struct AdvancedPanel: View {
 
     private func refresh() {
         status = AdvancedDisplayAPI.snapshot(displayID)
+        signal = nil
+        signalRevision += 1
     }
 }
 

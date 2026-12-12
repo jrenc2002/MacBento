@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 DisplayCatalog 的身份和 CoreGraphics 配置事务，动态探测 CoreDisplay、MonitorPanel 和 SkyLight。
- * [OUTPUT]: 对外提供 AdvancedDisplayAPI 的能力快照、配置读写和断开前检查。
+ * [OUTPUT]: 提供 AdvancedDisplayAPI 的设备路径、能力快照、配置读写和断开前检查。
  * [POS]: Advanced 的系统边界。DisplayTrial 只保留设备身份与设置值，不持有易过期的系统对象。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -157,6 +157,13 @@ enum AdvancedDisplayAPI {
     static func endpoint(_ id: CGDirectDisplayID) -> DisplayEndpoint? {
         guard CGDisplayIsOnline(id) != 0, let uuid = DisplayCatalog.identity(id) else { return nil }
         return DisplayEndpoint(id: id, uuid: uuid, name: screen(id)?.localizedName ?? "显示器 \(id)")
+    }
+
+    static func signalPath(_ id: CGDirectDisplayID) -> String? {
+        guard CGDisplayIsOnline(id) != 0,
+              let info = copyInfo?(id)?.takeRetainedValue() as? [String: Any],
+              isPhysicalDisplay(info) else { return nil }
+        return info["IODisplayLocation"] as? String
     }
 
     static func snapshot(_ id: CGDirectDisplayID) -> AdvancedCapabilities {

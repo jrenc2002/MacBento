@@ -19,7 +19,7 @@
 
 - ShortcutTests.swift 验证按键组合与冲突规则。
 
-- AdvancedTests.swift 检查断开条件和确认时限。
+- AdvancedTests.swift 检查断开条件、确认时限、信号时序和候选色彩格式。
 
 - NetworkTests.swift 验证私网地址和协议请求。
 

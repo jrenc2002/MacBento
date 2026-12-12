@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用 AdvancedDisplayAPI 的设备分类和 DisplayPreview 的单调时钟判断。
- * [OUTPUT]: 验证断开保护、读回、确认期限与自动恢复，不调用显示器写接口。
+ * [INPUT]: 使用 AdvancedDisplayAPI 的设备分类、DisplaySignal 的时序字典和 DisplayPreview 的单调时钟判断。
+ * [OUTPUT]: 验证信号格式、断开保护、读回、确认期限与自动恢复，不调用显示器写接口。
  * [POS]: Advanced 的离线测试，覆盖屏幕被移出系统在线列表后的确认逻辑。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,40 @@ import XCTest
 final class AdvancedTests: XCTestCase {
     private let start = ContinuousClock.now
     private let target = DisplayEndpoint(id: 5, uuid: "fixture", name: "测试显示器")
+
+    func testSignalCandidatesMatchTheActiveTiming() throws {
+        func row(_ id: Int, virtual: Bool = false) -> [String: Any] {
+            ["ID": id, "Depth": 10, "PixelEncoding": 2, "EOTF": 2, "DynamicRange": 1,
+             "Colorimetry": 7, "IsVirtual": virtual]
+        }
+        let timing: [String: Any] = [
+            "HorizontalAttributes": ["Active": 3840],
+            "VerticalAttributes": ["Active": 2160, "SyncRate": 60 * 65536, "PreciseSyncRate": 3928230],
+            "ColorModes": [row(1, virtual: true), row(2), row(3), row(3)],
+            "UnsafeColorElementIDs": [2], "DSCRequiredColorElementIDs": [3]
+        ]
+        let result = try XCTUnwrap(DisplaySignal(active: timing, width: 3840, height: 2160,
+                                               transport: ["Upstream": "DP", "Downstream": "HDMI"]))
+        XCTAssertEqual(result.transport, "DisplayPort → HDMI")
+        XCTAssertEqual(try XCTUnwrap(result.refresh), 59.94, accuracy: 0.001)
+        XCTAssertEqual(result.candidates.map(\.id), [3])
+        let option = try XCTUnwrap(result.candidates.first)
+        XCTAssertEqual(option.transfer, "HDR PQ")
+        XCTAssertEqual(option.depth, "10 位")
+        XCTAssertEqual(option.encoding, "YCbCr 4:2:2")
+        XCTAssertEqual(option.range, "有限范围")
+        XCTAssertTrue(option.compressed)
+        XCTAssertNil(DisplaySignal(active: timing, width: 1920, height: 1080, transport: nil))
+    }
+
+    func testIncompleteFormatsAreIgnoredAndUnknownCodesRemainUnknown() throws {
+        XCTAssertNil(SignalFormat(id: 1, row: [:], compressed: false))
+        let row = ["Depth": 8, "PixelEncoding": 98, "EOTF": 99, "DynamicRange": 2]
+        let unknown = try XCTUnwrap(SignalFormat(id: 1, row: row, compressed: false))
+        XCTAssertEqual(unknown.encoding, "编码 98")
+        XCTAssertEqual(unknown.transfer, "曲线 99")
+        XCTAssertEqual(unknown.range, "范围未知")
+    }
 
     func testVirtualScreensAndUnknownDevicesCannotServeAsFallback() {
         let edid = Data(repeating: 0, count: 128)
