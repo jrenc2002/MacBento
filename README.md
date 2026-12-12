@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.5.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.6.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏调亮度、缩放和音量。在主窗口排列屏幕、创建虚拟桌面、打开画中画或设置快捷键。界面为简体中文。
 
@@ -60,7 +60,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 ### 快速操作 / Quick actions
 
-**灵活缩放 / Flexible scaling**
+**0.6.0 灵活缩放 / Flexible scaling in 0.6.0**
 
 1. 在侧栏选择独立显示的内建屏或直连实体屏。打开“灵活缩放”。按未旋转的面板比例生成最多 256 个桌面尺寸。可自定范围、步长和显示名称。面板宽高只用于计算尺寸。
 2. 先预览。最右列列出系统现有模式。导出只生成 XML 文件。编辑草稿不会切换分辨率。系统决定接受哪些请求。
