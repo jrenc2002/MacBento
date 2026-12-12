@@ -1,24 +1,40 @@
 #!/usr/bin/env swift
 /**
- * [INPUT]: 单屏环境，BetterDisplay 接受本地命令。MACBENTO_APP 可指定待测程序包。
+ * [INPUT]: 两个本地程序包接受相同查询。默认只测单屏，多屏时用 --main-display 明确选择主屏。
  * [OUTPUT]: 读取主屏逻辑分辨率，报告进程启动至退出的中位数、P95 和范围。
- * [POS]: 比较同一查询的端到端时间。结果不同或命令失败即停止对比。
+ * [POS]: 比较同一查询的端到端时间。输出不符、命令失败或前后主屏状态不同均丢弃本轮。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import CoreGraphics
 
-enum ProbeError: Error { case requiresSingleDisplay, commandFailed, differentResult }
+enum ProbeError: Error { case invalidArguments, requiresSingleDisplay, noDisplay, commandFailed, differentResult, displayChanged }
 let bundle = ProcessInfo.processInfo.environment["MACBENTO_APP"] ?? "dist/MacBento.app"
 let commands = [
     URL(fileURLWithPath: bundle).appendingPathComponent("Contents/MacOS/MacBento").path,
     "/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay"
 ]
 
-func request(_ path: String, expected: String) throws -> Double {
+struct Desktop: Equatable {
+    let count: UInt32
+    let main: CGDirectDisplayID
+    let resolution: String
+
+    init() throws {
+        var active: UInt32 = 0
+        let id = CGMainDisplayID()
+        guard CGGetActiveDisplayList(0, nil, &active) == .success, active > 0,
+              let mode = CGDisplayCopyDisplayMode(id) else { throw ProbeError.noDisplay }
+        count = active
+        main = id
+        resolution = "\(mode.width)x\(mode.height)"
+    }
+}
+
+func request(_ path: String, arguments: [String], expected: String) throws -> Double {
     let task = Process()
     task.executableURL = URL(fileURLWithPath: path)
-    task.arguments = ["get", "-resolution"]
+    task.arguments = arguments
     let output = Pipe()
     task.standardOutput = output
     let done = DispatchSemaphore(value: 0)
@@ -35,18 +51,21 @@ func request(_ path: String, expected: String) throws -> Double {
 }
 
 func run() throws {
-    var count: UInt32 = 0
-    guard CGGetActiveDisplayList(0, nil, &count) == .success, count == 1,
-          let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()) else { throw ProbeError.requiresSingleDisplay }
-    let expected = "\(mode.width)x\(mode.height)"
+    let options = Array(CommandLine.arguments.dropFirst())
+    guard options.isEmpty || options == ["--main-display"] else { throw ProbeError.invalidArguments }
+    let desktop = try Desktop()
+    guard desktop.count == 1 || !options.isEmpty else { throw ProbeError.requiresSingleDisplay }
+    let query = options.isEmpty ? ["get", "-resolution"] : ["get", "-displayWithMainStatus", "-resolution"]
     var samples = [[Double](), [Double]()]
     for round in 0..<22 {
         for index in [round % 2, 1 - round % 2] {
-            let elapsed = try request(commands[index], expected: expected)
+            let elapsed = try request(commands[index], arguments: query, expected: desktop.resolution)
             if round >= 2 { samples[index].append(elapsed) }
         }
     }
-    print("分辨率 / Resolution  \(expected) · 20 runs each (ms)")
+    guard try Desktop() == desktop else { throw ProbeError.displayChanged }
+    print("活动屏幕 / Active displays  \(desktop.count) · \(query.joined(separator: " "))")
+    print("分辨率 / Resolution  \(desktop.resolution) · 20 runs each (ms)")
     for index in commands.indices {
         let values = samples[index].sorted()
         print(URL(fileURLWithPath: commands[index]).lastPathComponent)

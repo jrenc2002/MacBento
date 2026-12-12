@@ -59,17 +59,18 @@ The measurements exclude helper processes, WindowServer and additional GPU costs
 
 ## 分辨率查询耗时 / Resolution query latency
 
-在项目根目录执行。只接一台显示器，先打开两个发布版。BetterDisplay 须支持命令行查询。
+在项目根目录执行。先打开两个发布版。BetterDisplay 须支持命令行查询。默认仅测单屏。多屏时加 `--main-display`。
 
-Run from the repository root with one display. Start both release builds and enable CLI queries in BetterDisplay.
+Run from the repository root. Start both release builds and enable CLI queries in BetterDisplay. The default requires one active display. For multiple displays, use `--main-display`.
 
 ```sh
 swift Benchmarks/resolution.swift
+MACBENTO_APP=dist/0.9.1/MacBento.app swift Benchmarks/resolution.swift --main-display
 ```
 
-两边均执行 `get -resolution`。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统当前逻辑尺寸一致。结果只代表此命令。
+默认两边均执行 `get -resolution`。指定主屏时，两边均执行 `get -displayWithMainStatus -resolution`。两种查询分开比较。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统逻辑尺寸一致。若前后屏幕数、主屏编号或主屏分辨率不同，本轮作废。
 
-Both executables receive `get -resolution`. The order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the current logical resolution. These times apply only to this command.
+Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
 
 ## MacBento 0.8.0 本机样本 / Local measurements
 
