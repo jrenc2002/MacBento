@@ -59,5 +59,6 @@
 - NetworkTests.swift 验证私网地址和协议请求。
 
 - CommandTests.swift 验证主屏直读、已安装缩放状态与离线 XML、模式组合与回退、合盖与睡眠、选屏、色彩、余量只读和 MCP 边界。
+- DisplayActionTests.swift 用合成读数验证完整模式、可变刷新率、背光量化误差和读写期间换屏。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

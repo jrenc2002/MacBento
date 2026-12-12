@@ -6,7 +6,7 @@
 - DisplayCommand.swift 解析完全部属性和目标再分派。主屏当前模式只读一次，跳过桌面枚举。混合查询、组合筛选和写入保留完整选屏。
 - ScalingCommand.swift 用 ScalingTarget 查询直连屏。复用 ScalingAudit 输出已安装尺寸的可用性。指定草稿时只导出 XML。
 - DisplayRequest.swift 按系统判定的类型、桌面和硬件条件取交集。离线内建屏仍可查身份。单次写入只接受一台活动桌面的一项硬件值或一组模式条件。
-- ModeCommand.swift 对照 DisplayCatalog 精确选取逻辑尺寸、HiDPI 和固定刷新率。写入和恢复前核对身份，读回不符时复用原模式对象。
+- ModeCommand.swift 命令行指定尺寸、HiDPI 或刷新率。系统快捷指令按完整模式匹配。均核对身份，读回不符时复用原模式对象。
 - DisplayLevel.swift 将 min、max 和 offset 转换为硬件比例，按量程起点区分绝对值和增量。
 - DisplayProperty.swift 用 ModeMetric 统一主屏直读和桌面枚举的输出。按需读取色彩、背光、HDR、DDC 和 EDID。只为身份一致的在线屏幕读取睡眠状态和系统余量。查询不点亮测试像素。
 - DisplayQuery.swift 复用显示器快照与硬件读数。命令行和 MCP 输出相同的 JSON 数据。

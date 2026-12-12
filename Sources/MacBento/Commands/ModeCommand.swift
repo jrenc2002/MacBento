@@ -1,7 +1,7 @@
 /**
- * [INPUT]: get 返回的逻辑尺寸、像素密度、刷新率与 DisplayCatalog 允许的桌面模式。
- * [OUTPUT]: ModeCommand 将 set 的多项条件合并为一次精确切换。读回不符时恢复旧模式。
- * [POS]: 命令行只接受能直接核对的模式。系统读写与选择规则分开，离线测试不调用显示服务。
+ * [INPUT]: 命令行给出部分模式条件，快捷指令给出包含渲染像素的完整模式。DisplayCatalog 枚举实际选项。
+ * [OUTPUT]: ModeCommand 核对模式与设备身份后切换。读回不符时恢复旧模式。
+ * [POS]: 两个自动化入口共用匹配、提交和还原路径。离线测试只注入读写闭包。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
@@ -24,6 +24,9 @@ struct ModeCommand: Equatable {
     private(set) var size: Size?
     private(set) var hiDPI: Bool?
     private(set) var milliHz: Int?
+    private var exact: DisplayMode?
+
+    init(exact: DisplayMode) { self.exact = exact }
 
     init?(_ fields: [(String, String?)]) {
         guard !fields.isEmpty else { return nil }
@@ -60,6 +63,10 @@ struct ModeCommand: Equatable {
 
     // MARK: - 省略条件沿用当前值。刷新率单独变化时还要保留实际渲染尺寸。
     func select(current: DisplayMode, available: [DisplayMode]) throws -> DisplayMode {
+        if let exact {
+            guard exact == current || available.contains(exact) else { throw Failure.unavailable }
+            return exact
+        }
         let width = size?.width ?? current.width
         let height = size?.height ?? current.height
         let density = hiDPI ?? current.hiDPI
