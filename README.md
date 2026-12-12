@@ -53,6 +53,10 @@ open dist/MacBento.app
 
 Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. Output goes to `dist/universal/`. Packaging strips debug information and local symbols from the distribution copy only. The original build products remain intact.
 
+打包使用 Xcode 提取[苹果快捷指令动作](https://developer.apple.com/documentation/appintents/creating-your-first-app-intent)。已验证 Xcode 27.2 和 Swift 6.4.2。若 SwiftPM 没有生成常量清单，或缺少提取工具，脚本会提示此包缺少系统快捷指令。全局键盘快捷键仍可用。
+
+Packaging uses Xcode to extract [App Intents](https://developer.apple.com/documentation/appintents/creating-your-first-app-intent). Tested with Xcode 27.2 and Swift 6.4.2. If SwiftPM lacks constant metadata or the processor is unavailable, the script warns that the app will lack Shortcuts actions. Global keyboard shortcuts remain available.
+
 ## 使用 / Using the app
 
 | 入口 / View | 中文 | English |
@@ -84,6 +88,26 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 快捷键与启动 / Shortcuts | 硬件和软件亮度键可跟随鼠标、焦点窗口、主屏或所有可用屏幕。保留内屏专用键。 | Target the pointer display, focused window, main display or all available displays with hardware or software brightness keys. Dedicated internal display keys remain separate. |
 
 ### 快速操作 / Quick actions
+
+**苹果快捷指令 / Apple Shortcuts**
+
+打开“快捷键与启动”，点击“打开快捷指令”。新建指令，在动作搜索中输入 `MacBento`。苹果快捷指令负责组合动作和触发时间，无需在 MacBento 中另开定时器。
+
+- 读取 Mac 铰链角度、合盖状态和电池电量。角度优先于电源标志。读数缺失时，动作返回错误。
+- 获取或设置指定显示器的硬件亮度。设置范围为 0 至 100，返回实际读回的百分比。不会同步显示器组或调整软件亮度。
+- 获取或切换显示模式。先保存当前模式，再选择一块屏幕的目标尺寸和刷新率。最后把保存的模式传回“切换显示模式”即可还原。设置立即生效，核验失败时尝试恢复。没有 15 秒倒计时。
+- 设置系统夜览或原彩显示。四个写入动作均要求系统验证身份。
+
+显示器列表只列当前可识别的独立桌面。系统标识重复或已断开时，不会改用同名显示器。已直接测试动作和打包清单，系统应用内的搜索和定时触发仍需实测。
+
+Open 快捷键与启动 (Shortcuts and Launch) and choose 打开快捷指令 (Open Shortcuts). Create a shortcut and search for `MacBento` in the action library. Shortcuts controls order and timing, so MacBento needs no additional timer.
+
+- Read hinge angle, lid state or battery percentage. The angle takes priority over the power flag. Missing data returns an error.
+- Get or set hardware brightness on one display. The setter accepts 0 to 100 and returns the verified percentage. Software dimming and group sync stay unchanged.
+- Get or switch a display mode. Save the current mode, select a screen size and refresh rate, then pass the saved mode back to Switch Display Mode to restore it. Changes take effect immediately without a 15-second countdown. Failed verification triggers a restoration attempt.
+- Set Night Shift or True Tone. All four write actions require system authentication.
+
+Only uniquely identified current desktops are listed. A disconnected or ambiguous display never falls back to one with the same name. Tests cover direct action invocation and bundle metadata. Discovery and scheduled execution inside Shortcuts remain unverified.
 
 **搜索框计算 / Calculator in search**
 

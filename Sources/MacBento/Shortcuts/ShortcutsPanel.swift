@@ -1,6 +1,6 @@
 /**
- * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 提供选屏规则。AdjustmentStepsSection 编辑按键步长。
- * [OUTPUT]: ShortcutsPanel 筛选全局快捷键，在录入行说明功能键和编辑操作，提供预览和启动设置。
+ * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 提供选屏规则。从应用资源核实系统动作清单。
+ * [OUTPUT]: ShortcutsPanel 提供苹果快捷指令入口、全局按键、调节步长与启动选项。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,6 +33,25 @@ struct ShortcutsPanel: View {
                 }
             }
             if shortcuts.feedbackEnabled { FeedbackOptions() }
+            Section("苹果快捷指令") {
+                if Bundle.main.url(forResource: "Metadata", withExtension: "appintents") != nil {
+                    LabeledContent {
+                        Button("打开快捷指令") {
+                            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.shortcuts") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    } label: {
+                        Text("在动作搜索中输入 MacBento")
+                        Text("读取屏盖、电量、亮度和显示模式。调整背光、分辨率、夜览和原彩显示。")
+                    }
+                    Text("切换模式会立即生效。可先获取当前显示模式，保存为变量，稍后再切回。")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Text("此构建未包含快捷指令清单。请使用提供完整动作的 macOS 程序包。")
+                        .foregroundStyle(.secondary)
+                }
+            }
             AdjustmentStepsSection()
             Section("亮度快捷键") {
                 Picker("调节目标", selection: $target) {

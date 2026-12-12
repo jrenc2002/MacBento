@@ -1,6 +1,6 @@
 #!/bin/bash
-# [INPUT]: 使用 SwiftPM 发布产物、应用清单与矢量图标。
-# [OUTPUT]: dist 下生成移除调试信息和本地符号的签名应用、压缩包和 SHA-256 摘要。
+# [INPUT]: 使用 SwiftPM 发布产物、应用清单、矢量图标和 intents.sh 提取的系统动作。
+# [OUTPUT]: dist 下生成带快捷指令清单的签名应用、压缩包和 SHA-256 摘要。
 # [POS]: 仅精简发布副本。保留构建目录中的符号，合并架构后签名并核验所有架构。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 set -euo pipefail
@@ -37,6 +37,7 @@ if codesign -d "$executable" 2>/dev/null; then
     codesign --remove-signature "$executable"
 fi
 strip -S -x "$executable"
+bash Packaging/intents.sh "$bin" "$app"
 codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict --all-architectures "$app"
 cd "$output"

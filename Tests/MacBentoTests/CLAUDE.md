@@ -41,7 +41,8 @@
 - ColorTests.swift 核对分通道曲线的隔离、单调性和旧输出兼容。覆盖五个收藏位、暂停调色、夜览、ICC 变换和撤回条件。
 
 - VirtualTests.swift 验证首选模式反馈隔离、物理尺寸、同比例范围、横竖切换、关联条件与手动接管。
-- LiveVirtualTests.swift 显式启用后创建临时虚拟屏。核对分类、毫米尺寸、自动缩放、命令行切换与断开后的桌面。
+- LiveVirtualTests.swift 显式启用后创建临时虚拟屏。核对分类、毫米尺寸、自动缩放、命令行和快捷指令切换与断开后的桌面。
+- ShortcutIntentTests.swift 验证苹果快捷指令的屏幕重连、模式搜索和写入验证。可选实机读取合盖与当前模式。
 
 - DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。
 - ScalingTests.swift 使用合成面板核对缩放范围、异常输入、去重、大小端、转屏和实际可用性。

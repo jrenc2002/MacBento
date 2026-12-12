@@ -26,7 +26,7 @@
 
 - [Diagnostics/](Diagnostics/CLAUDE.md) 对照两份 EDID，解码音频和色彩。按实体屏型号生成缩放配置。区分草稿和已安装尺寸，分开执行核验、导出与授权写入。
 
-- [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键。按指针切换模式，区分背光、软件调光和全屏睡眠。
+- [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键。向苹果快捷指令提供按屏动作、系统调色、铰链与电量读数。
 
 - [Advanced/](Advanced/CLAUDE.md) 按需读取铰链，按外屏状态模拟合盖。控制 HDR、旋转和连接。
 

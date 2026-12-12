@@ -1,11 +1,11 @@
 # MacBento - macOS 原生常用工具集
-Swift 5.9 + SwiftUI + AppKit + CoreGraphics + Metal + CryptoKit + Core Audio + C
+Swift 5.9 + SwiftUI + AppKit + App Intents + Core Graphics + Metal + CryptoKit + Core Audio + C
 
 <directory>
 .trae/ - 为 TRAE 指定开发流程和中英双语提交格式。见[规则清单](.trae/CLAUDE.md)。
 Sources/ - 原生工具、窗口分屏与设备控制。单独编译虚拟屏桥接和实时音频。
 Tests/ - 独立验证工具行为、窗口几何、显示模式、配置和硬件协议。
-Packaging/ - 绘制 MacBento 图标，组装并验证 macOS 程序包。
+Packaging/ - 绘制 MacBento 图标，提取苹果快捷指令动作，组装并验证 macOS 程序包。
 Benchmarks/ - 对比主进程资源和分辨率查询时间。单独测量活动监控的采样开销和离线双声道渲染。
 </directory>
 <config>

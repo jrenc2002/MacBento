@@ -1,10 +1,11 @@
 /**
  * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。
- * [OUTPUT]: 核对屏幕分类、物理尺寸与 HiDPI 档位，依次验证试用和命令行切换、还原、断开。
+ * [OUTPUT]: 核对屏幕分类、物理尺寸与 HiDPI 档位，依次验证试用、命令行与快捷指令的切换、还原和断开。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
+import AppIntents
 import XCTest
 @testable import MacBento
 
@@ -103,6 +104,21 @@ final class LiveVirtualTests: XCTestCase {
             XCTAssertEqual(result, #"{"confirmed":true}"#)
             try await waitFor("命令行读回") { live()?.current == mode }
             print("CLI verified", mode.id)
+        }
+        // 直接执行快捷指令动作，使用同一台已核验虚拟屏的模式选项。
+        let query = ModeEntityQuery()
+        for mode in [next, desktop.current] {
+            let desired = ShortcutMode(display: ShortcutDisplay(desktop), mode: mode)
+            let options = try await query.entities(for: [desired.id])
+            let choice = try XCTUnwrap(options.first)
+            let selected = try choice.display.resolve()
+            guard selected.id == id, selected.uuid == created.uuid, AdvancedDisplayAPI.isVirtual(id) == true
+            else { return XCTFail("快捷指令目标已变化") }
+            let action = SetDisplayModeIntent()
+            action.configuration = choice
+            _ = try await action.perform()
+            try await waitFor("快捷指令读回") { live()?.current == mode }
+            print("Intent verified", mode.id)
         }
         autoreleasepool { store.disconnect(profile.id) }
         try await waitFor("断开") { !DisplayCatalog.isOnline(id) && live() == nil }

@@ -65,7 +65,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
                       "network remote tv 电视 遥控"),
             ToolEntry(.shortcuts, "快捷键与启动", "按键和登录项", "command", .blue,
-                      "hotkey shortcuts startup launch 开机 菜单栏")
+                      "hotkey shortcuts startup launch 开机 菜单栏 苹果 快捷指令 自动化")
         ])
     ]
 
