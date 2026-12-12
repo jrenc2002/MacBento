@@ -1,12 +1,25 @@
 /**
- * [INPUT]: 接收目标显示器的厂商和产品编号、可选 EDID 与 HiDPI 逻辑尺寸。
- * [OUTPUT]: DisplayOverride 生成供保存的 XML 属性列表。
- * [POS]: Diagnostics 的导出边界。在此校验目标与内容，不写系统目录。
+ * [INPUT]: 接收厂商和产品编号、可选 EDID、逻辑尺寸与缩放格式。
+ * [OUTPUT]: DisplayOverride 生成指定型号的属性列表。支持独立请求标准与高分辨率模式。
+ * [POS]: 诊断导出与型号缩放共用编码器。只校验和编码，不写系统目录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
+import IOKit.graphics
 
-struct DisplayOverride {
+struct DisplayOverride: Equatable {
+    enum Encoding {
+        case standard, compatible, highDensity
+
+        var flags: [UInt32] {
+            switch self {
+            case .standard: [1]
+            case .compatible: [1, UInt32(kDisplayModeValidForMirroringFlag)]
+            case .highDensity: [9, UInt32(kDisplayModeValidForMirroringFlag | kDisplayModeValidForHiResFlag)]
+            }
+        }
+    }
+
     struct Size: Hashable {
         let width: Int
         let height: Int
@@ -18,9 +31,12 @@ struct DisplayOverride {
             self.height = height
         }
 
-        // scale-resolutions 使用大端的双倍像素尺寸和显示模式标志。
-        var encoded: Data {
-            let words: [UInt32] = [UInt32(width * 2), UInt32(height * 2), 1, 0x0020_0000]
+        var label: String { "\(width) × \(height)" }
+
+        // scale-resolutions 逐字使用大端次序。HiDPI 在两个方向各渲染两倍。
+        func encoded(as format: Encoding) -> Data {
+            let density = format == .standard ? 1 : 2
+            let words = [UInt32(width * density), UInt32(height * density)] + format.flags
             return words.map(\.bigEndian).withUnsafeBytes { Data($0) }
         }
     }
@@ -43,12 +59,16 @@ struct DisplayOverride {
         guard record.vendor == vendor, record.product == product else { throw Issue.mismatch }
     }
 
-    func encode(record: EDIDRecord?, sizes: [Size]) throws -> Data {
+    func encode(record: EDIDRecord?, sizes: [Size], formats: [Encoding] = [.compatible],
+                name: String? = nil) throws -> Data {
         try validate(record)
-        guard record != nil || !sizes.isEmpty else { throw Issue.missingContent }
+        let label = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let modes = sizes.flatMap { size in formats.map { size.encoded(as: $0) } }
+        guard record != nil || !modes.isEmpty || !label.isEmpty else { throw Issue.missingContent }
         var values: [String: Any] = ["DisplayVendorID": vendor, "DisplayProductID": product]
+        if !label.isEmpty { values["DisplayProductName"] = label }
         if let record { values["IODisplayEDID"] = record.data }
-        if !sizes.isEmpty { values["scale-resolutions"] = sizes.map(\.encoded) }
+        if !modes.isEmpty { values["scale-resolutions"] = modes }
         return try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0)
     }
 }

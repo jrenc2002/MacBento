@@ -19,6 +19,7 @@
 - LiveVirtualTests.swift 显式启用后创建临时虚拟屏。核对分类、毫米尺寸、自动缩放、命令行切换与断开后的桌面。
 
 - DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。
+- ScalingTests.swift 使用合成面板核对缩放范围、异常输入、去重、大小端、转屏和实际可用性。
 
 - ShortcutTests.swift 验证指针屏收藏与模式选择、显示器睡眠请求、内建屏选取、背光连按和旧按键存档。
 
