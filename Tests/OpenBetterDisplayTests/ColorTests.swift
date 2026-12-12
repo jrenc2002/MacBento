@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用合成校色曲线及系统内置 sRGB 和 Display P3 配置。
- * [OUTPUT]: 验证调光和配置还原，用真实 ColorSync 转换检查新 ICC 的像素结果。
+ * [INPUT]: 使用合成夜览状态、校色曲线及系统内置 sRGB 和 Display P3 配置。
+ * [OUTPUT]: 验证夜览字段与跨日时段、调光和配置还原，用 ColorSync 检查 ICC 像素。
  * [POS]: Color 离线测试。所有配置驻留内存，不写入显示设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,37 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class ColorTests: XCTestCase {
+    func testNightShiftDecodesOvernightInterval() throws {
+        let words: [UInt64] = [(2 << 32) | 0x010100, (10 << 32) | 22, (25 << 32) | 7, 0, 1]
+        let status = try XCTUnwrap(NightShiftStatus(words: words))
+        XCTAssertTrue(status.enabled)
+        XCTAssertTrue(status.permitsSunset)
+        XCTAssertEqual(status.mode, .custom)
+        XCTAssertEqual(status.interval?.fields, [22, 10, 7, 25])
+    }
+
+    func testNightShiftRejectsMissingOrDisabledStatusAndInvalidClock() {
+        XCTAssertNil(NightShiftStatus(words: []))
+        XCTAssertNil(NightShiftStatus(words: [0, 0, 0, 0, 0]))
+        XCTAssertNil(NightShiftStatus(words: [0, 0, 0, 1, 1]))
+        let status = NightShiftStatus(words: [8 << 32, 24, 0, 0, 1])
+        XCTAssertNil(status?.interval)
+        XCTAssertNil(status?.mode)
+        XCTAssertNil(NightShiftStatus.Interval(start: 0, end: 0).fields)
+        XCTAssertNil(NightShiftStatus.Interval(start: 1, end: 1440).fields)
+    }
+
+    func testSystemColorNeedsReadbackBeforeReportingChange() {
+        var snapshot = SystemColor.Snapshot()
+        XCTAssertFalse(snapshot.confirms(.trueTone(false)))
+        XCTAssertFalse(snapshot.confirms(.night(false)))
+        snapshot.trueTone = false
+        snapshot.warmth = 0.503
+        XCTAssertTrue(snapshot.confirms(.trueTone(false)))
+        XCTAssertTrue(snapshot.confirms(.warmth(0.5)))
+        XCTAssertFalse(snapshot.confirms(.warmth(0.8)))
+    }
+
     private let original = ToneCurve(red: [0, 0.2, 1], green: [0, 0.4, 1], blue: [0, 0.6, 1])
     private let swap = """
     LUT_3D_SIZE 2

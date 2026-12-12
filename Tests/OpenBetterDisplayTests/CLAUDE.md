@@ -12,7 +12,7 @@
 
 - LayoutTests.swift 验证吸附、布局保护、试用和热插拔。
 
-- ColorTests.swift 验证临时调光、曲线、ICC 变换和撤回识别。
+- ColorTests.swift 验证夜览时段、临时调光、曲线、ICC 变换和撤回识别。
 
 - VirtualTests.swift 验证虚拟屏配置、关联条件、手动接管和断开。
 - LiveVirtualTests.swift 仅在显式启用后创建临时虚拟屏，驱动 AppKit 事件，核对模式切换、还原和断开后的读数。

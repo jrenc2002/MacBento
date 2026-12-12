@@ -12,7 +12,7 @@
 
 - [Layout/](Layout/CLAUDE.md) 支持拖动排列、镜像、主屏切换和布局恢复。
 
-- [Color/](Color/CLAUDE.md) 支持调光、曲线、色彩配置切换与三维色表生成 ICC。
+- [Color/](Color/CLAUDE.md) 按屏调光、制作 ICC，独立调节系统夜览与原彩显示。
 
 - [Virtual/](Virtual/CLAUDE.md) 按实体屏在线条件连接虚拟屏，保留手动控制。
 

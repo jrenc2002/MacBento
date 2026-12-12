@@ -1,7 +1,7 @@
 /**
- * [INPUT]: Workspace 分发组调节，ColorController 发布每屏状态，RetouchProfile 从当前配置生成新的 ICC。
- * [OUTPUT]: ColorPanel(displayID:) 提供原生调光、白点、明暗曲线和色彩配置选项。
- * [POS]: Color 的详情页。滑块只显示已成功写入的值，持久配置与临时调节分区。
+ * [INPUT]: Workspace 分发组调节，ColorController 发布每屏状态，SystemColorSection 独立读取全局状态。
+ * [OUTPUT]: ColorPanel(displayID:) 提供调光、白点、曲线、系统色彩和 ICC 制作。
+ * [POS]: Color 的详情页。分开呈现临时调节、全局系统设置与单屏持久配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import ColorSync
@@ -55,6 +55,8 @@ struct ColorPanel: View {
                 Text("退出应用时，调光和色彩会自动还原。")
             }
             .disabled(controller.trialID == displayID)
+            SystemColorSection()
+                .disabled(controller.trialID != nil)
             profileSection
                 .disabled(controller.trialID == displayID || generating)
             retouchSection
