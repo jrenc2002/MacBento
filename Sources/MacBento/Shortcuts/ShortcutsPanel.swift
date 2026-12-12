@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ShortcutController 提供组合和错误，SMAppService 报告当前登录项授权。
- * [OUTPUT]: ShortcutsPanel 说明模式试用和睡眠的生效范围，提供全局快捷键、反馈预览与启动设置。
+ * [OUTPUT]: ShortcutsPanel 按功能筛选全局快捷键，说明动作范围，提供反馈预览与启动设置。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,6 +13,7 @@ struct ShortcutsPanel: View {
     @State private var loginStatus = SMAppService.mainApp.status
     @AppStorage("MenuBarOnly") private var menuOnly = false
     @State private var loginError: String?
+    @State private var search = ""
 
     var body: some View {
         Form {
@@ -35,7 +36,10 @@ struct ShortcutsPanel: View {
                 Text("分辨率、HiDPI 和刷新率只调整指针所在屏幕。未确认时自动还原。")
                     .font(.callout).foregroundStyle(.secondary)
                 if let error = shortcuts.setupError { warning(error) }
-                ForEach(ShortcutAction.allCases, id: \.self) { action in
+                TextField("筛选快捷键", text: $search, prompt: Text("搜索动作，如分屏、亮度"))
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: search) { shortcuts.cancelRecording() }
+                ForEach(ShortcutAction.allCases.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }, id: \.self) { action in
                     LabeledContent(action.title) {
                         Button {
                             shortcuts.record(action)

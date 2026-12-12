@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供屏幕与选择，ToolGroup 给侧栏和工具首页提供同一份目录。
- * [OUTPUT]: ControlWindow 以系统分栏布局组织单屏控制和跨屏工具。分开现有模式与灵活缩放配置。
+ * [OUTPUT]: ControlWindow 按选中入口挂载常用工具、单屏控制或跨屏工具。分开现有模式与灵活缩放配置。
  * [POS]: 详情视图随设备身份重建，防止在切屏时沿用上一台设备的滑块状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,6 +53,9 @@ struct ControlWindow: View {
     @ViewBuilder private func detail(_ catalog: [ToolGroup]) -> some View {
         switch workspace.page {
         case .tools: ToolsPanel(catalog: catalog).navigationTitle("所有工具")
+        case .tiling: TilingPanel().navigationTitle("快速分屏")
+        case .launcher: LauncherPanel().navigationTitle("快速启动")
+        case .pixel: PixelPanel().navigationTitle("屏幕取色")
         case .screen(let id):
             if let screen = workspace.screens.first(where: { $0.id == id }) {
                 DisplayDetail(screen: screen).id(screen.uuid).navigationTitle(screen.name)

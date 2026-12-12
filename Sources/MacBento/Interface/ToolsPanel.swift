@@ -29,6 +29,14 @@ struct ToolGroup: Identifiable {
     let entries: [ToolEntry]
 
     static let utilities = [
+        ToolGroup(id: "常用工具", entries: [
+            ToolEntry(.tiling, "快速分屏", "平铺、跨屏和还原窗口", "rectangle.split.2x1", .blue,
+                      "window tile snap halves thirds 分屏 左右 上下 四角 三等分 居中"),
+            ToolEntry(.launcher, "快速启动", "找应用、收藏和打开", "square.grid.3x3", .indigo,
+                      "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母"),
+            ToolEntry(.pixel, "屏幕取色", "采集与转换色值", "eyedropper", .pink,
+                      "HEX RGB HSL 颜色 转换 color picker 吸管")
+        ]),
         ToolGroup(id: "工作区", entries: [
             ToolEntry(.layout, "排列与镜像", "调整位置、主屏和镜像", "rectangle.3.group", .indigo,
                       "arrange layout mirror 主显示器 布局"),

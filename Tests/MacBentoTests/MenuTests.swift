@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 AppKit 离屏排列菜单控件，不触发硬件写入或系统设置。
- * [OUTPUT]: 验证工具搜索、断开关闭、缩放行对齐以及手动音量和缺失读数的区别。
+ * [OUTPUT]: 验证工具搜索、分屏动作映射、断开关闭、缩放行对齐以及手动音量和缺失读数的区别。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,7 +14,11 @@ final class MenuTests: XCTestCase {
         func found(_ text: String) -> [Page] {
             groups.compactMap { $0.matching(text) }.flatMap(\.entries).map(\.id)
         }
-        XCTAssertEqual(found(""), [.layout, .groups, .virtual, .stream, .audio, .network, .shortcuts])
+        XCTAssertEqual(found(""), [.tiling, .launcher, .pixel, .layout, .groups, .virtual, .stream, .audio, .network, .shortcuts])
+        XCTAssertEqual(found("窗口 分屏"), [.tiling])
+        XCTAssertEqual(found("应用 拼音"), [.launcher])
+        XCTAssertEqual(found("RGB 取色"), [.pixel])
+        XCTAssertEqual(ShortcutAction.allCases.compactMap(\.windowTile), WindowTile.allCases)
         XCTAssertEqual(found("HiDPI 虚拟"), [.virtual])
         XCTAssertEqual(found("菜单栏 启动"), [.shortcuts])
         XCTAssertEqual(found("音量"), [.audio])

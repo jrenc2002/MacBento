@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 用稳定名称保存亮度、模式、声音、显示器睡眠和窗口动作。ShortcutKey 将录入结果转换为系统热键。
+ * [OUTPUT]: ShortcutAction 用稳定名称保存设备、分屏与工具动作。ShortcutKey 将录入结果转换为系统热键。
  * [POS]: Shortcuts 的值类型边界。物理组合决定冲突，界面文字只用于显示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,13 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     case backlightUp, backlightDown, panelUp, panelDown
     case previousFavorite, nextFavorite, toggleHiDPI, refreshRateUp, refreshRateDown, sleepDisplays
+    case openLauncher, openPixel, openTiling
+    case tileLeft, tileRight, tileTop, tileBottom
+    case tileTopLeft, tileTopRight, tileBottomLeft, tileBottomRight
+    case tileFirst, tileMiddle, tileLast, tileFirstTwo, tileLastTwo
+    case tileMaximize, tileCenter, tilePrevious, tileNext, tileRestore
+
+    var windowTile: WindowTile? { WindowTile(rawValue: rawValue) }
 
     var title: String {
         switch self {
@@ -34,6 +41,10 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .sleepDisplays: "立即让所有显示器睡眠"
         case .restore: "恢复显示"
         case .showWindow: "显示主窗口"
+        case .openLauncher: "快速启动"
+        case .openPixel: "打开屏幕取色"
+        case .openTiling: "打开快速分屏"
+        default: windowTile.map { "分屏 · " + $0.title } ?? rawValue
         }
     }
 }

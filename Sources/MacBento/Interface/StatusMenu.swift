@@ -1,6 +1,6 @@
 /**
  * [INPUT]: NSStatusItem 区分左右键和 Control 点击。打开弹窗前核对屏盖状态。
- * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键提供所有工具与常用操作。
+ * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键直接执行分屏动作或打开工具页。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -31,6 +31,22 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             close()
             let menu = NSMenu()
             menu.addItem(withTitle: "所有工具", action: #selector(tools), keyEquivalent: "").target = self
+            let split = menu.addItem(withTitle: "快速分屏", action: nil, keyEquivalent: "")
+            let submenu = NSMenu(title: split.title)
+            for group in WindowTile.groups {
+                if !submenu.items.isEmpty { submenu.addItem(.separator()) }
+                for tile in group.tiles {
+                    let item = submenu.addItem(withTitle: tile.title, action: #selector(tileWindow(_:)), keyEquivalent: "")
+                    item.representedObject = tile.rawValue
+                    item.target = self
+                }
+            }
+            submenu.addItem(.separator())
+            submenu.addItem(withTitle: "分屏设置…", action: #selector(tiling), keyEquivalent: "").target = self
+            split.submenu = submenu
+            menu.addItem(withTitle: "快速启动", action: #selector(launcher), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "屏幕取色", action: #selector(pixel), keyEquivalent: "").target = self
+            menu.addItem(.separator())
             menu.addItem(withTitle: "排列与镜像", action: #selector(arrange), keyEquivalent: "").target = self
             menu.addItem(withTitle: "虚拟显示器", action: #selector(virtual), keyEquivalent: "").target = self
             menu.addItem(withTitle: "画中画与串流", action: #selector(stream), keyEquivalent: "").target = self
@@ -63,10 +79,16 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         if notification.object as? NSPopover === popover { popover = nil }
     }
 
-    @objc private func openControls() { workspace.openWindow?() }
-    @objc private func tools() { workspace.page = .tools; openControls() }
-    @objc private func arrange() { workspace.page = .layout; openControls() }
-    @objc private func virtual() { workspace.page = .virtual; openControls() }
-    @objc private func stream() { workspace.page = .stream; openControls() }
+    @objc private func tileWindow(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String, let action = ShortcutAction(rawValue: key) else { return }
+        workspace.perform(action)
+    }
+    @objc private func tools() { workspace.show(.tools) }
+    @objc private func tiling() { workspace.show(.tiling) }
+    @objc private func launcher() { workspace.show(.launcher) }
+    @objc private func pixel() { workspace.show(.pixel) }
+    @objc private func arrange() { workspace.show(.layout) }
+    @objc private func virtual() { workspace.show(.virtual) }
+    @objc private func stream() { workspace.show(.stream) }
     @objc private func restore() { workspace.restore() }
 }

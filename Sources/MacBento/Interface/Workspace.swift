@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。ScreenShortcut 按指针选屏。
- * [OUTPUT]: Workspace 区分活动桌面和缺席的内建屏，按设备收藏模式。快捷键沿用音量来源与硬件亮度读数。
+ * [OUTPUT]: Workspace 区分活动桌面和缺席的内建屏。按设备收藏模式，路由设备、窗口和工具快捷键。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,7 @@ import Combine
 enum Page: Hashable {
     case tools, screen(CGDirectDisplayID)
     case layout, groups, virtual, stream, audio, shortcuts, network
+    case tiling, launcher, pixel
 }
 
 @MainActor
@@ -52,6 +53,7 @@ final class Workspace: ObservableObject {
         LayoutSession.shared.startProtection { [weak self] in
             self?.trial.pending == true || DisplayTrial.shared.busy
         }
+        WindowTiler.shared.start()
         ShortcutController.shared.start { [weak self] in self?.perform($0) }
     }
 
@@ -155,10 +157,18 @@ final class Workspace: ObservableObject {
         }
     }
 
+    func show(_ destination: Page) {
+        page = destination
+        openWindow?()
+    }
+
     func perform(_ action: ShortcutAction) {
         let shortcuts = ShortcutController.shared
         switch action {
         case .showWindow: openWindow?()
+        case .openTiling: show(.tiling)
+        case .openLauncher: show(.launcher)
+        case .openPixel: show(.pixel)
         case .restore:
             restore()
             shortcuts.showFeedback(symbol: "arrow.uturn.backward", title: "已还原临时调节", value: nil)
@@ -180,6 +190,11 @@ final class Workspace: ObservableObject {
             let value = min(1, max(0, old + (action == .brighter ? 0.0625 : -0.0625)))
             dim(display, to: value)
             shortcuts.showFeedback(symbol: "sun.max.fill", title: display.name, value: value)
+        default:
+            if let tile = action.windowTile {
+                if WindowAccess.trusted { WindowTiler.shared.apply(tile, feedback: true) }
+                else { show(.tiling) }
+            }
         }
     }
 }

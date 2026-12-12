@@ -41,6 +41,9 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 | 入口 / View | 中文 | English |
 |---|---|---|
+| 快速分屏 / Quick tiling | 右键菜单栏图标，选择分屏位置。支持半屏、四角、三等分、三分之二、居中、铺满、跨屏和还原。 | Right-click the menu bar icon to tile a window. Choose halves, corners, thirds, two thirds, center, maximize, move between displays or restore. |
+| 快速启动 / App launcher | 按名称、拼音或首字母搜索本机应用。按方向键选择，回车启动。可收藏或在访达中定位。 | Find local apps by name, pinyin or initials. Use the arrow keys and Return, add favorites or reveal apps in Finder. |
+| 屏幕取色 / Color picker | 点击取色或手填色值。复制 HEX、RGB 或 HSL。最近 12 个颜色仅保留到退出应用。 | Sample a pixel or enter a color. Copy HEX, RGB or HSL. The last 12 colors stay in memory until the app quits. |
 | 所有工具 / All tools | 按名称或用途搜索。只有一个结果时按回车打开。右键菜单栏图标可返回首页。 | Search by name or use. Press Return to open a single match. Right-click the menu bar icon to return home. |
 | 菜单栏 / Menu bar | 点击图标调节亮度、音量和缩放。右键打开工具。可选仅在菜单栏启动。 | Click for brightness, volume and scaling. Right-click for tools. Menu-bar-only startup is optional. |
 | 内建显示屏 / Built-in display | 开盖后选择已断开的内建屏，点击“重新连接”。镜像时可从这里进入排列设置。 | With the lid open, select the disconnected built-in panel and choose 重新连接 (Reconnect). Mirrored panels link to Layout. |
@@ -59,6 +62,16 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 快捷键与启动 / Shortcuts | 为内建屏或指针所在屏幕设置硬件亮度快捷键。软件调光可单独设置。 | Assign hardware brightness keys to the built-in display or the display under the pointer. Bind software dimming separately. |
 
 ### 快速操作 / Quick actions
+
+**快速分屏 / Quick tiling**
+
+在“快速分屏”点击“请求授权”，在系统设置的“辅助功能”中允许 MacBento。切到目标窗口，右键单击菜单栏图标，选择“快速分屏”。也可在“快捷键与启动”搜索“分屏”并录制按键。分屏页针对最近使用的其他应用。它不读取窗口标题。
+
+分屏避开菜单栏和程序坞。窗口间距为 0 至 32 点。跨屏按从左到右、再从上到下的顺序循环。连续分屏后可还原到起始位置，最多保留 20 个窗口的记录。全屏、最小化或限制尺寸的窗口会拒绝部分操作。
+
+In Quick tiling, click 请求授权 (Request Access) and allow MacBento in Accessibility settings. Switch to the target window and right-click the menu bar icon to tile it. To bind keys, search for 分屏 under Shortcuts. The tiling page targets the last active external app without reading window titles.
+
+Layouts use the space available around the menu bar and Dock. Set gaps from 0 to 32 points. Displays cycle from left to right and then top to bottom. Restore returns to the start of consecutive moves, keeping up to 20 windows in memory. Full-screen, minimized or size-constrained windows can reject moves.
 
 **0.7.0 软件音效（实验功能）/ Software audio in 0.7.0 (experimental)**
 
