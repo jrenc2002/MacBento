@@ -15,7 +15,7 @@ struct DisplayGroup: Codable, Identifiable, Equatable {
             case .backlight: "硬件亮度"
             case .contrast: "硬件对比度"
             case .volume: "显示器音量"
-            case .tone: "色温、伽马和通道增益"
+            case .tone: "色温、明暗曲线和通道增益"
             }
         }
     }

@@ -111,6 +111,12 @@ Silent MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and rel
 
 The launcher scans application directories only when opened or refreshed. Only favorite identifiers persist. Image recognition runs on the Mac. The text tool accesses the clipboard only on explicit paste or copy. The battery panel subscribes to system notifications only while visible.
 
+**明暗曲线 / Tone curves**
+
+在显示器的“色彩”页选择“全部”、红、绿或蓝。各通道的伽马与整体伽马相乘。高光、阴影分别叠加，限制在 ±100%。每次都从原始曲线开始计算。分组时只同步当前调节的参数。暂停调色保留参数和软件亮度。此处采用独立算法，未校准到其他软件的同名数值。
+
+In Color, choose all channels or red, green or blue. Channel gamma multiplies the overall gamma. Highlights and shadows add separately with a ±100% limit. Each change starts from the original curves. Groups sync only the edited parameter. Suspending color adjustments keeps the settings and software brightness. The curves use an independent algorithm and are not calibrated to other apps' slider values.
+
 **组合亮度 / Combined brightness**
 
 选择显示器，打开“概览”。设备提供背光读数时，可开启“组合亮度”。默认关闭。概览和菜单栏共用这块屏幕的配置。单独调节硬件或软件亮度后，若两个读数无法对应同一位置，组合滑块显示“手动”。移动该滑块即可同步两路亮度。

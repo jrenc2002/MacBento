@@ -1,7 +1,7 @@
 /**
- * [INPUT]: Workspace 分发组调节，ColorController 统一试用计时，ProfileFavorites 按设备保存已安装配置。
- * [OUTPUT]: ColorPanel(displayID:) 提供调色暂停、系统色彩、ICC 收藏、试用与制作。
- * [POS]: Color 的详情页。分开呈现临时调节、全局系统设置与单屏持久配置。
+ * [INPUT]: Workspace 按参数分发组调节，ColorController 统一试用计时，ProfileFavorites 按设备保存已安装配置。
+ * [OUTPUT]: ColorPanel(displayID:) 提供分通道明暗曲线、调色暂停、系统色彩、ICC 收藏、试用与制作。
+ * [POS]: Color 的详情页。当前通道只影响滑块的编辑目标，所有通道参数保存在单屏会话中。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import ColorSync
@@ -13,6 +13,7 @@ struct ColorPanel: View {
     @EnvironmentObject private var workspace: Workspace
     let displayID: CGDirectDisplayID
     @ObservedObject private var controller = ColorController.shared
+    @State private var toneChannel = ToneChannel.all
     @State private var profiles: [DisplayProfile] = []
     @State private var selected: ProfileSelection?
     @State private var favoriteRows = [ProfileFavorites.Row]()
@@ -43,17 +44,16 @@ struct ColorPanel: View {
                     return amount == 0 ? "原色" : ($0 < 0 ? "冷 " : "暖 ") + "\(amount)"
                 }
                 control("对比度", symbol: "circle.lefthalf.filled", value: binding(\.contrast), range: 0.6...1.6)
-                control("伽马", symbol: "function", value: binding(\.gamma), range: 0.5...2) {
-                    String(format: "%.2f", $0)
-                }
             } header: {
                 Text("画面")
             } footer: {
                 Text(controller.isSuspended(for: displayID)
-                     ? "暂停仅影响色温、对比度、伽马和通道增益。继续后应用最新参数。"
+                     ? "暂停仅影响色温、对比度、明暗曲线和通道增益。继续后应用最新参数。"
                      : "软件调光不会改变背光。调至最低时，仍保留一成画面。")
             }
             .disabled(controller.trialID == displayID)
+            curveSection
+                .disabled(controller.trialID == displayID)
             Section {
                 control("红色", symbol: "r.circle", value: binding(\.red), range: 0.5...1.5)
                 control("绿色", symbol: "g.circle", value: binding(\.green), range: 0.5...1.5)
@@ -100,6 +100,48 @@ struct ColorPanel: View {
             refreshSelection()
         }
     }
+
+    // MARK: - 切换通道只换参数路径，继续复用同组屏幕的单项同步。
+
+    private enum ToneChannel: String, CaseIterable {
+        case all = "全部", red = "红", green = "绿", blue = "蓝"
+
+        typealias Parameter = WritableKeyPath<ToneSettings, Double>
+
+        var keys: (gamma: Parameter, highlights: Parameter, shadows: Parameter) {
+            switch self {
+            case .all: return (\.gamma, \.highlights, \.shadows)
+            case .red: return (\.redCurve.gamma, \.redCurve.highlights, \.redCurve.shadows)
+            case .green: return (\.greenCurve.gamma, \.greenCurve.highlights, \.greenCurve.shadows)
+            case .blue: return (\.blueCurve.gamma, \.blueCurve.highlights, \.blueCurve.shadows)
+            }
+        }
+    }
+
+    private var curveSection: some View {
+        let keys = toneChannel.keys
+        let percent: (Double) -> String = {
+            let value = Int(($0 * 100).rounded())
+            return value > 0 ? "+\(value)%" : "\(value)%"
+        }
+        return Section {
+            Picker("通道", selection: $toneChannel) {
+                ForEach(ToneChannel.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            control("伽马", symbol: "function", value: binding(keys.gamma), range: 0.5...2) {
+                String(format: "%.2f", $0)
+            }
+            control("高光", symbol: "sun.max", value: binding(keys.highlights), range: -1...1, format: percent)
+            control("阴影", symbol: "moon", value: binding(keys.shadows), range: -1...1, format: percent)
+        } header: {
+            Text("明暗曲线")
+        } footer: {
+            Text("各通道在“全部”的基础上叠加。伽马相乘，高光和阴影分别相加，最大幅度为 100%。")
+        }
+    }
+
+    // MARK: - 色彩配置
 
     private var trialSection: some View {
         Section("色彩配置试用") {
@@ -207,7 +249,7 @@ struct ColorPanel: View {
         } header: {
             Text("系统色彩配置 · ICC")
         } footer: {
-            Text("切换配置会重置色温、对比度、伽马和通道增益。系统会在退出应用后保留配置。")
+            Text("切换配置会重置色温、对比度、明暗曲线和通道增益。系统会在退出应用后保留配置。")
         }
     }
 

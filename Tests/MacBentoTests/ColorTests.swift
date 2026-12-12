@@ -1,10 +1,11 @@
 /**
  * [INPUT]: 使用独立偏好、临时文件、合成夜览状态和系统内置色彩配置。
- * [OUTPUT]: 验证收藏隔离、暂停调色、夜览时段与还原，用 ColorSync 检查 ICC 像素。
+ * [OUTPUT]: 验证明暗曲线逐位兼容、通道隔离、暂停调色、收藏、夜览时段与还原，用 ColorSync 检查 ICC 像素。
  * [POS]: Color 离线测试。设备与系统偏好均不写入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import ColorSync
+import Foundation
 import XCTest
 @testable import MacBento
 
@@ -174,6 +175,74 @@ final class ColorTests: XCTestCase {
         XCTAssertEqual(adjusted.blue.first, 0)
         XCTAssertEqual(adjusted.green.last, 1)
         XCTAssertGreaterThan(adjusted.green[1], original.green[1])
+    }
+
+    func testNeutralChannelControlsPreserveLegacyCurveBits() {
+        let samples = (0...256).map { Float($0) / 256 }
+        let source = ToneCurve(red: samples, green: samples, blue: samples)
+        let settings = ToneSettings(temperature: -0.3, contrast: 1.15, gamma: 1.25, red: 1.2, green: 0.9, blue: 1.1)
+        let adjusted = source.applying(settings)
+        func legacy(_ gain: Double) -> [UInt32] {
+            samples.map { sample in
+                let tone = pow(Double(sample), 1 / settings.gamma)
+                let value = ((tone - 0.5) * settings.contrast + 0.5) * gain
+                return Float(min(1, max(0, value))).bitPattern
+            }
+        }
+        XCTAssertEqual(source.applying(ToneSettings()).red.map(\.bitPattern), samples.map(\.bitPattern))
+        XCTAssertEqual(adjusted.red.map(\.bitPattern), legacy(settings.gains.red))
+        XCTAssertEqual(adjusted.green.map(\.bitPattern), legacy(settings.gains.green))
+        XCTAssertEqual(adjusted.blue.map(\.bitPattern), legacy(settings.gains.blue))
+    }
+
+    func testGammaMultipliesPerChannelAndSuspendsTogether() {
+        var settings = ToneSettings(gamma: 2)
+        settings.redCurve.gamma = 0.5
+        settings.blueCurve.gamma = 2
+        var adjustment = ToneAdjustment(settings: settings, suspended: true)
+        XCTAssertEqual(original.applying(adjustment.effective), original)
+        adjustment.suspended = false
+        let result = original.applying(adjustment.effective)
+        XCTAssertEqual(result.red, original.red)
+        XCTAssertEqual(result.green[1], sqrt(original.green[1]), accuracy: 0.00001)
+        XCTAssertEqual(result.blue[1], sqrt(sqrt(original.blue[1])), accuracy: 0.00001)
+        XCTAssertEqual(original.applying(ToneAdjustment().effective), original)
+    }
+
+    func testHighlightsAndShadowsAffectOnlySelectedRangesAndChannels() {
+        let samples: [Float] = [0, 0.25, 0.5, 0.75, 1]
+        let source = ToneCurve(red: samples, green: samples, blue: samples)
+        var settings = ToneSettings()
+        settings.redCurve.shadows = 1
+        settings.greenCurve.highlights = -1
+        let result = source.applying(settings)
+        XCTAssertEqual(result.red, [0, 0.3125, 0.5, 0.75, 1])
+        XCTAssertEqual(result.green, [0, 0.25, 0.5, 0.6875, 1])
+        XCTAssertEqual(result.blue, samples)
+        settings.shadows = -1
+        settings.highlights = 1
+        let combined = source.applying(settings)
+        XCTAssertEqual(combined.red[1], samples[1])
+        XCTAssertEqual(combined.green[3], samples[3])
+        XCTAssertEqual(combined.blue, [0, 0.1875, 0.5, 0.8125, 1])
+    }
+
+    func testExtremeCurvesStayMonotonicAndBounded() {
+        let samples = (0...1024).map { Float($0) / 1024 }
+        let source = ToneCurve(red: samples, green: samples, blue: samples)
+        for gamma in [0.5, 2.0] {
+            for highlights in [-1.0, 1.0] {
+                for shadows in [-1.0, 1.0] {
+                    var settings = ToneSettings(gamma: gamma, highlights: highlights, shadows: shadows)
+                    settings.greenCurve = .init(gamma: gamma, highlights: highlights, shadows: shadows)
+                    let result = source.applying(settings)
+                    XCTAssertTrue(result.isUsable)
+                    XCTAssertEqual(result.green.first, 0)
+                    XCTAssertEqual(result.green.last, 1)
+                    XCTAssertEqual(result.green, result.green.sorted())
+                }
+            }
+        }
     }
 
     func testRejectsBlackAndMalformedCurves() {
