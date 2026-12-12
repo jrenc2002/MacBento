@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection 和设备实际返回的量程。
- * [OUTPUT]: 统一提供亮度、自动亮度、Apple 亮度报告、EDID、硬件快照与单项写入。
+ * [OUTPUT]: 提供含量化误差的背光读数、自动亮度、Apple 亮度报告、EDID、快照和可核对身份的单项写入。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -68,13 +68,17 @@ enum DisplayHardware {
     }
 
     static func brightness(for id: CGDirectDisplayID) async throws -> Double {
+        try await backlight(for: id).level
+    }
+
+    static func backlight(for id: CGDirectDisplayID) async throws -> BacklightSample {
         try await perform {
             guard DisplayCatalog.isOnline(id) else { throw HardwareError.noDevice }
-            if let value = AppleBacklight.read(id) { return value }
+            if let value = AppleBacklight.read(id) { return BacklightSample(level: value) }
             guard CGDisplayIsBuiltin(id) == 0 else { throw HardwareError.unavailable }
             let reading = try MonitorConnection(display: id).read(.brightness)
             guard let value = reading.fraction else { throw HardwareError.unsupported }
-            return value
+            return BacklightSample(level: value, tolerance: 0.5 / Double(reading.maximum))
         }
     }
 
@@ -82,12 +86,14 @@ enum DisplayHardware {
         try await setLevel(value, feature: .brightness, for: id)
     }
 
-    static func setLevel(_ value: Double, feature: DDCFeature, for id: CGDirectDisplayID) async throws {
+    static func setLevel(_ value: Double, feature: DDCFeature, for id: CGDirectDisplayID,
+                         expectedUUID: String? = nil) async throws {
         guard (0...1).contains(value), feature.isContinuous else {
             throw HardwareError.range
         }
         try await perform {
             guard DisplayCatalog.isOnline(id) else { throw HardwareError.noDevice }
+            if let expectedUUID, DisplayCatalog.identity(id) != expectedUUID { throw HardwareError.noDevice }
             if feature == .brightness, AppleBacklight.read(id) != nil {
                 try AppleBacklight.set(value, for: id)
                 return

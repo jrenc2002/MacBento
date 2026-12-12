@@ -47,7 +47,7 @@ extension Workspace {
         for display in targets {
             do {
                 guard DisplayCatalog.identity(display.id) == display.uuid else { throw HardwareError.noDevice }
-                try await DisplayHardware.setLevel(level, feature: feature, for: display.id)
+                try await DisplayHardware.setLevel(level, feature: feature, for: display.id, expectedUUID: display.uuid)
                 if feature == .brightness { backlightChanges.send(display.id) }
             } catch {
                 if display.id == id { throw error }
