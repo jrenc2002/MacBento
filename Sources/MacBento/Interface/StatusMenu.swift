@@ -1,13 +1,18 @@
 /**
  * [INPUT]: NSStatusItem 区分左右键和 Control 点击。MenuIcon 和防休眠状态决定系统图标。用户操作时才取得工作区。
- * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键按需读取分屏预设与电量，分发分屏、截录屏、图片置顶、文本和二维码动作。
+ * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，双窗菜单展开时锁定两款应用。右键按需读取分屏预设与电量，分发分屏、截录屏、图片置顶、文本和二维码动作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 
 @MainActor
-final class StatusMenu: NSObject, NSPopoverDelegate {
+final class StatusMenu: NSObject, NSPopoverDelegate, NSMenuDelegate {
+    private struct PairChoice {
+        let action: WindowPairAction
+        let apps: WindowAppPair
+    }
+
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let loadWorkspace: () -> Workspace
     private var workspace: Workspace { loadWorkspace() }
@@ -61,6 +66,10 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
                 }
             }
             submenu.addItem(.separator())
+            let pairs = NSMenu(title: "双窗分屏")
+            pairs.delegate = self
+            pairs.addItem(.sectionHeader(title: WindowPairAction.hint))
+            submenu.addItem(withTitle: pairs.title, action: nil, keyEquivalent: "").submenu = pairs
             submenu.addItem(withTitle: "分屏设置…", action: #selector(tiling), keyEquivalent: "").target = self
             split.submenu = submenu
             menu.addItem(withTitle: "快速启动", action: #selector(launcher), keyEquivalent: "").target = self
@@ -127,7 +136,33 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         if notification.object as? NSPopover === popover { popover = nil }
     }
 
+    // MARK: - 展开双窗子菜单才启动前台应用通知。此处不读取窗口。
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let tiler = WindowTiler.shared
+        tiler.start()
+        if let apps = tiler.appPair {
+            let names = apps.names
+            menu.addItem(.sectionHeader(title: "\(names.first) · \(names.second)"))
+            for action in WindowPairAction.allCases {
+                let item = menu.addItem(withTitle: action.title, action: #selector(runAction(_:)), keyEquivalent: "")
+                item.representedObject = PairChoice(action: action, apps: apps)
+                item.target = self
+            }
+        } else {
+            menu.addItem(.sectionHeader(title: WindowPairAction.hint))
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "分屏设置…", action: #selector(tiling), keyEquivalent: "").target = self
+    }
+
     @objc private func runAction(_ sender: NSMenuItem) {
+        if let choice = sender.representedObject as? PairChoice {
+            if WindowAccess.trusted {
+                WindowTiler.shared.applyPair(choice.action, expected: choice.apps, feedback: true)
+            } else { workspace.show(.tiling) }
+            return
+        }
         if let preset = sender.representedObject as? WindowPreset {
             // 菜单栏独立启动时，首次分屏也要先识别前台应用。
             let model = workspace

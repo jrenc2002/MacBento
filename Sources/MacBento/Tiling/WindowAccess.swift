@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 快捷键与分屏控制器指定进程。辅助功能提供窗口身份、状态和全局点坐标。
- * [OUTPUT]: focusedFrame 只读焦点矩形。分屏通过 WindowPlacement 调整指定窗口，失败时尝试还原。
+ * [OUTPUT]: focusedFrame 只读焦点矩形。WindowPlacement 支持单窗写入与双窗预检，失败时尝试还原。
  * [POS]: Tiling 的系统边界。只读选屏允许全屏窗口。只有明确请求授权才提示用户。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,6 +16,7 @@ private enum WindowAccessError: String, LocalizedError {
     case unsupported = "这个窗口不支持分屏。"
     case invalid = "分屏区域无效。"
     case constrained = "应用限制了窗口的位置或尺寸。"
+    case changed = "窗口位置或尺寸已变化，请重新分屏。"
     case rollback = "分屏失败，无法确认窗口已还原。"
 
     var errorDescription: String? { rawValue }
@@ -83,12 +84,30 @@ struct WindowPlacement {
         return result
     }
 
+    // 双窗先核对两边的写权限。写入或撤回前核对起点，保留其间发生的手动移动。
+    func prepare(_ target: CGRect, from original: CGRect) throws -> () throws -> CGRect {
+        let pending = try validatedChanges(from: original, to: target)
+        return {
+            guard try read() == original else { throw WindowAccessError.changed }
+            return try commit(pending, from: original, to: target)
+        }
+    }
+
     func apply(_ target: CGRect) throws -> CGRect {
-        guard WindowTile.isUsable(target) else { throw WindowAccessError.invalid }
         let original = try read()
+        let pending = try validatedChanges(from: original, to: target)
+        return try commit(pending, from: original, to: target)
+    }
+
+    private func validatedChanges(from original: CGRect, to target: CGRect) throws -> [Change] {
+        guard WindowTile.isUsable(target) else { throw WindowAccessError.invalid }
         let pending = changes(from: original, to: target)
-        guard !pending.isEmpty else { return original }
         try pending.forEach(checkWritable)
+        return pending
+    }
+
+    private func commit(_ pending: [Change], from original: CGRect, to target: CGRect) throws -> CGRect {
+        guard !pending.isEmpty else { return original }
         do {
             return try adjust(pending, to: target)
         } catch {
@@ -195,14 +214,17 @@ final class WindowAccess {
         return result
     }
 
-    func place(_ frame: CGRect) throws -> CGRect {
-        let placement = WindowPlacement(read: self.frame, checkWritable: { [window] change in
+    var placement: WindowPlacement {
+        WindowPlacement(read: self.frame, checkWritable: { [window] change in
             var writable = DarwinBoolean(false)
             try WindowAccessError.check(AXUIElementIsAttributeSettable(window, change.key, &writable))
             guard writable.boolValue else { throw WindowAccessError.unsupported }
         }, write: { [window] change in
             try WindowAccessError.check(AXUIElementSetAttributeValue(window, change.key, try change.encode()))
         })
-        return try placement.apply(frame)
+    }
+
+    func place(_ frame: CGRect) throws -> CGRect {
+        try placement.apply(frame)
     }
 }

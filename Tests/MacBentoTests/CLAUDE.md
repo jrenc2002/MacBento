@@ -1,6 +1,7 @@
 # MacBentoTests/
 > L2 | 父级: [Tests](../CLAUDE.md)
 
+- WindowPairTests.swift 用内存窗口验证双窗分割、交换、快捷键、写入预检、第二窗失败时撤回第一窗与成对还原。
 - WindowTileTests.swift 验证负坐标、半屏和三等分余数、跨屏比例、间距与离屏保护。
 - WindowPresetTests.swift 验证命名网格的相对坐标、跨屏尺寸、容量、替换冲突和损坏保护。
 - WindowGridTests.swift 验证反向框选、单格选取、边界、共享间距、跨屏和连续分屏还原。

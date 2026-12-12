@@ -1,6 +1,6 @@
 /**
- * [INPUT]: WindowTiler 给出最近应用。WindowGrid 换算框选，WindowPresetStore 按需读取已存选区。
- * [OUTPUT]: TilingPanel 预览布局，保存网格选区并直接套用。替换和删除前确认旧记录。
+ * [INPUT]: WindowTiler 给出最近两款应用。WindowPairAction 提供双窗布局。WindowGrid 和 WindowPresetStore 提供网格选区。
+ * [OUTPUT]: TilingPanel 按应用顺序预览双窗，按次请求分屏。可保存和套用网格选区，替换和删除前确认旧记录。
  * [POS]: 分屏的原生工具页。保存不访问目标窗口。只有写入窗口需要辅助功能权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,6 +44,10 @@ struct TilingPanel: View {
                     Label(message, systemImage: tiler.failed ? "exclamationmark.triangle" : "checkmark.circle")
                         .foregroundStyle(tiler.failed ? Color.orange : Color.secondary)
                 }
+                let pair = tiler.appPair
+                WindowPairPicker(names: pair?.names, ready: trusted) { action in
+                    tiler.applyPair(action, expected: pair)
+                }
                 WindowGridPicker(ready: trusted && tiler.target?.isTerminated == false,
                                  apply: { tiler.apply($0) }, applyPreset: { tiler.apply($0) })
                 ForEach(WindowTile.groups, id: \.title) { group in
@@ -77,6 +81,77 @@ struct TilingPanel: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             multiple = NSScreen.screens.count > 1
         }
+    }
+}
+
+// MARK: - 预览只需要应用名称。色块按最近两款应用的顺序排列，点击后才访问窗口。
+struct WindowPairPicker: View {
+    let names: (first: String, second: String)?
+    let ready: Bool
+    let apply: (WindowPairAction) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("双窗分屏", systemImage: "rectangle.split.2x1").font(.headline)
+            if let names {
+                HStack(spacing: 18) {
+                    app(names.first, number: 1, color: .accentColor)
+                    app(names.second, number: 2, color: .orange)
+                }
+                HStack(spacing: 8) {
+                    ForEach(WindowPairAction.allCases, id: \.self) { action in
+                        Button { apply(action) } label: { preview(action) }
+                            .buttonStyle(.plain)
+                            .disabled(!ready)
+                            .accessibilityLabel(action.title)
+                    }
+                }
+                Text("按第一扇窗口所在屏幕排列。交换位置会互换两窗的位置与大小。")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text(WindowPairAction.hint).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(13)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
+    }
+
+    private func app(_ name: String, number: Int, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "\(number).circle.fill").foregroundStyle(color)
+            Text(verbatim: name).lineLimit(1).truncationMode(.middle)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("第 \(number) 扇窗口，\(name)")
+    }
+
+    private func preview(_ action: WindowPairAction) -> some View {
+        let area = CGRect(x: 0, y: 0, width: 52, height: 32)
+        return VStack(spacing: 6) {
+            ZStack {
+                if let frames = action.regions(in: area, gap: 2) {
+                    block(frames.first, number: 1, color: .accentColor)
+                    block(frames.second, number: 2, color: .orange)
+                } else {
+                    Image(systemName: action == .swap ? "arrow.left.arrow.right" : "arrow.uturn.backward")
+                        .font(.title2).foregroundStyle(.tint)
+                }
+            }
+            .frame(width: area.width, height: area.height)
+            Text(action.title).font(.callout.weight(.medium)).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 9)
+        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
+    }
+
+    private func block(_ rect: CGRect, number: Int, color: Color) -> some View {
+        RoundedRectangle(cornerRadius: 3).fill(color.opacity(0.23))
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(color.opacity(0.85)))
+            .overlay(Text("\(number)").font(.caption2.weight(.semibold)))
+            .frame(width: rect.width, height: rect.height)
+            .position(x: rect.midX, y: rect.midY)
     }
 }
 
