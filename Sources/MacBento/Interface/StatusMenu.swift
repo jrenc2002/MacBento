@@ -59,6 +59,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             capture.submenu = captureMenu
             let battery = BatterySnapshot.current.menuTitle ?? "电源状态"
             menu.addItem(withTitle: battery, action: #selector(power), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "活动监控", action: #selector(activity), keyEquivalent: "").target = self
             menu.addItem(.separator())
             menu.addItem(withTitle: "排列与镜像", action: #selector(arrange), keyEquivalent: "").target = self
             menu.addItem(withTitle: "虚拟显示器", action: #selector(virtual), keyEquivalent: "").target = self
@@ -103,6 +104,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     @objc private func textScan() { workspace.show(.textScan) }
     @objc private func captures() { workspace.show(.capture) }
     @objc private func power() { workspace.show(.battery) }
+    @objc private func activity() { workspace.show(.activity) }
     @objc private func arrange() { workspace.show(.layout) }
     @objc private func virtual() { workspace.show(.virtual) }
     @objc private func stream() { workspace.show(.stream) }

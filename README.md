@@ -49,6 +49,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 快速启动 / App launcher | 按名称、拼音或首字母搜索本机应用。按方向键选择，回车启动。可收藏或在访达中定位。 | Find local apps by name, pinyin or initials. Use the arrow keys and Return, add favorites or reveal apps in Finder. |
 | 屏幕取色 / Color picker | 点击取色或手填色值。复制 HEX、RGB 或 HSL。最近 12 个颜色仅保留到退出应用。 | Sample a pixel or enter a color. Copy HEX, RGB or HSL. The last 12 colors stay in memory until the app quits. |
 | 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
+| 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU 或内存排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU or memory. |
 | 截屏与录屏 / Capture | 截取主屏、窗口或选区。无声录制主屏或选区。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture the main screen, a window or a selection. Record silent video of the main screen or a region. Click Stop in the menu bar or repeat the same shortcut. |
 | 图片转文字 / Text recognition | 选图或点击粘贴图片。在本机识别中英文，支持编辑和复制。离开页面后清空。 | Choose or explicitly paste an image. Recognize, edit and copy Chinese and English text locally. Results clear when leaving the page. |
 | 所有工具 / All tools | 按名称或用途搜索。只有一个结果时按回车打开。右键菜单栏图标可返回首页。 | Search by name or use. Press Return to open a single match. Right-click the menu bar icon to return home. |
@@ -69,6 +70,16 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 快捷键与启动 / Shortcuts | 为内建屏或指针所在屏幕设置硬件亮度快捷键。软件调光可单独设置。 | Assign hardware brightness keys to the built-in display or the display under the pointer. Bind software dimming separately. |
 
 ### 快速操作 / Quick actions
+
+**活动监控 / Activity**
+
+打开“活动监控”才创建采样器。默认每 5 秒更新，可改为 2 或 10 秒。暂停时仅保留画面。切页、最小化、窗口完全被遮住或关闭时，取消采样并清空快照。只保留上一轮差分计数、一份进程列表和每条趋势最近的 30 个点。不会写入磁盘或结束其他进程。
+
+整机 CPU 按全部核心计算。进程 CPU 以一个满载核心为 100%。整机内存用匿名页减可回收页，再加有线页与压缩器实际占用页估算。进程列显示系统记账内存。磁盘显示启动数据卷可用容量。网速汇总运行中的 `en` 数字接口。首轮和缺失读数显示为横线。
+
+Opening Activity creates the sampler. It refreshes every 5 seconds by default, with 2 and 10 seconds available. Pause retains the visible values. Switching pages, minimizing, fully covering or closing the window cancels sampling and clears the snapshot. Only the previous counters, one process list and 30 points per trend are kept in memory. The monitor saves no logs and cannot terminate processes.
+
+System CPU spans all cores. A process using one full core reads 100%. System memory estimates non-purgeable anonymous pages plus wired and compressed physical pages. The process column shows physical footprint. Disk space refers to the startup data volume. Network rates sum active numbered `en` interfaces. Dashes indicate missing or initial rate data.
 
 **截屏和录屏 / Screenshots and recordings**
 

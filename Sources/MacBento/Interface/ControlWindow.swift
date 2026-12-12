@@ -57,6 +57,7 @@ struct ControlWindow: View {
         case .launcher: LauncherPanel().navigationTitle("快速启动")
         case .pixel: PixelPanel().navigationTitle("屏幕取色")
         case .battery: BatteryPanel().navigationTitle("电池状态")
+        case .activity: ActivityPanel().navigationTitle("活动监控")
         case .capture: CapturePanel().navigationTitle("截屏与录屏")
         case .textScan: TextScanPanel().navigationTitle("图片转文字")
         case .screen(let id):

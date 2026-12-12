@@ -19,6 +19,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case tileMaximize, tileCenter, tilePrevious, tileNext, tileRestore
     case openBattery, openCapture, openTextScan
     case captureScreen, captureArea, captureWindow, recordScreen, recordArea, captureToolbar
+    case openActivity
 
     var windowTile: WindowTile? { WindowTile(rawValue: rawValue) }
     var captureAction: CaptureAction? { CaptureAction(rawValue: rawValue) }
@@ -48,6 +49,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .openPixel: "打开屏幕取色"
         case .openTiling: "打开快速分屏"
         case .openBattery: "查看电池状态"
+        case .openActivity: "打开活动监控"
         case .openCapture: "打开截屏与录屏"
         case .openTextScan: "打开图片转文字"
         default:

@@ -54,6 +54,8 @@ struct ToolGroup: Identifiable {
                       "pip stream 窗口 画面")
         ]),
         ToolGroup(id: "控制", entries: [
+            ToolEntry(.activity, "活动监控", "进程、内存和网速", "waveform.path.ecg", .mint,
+                      "活动监视器 监控器 系统性能 CPU 内存 进程 磁盘 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,
                       "audio volume sound 输出设备 静音 balance 平衡 调音 音效 声道 滤波 动态 压缩器 噪声门 电平 eq equalizer"),
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,

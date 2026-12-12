@@ -15,7 +15,9 @@ final class MenuTests: XCTestCase {
             groups.compactMap { $0.matching(text) }.flatMap(\.entries).map(\.id)
         }
         XCTAssertEqual(found(""), [.tiling, .launcher, .battery, .capture, .textScan, .pixel,
-                                   .layout, .groups, .virtual, .stream, .audio, .network, .shortcuts])
+                                   .layout, .groups, .virtual, .stream, .activity, .audio, .network, .shortcuts])
+        XCTAssertEqual(found("活动监视器 内存"), [.activity])
+        XCTAssertEqual(found("CPU 进程"), [.activity])
         XCTAssertEqual(found("截屏"), [.capture])
         XCTAssertEqual(found("录屏"), [.capture])
         XCTAssertEqual(found("图片 OCR"), [.textScan])

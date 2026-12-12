@@ -5,7 +5,7 @@
 - [Launcher/](Launcher/CLAUDE.md) 按需在后台检索本机应用，支持名称、拼音和首字母。仅收藏标识落盘。
 - [Pixel/](Pixel/CLAUDE.md) 接收系统取色器或手填色值，转换 sRGB 格式。最近颜色只保存在内存中。
 - [Power/](Power/CLAUDE.md) 按需读取内建电池与系统热状态。详情页随电源通知更新，菜单只取一次快照。
-- [Activity/](Activity/CLAUDE.md) 隔离进程资源读数和时间差计算。只在显式采样时访问系统计数器。
+- [Activity/](Activity/CLAUDE.md) 只为可见的活动监控页采集进程、整机内存和网络读数。隐藏后清空快照。
 - [Capture/](Capture/CLAUDE.md) 关闭菜单并暂时隐藏主窗口后调用系统截屏工具。仅无声录屏期间提供停止按钮。
 - [TextScan/](TextScan/CLAUDE.md) 仅在用户选图或点击粘贴时读取图片。按图片方向缩小后在后台识别中英文。离开页面即取消并释放结果。
 
