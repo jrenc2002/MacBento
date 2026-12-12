@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 通过 AdvancedDisplayAPI 分辨设备类型。DisplayLevel 转换量程，ModeCommand 校验模式组合。
- * [OUTPUT]: DisplayRequest 取筛选条件交集。一次只对唯一桌面写入一项硬件值或一组模式条件。
- * [POS]: 参数校验先于屏幕访问。偏移写入重查屏幕身份，避免在读写间换屏。
+ * [INPUT]: 通过 AdvancedDisplayAPI 读取设备类别和系统 EDID。用 EDIDRecord 校验产品名来源。
+ * [OUTPUT]: DisplayRequest 取条件交集。产品名筛选只用于查询。写入仍要求唯一桌面。
+ * [POS]: 按需采集镜像、坐标与识别数据。前后核对设备身份，防止复用编号时选错屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -15,7 +15,26 @@ final class CommandDisplay {
     lazy var hardware = MonitorIdentity(display: endpoint.id)
     @MainActor lazy var virtual: Bool? = builtIn ? false : AdvancedDisplayAPI.isVirtual(endpoint.id)
     @MainActor lazy var references = AdvancedDisplayAPI.snapshot(endpoint.id)
+    @MainActor lazy var sleepFlag: Int? = readOnline { Int(CGDisplayIsAsleep($0)) }
+    @MainActor lazy var mirrorFlag: Int? = readOnline { Int(CGDisplayIsInMirrorSet($0)) }
+    @MainActor lazy var bounds: CGRect? = readOnline { CGDisplayBounds($0) }
+    @MainActor lazy var systemEDID: Data? = readOnline { AdvancedDisplayAPI.systemEDID($0) }
+    @MainActor lazy var productName: String? = {
+        guard desktop != nil, let bytes = systemEDID, let record = try? EDIDRecord(bytes),
+              record.problems.isEmpty, record.vendor == hardware.vendor,
+              record.product == hardware.product, record.serial == hardware.serial else { return nil }
+        return record.name
+    }()
     private var backlight: AppleBrightnessReport?
+
+    // MARK: - 同一请求中的筛选和属性输出共享快照。系统编号会在重连后被复用。
+    @MainActor
+    private func readOnline<Value>(_ read: (CGDirectDisplayID) -> Value?) -> Value? {
+        let id = endpoint.id
+        func matches() -> Bool { DisplayCatalog.isOnline(id) && DisplayCatalog.identity(id) == endpoint.uuid }
+        guard matches(), let value = read(id), matches() else { return nil }
+        return value
+    }
 
     // 一次查询内的尼特、环境光与自动亮度共享同一份快照。
     @MainActor
@@ -40,12 +59,13 @@ final class CommandDisplay {
 
 enum DisplayTarget: Equatable {
     case main, secondary, all, mouse, id(UInt32), uuid(String), name(String), contains(String), script(String)
+    case productName(String), productNameLike(String)
     case vendor(UInt32), model(UInt32), serial(UInt32)
     case builtIn(Bool), virtual(Bool), intersection([DisplayTarget])
 
     var needsPanel: Bool {
         switch self {
-        case .main, .secondary, .mouse, .builtIn(false), .virtual(true): false
+        case .main, .secondary, .mouse, .builtIn(false), .virtual(true), .productName, .productNameLike: false
         case .intersection(let criteria): criteria.allSatisfy(\.needsPanel)
         default: true
         }
@@ -73,6 +93,8 @@ enum DisplayTarget: Equatable {
             case .uuid(let uuid): return screen.uuid.caseInsensitiveCompare(uuid) == .orderedSame
             case .name(let name): return screen.name == name
             case .contains(let text): return screen.name.localizedCaseInsensitiveContains(text)
+            case .productName(let name): return device.productName == name
+            case .productNameLike(let text): return device.productName?.localizedCaseInsensitiveContains(text) == true
             case .vendor(let value): return device.hardware.vendor == value
             case .model(let value): return device.hardware.product == value
             case .serial(let value): return device.hardware.serial == value
@@ -194,6 +216,9 @@ struct DisplayRequest: Equatable {
             case ("uuid", let uuid?): choice = .uuid(uuid)
             case ("name", let name?), ("originalname", let name?): choice = .name(name)
             case ("namelike", let text?), ("originalnamelike", let text?), ("n", let text?): choice = .contains(text)
+            case ("productname", let text?), ("productnamelike", let text?):
+                guard operation == "get", !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+                choice = key == "productname" ? .productName(text) : .productNameLike(text)
             case ("value", let text?) where operation == "set":
                 guard explicitValue == nil else { return nil }
                 explicitValue = text

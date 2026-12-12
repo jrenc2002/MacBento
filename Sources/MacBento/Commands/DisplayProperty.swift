@@ -1,15 +1,15 @@
 /**
- * [INPUT]: 从 DisplayMode 读取模式，从 NSScreen 取动态余量。其余属性使用 CommandDisplay、ColorSync 与 DisplayLevel。
- * [OUTPUT]: ModeMetric 统一格式化逻辑尺寸、渲染尺寸、像素密度与刷新率。离线面板只报告身份和连接。
- * [POS]: 主屏直读和桌面枚举共用属性解析及输出格式。分开报告连接和睡眠。
+ * [INPUT]: CommandDisplay 校验产品名、镜像和坐标。DisplayMode 提供模式，NSScreen 提供动态余量。
+ * [OUTPUT]: 区分系统名称和产品名。按全局逻辑坐标输出位置。镜像表示加入镜像组。
+ * [POS]: 主屏直读和桌面枚举共用 ModeMetric。缺失的坐标或镜像标志不能替换为原点或关闭。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
 import Foundation
 
 enum DisplayProperty: Equatable {
-    case mode(ModeMetric), rotation, hdr, edrHeadroom, potentialEDRHeadroom, main, connected, asleep, placement
-    case name, displayID, uuid, vendor, model, serial, identifiers, modes, rates
+    case mode(ModeMetric), rotation, hdr, edrHeadroom, potentialEDRHeadroom, main, connected, asleep, placement, mirror
+    case name, productName, displayID, uuid, vendor, model, serial, identifiers, modes, rates
     case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
     case level(DDCFeature), mute, input, apple(AppleMetric)
     case colorProfileURL, preset, presetList
@@ -60,6 +60,7 @@ enum DisplayProperty: Equatable {
     static func identifier(_ key: String) -> Self? {
         switch key.lowercased() {
         case "name", "originalname": .name
+        case "productname": .productName
         case "displayid": .displayID
         case "uuid": .uuid
         case "vendor": .vendor
@@ -96,6 +97,7 @@ enum DisplayProperty: Equatable {
         case "xdrpreset": self = .preset
         case "xdrpresetlist": self = .presetList
         case "main": self = .main
+        case "mirror": self = .mirror
         case "connected": self = .connected
         case "asleep": self = .asleep
         case "placement": self = .placement
@@ -135,11 +137,9 @@ enum DisplayProperty: Equatable {
         switch self {
         case .apple(let metric): return try await metric.value(device.brightnessReport())
         case .connected: return DisplayCatalog.isOnline(id) ? "on" : "off"
-        case .asleep:
-            guard DisplayCatalog.isOnline(id), DisplayCatalog.identity(id) == screen.uuid else {
-                throw HardwareError.noDevice
-            }
-            switch CGDisplayIsAsleep(id) {
+        case .asleep, .mirror:
+            guard let flag = self == .mirror ? device.mirrorFlag : device.sleepFlag else { throw HardwareError.noDevice }
+            switch flag {
             case 1: return "on"
             case 0: return "off"
             default: throw HardwareError.unsupported
@@ -159,6 +159,20 @@ enum DisplayProperty: Equatable {
         default:
             guard let desktop = device.desktop else { throw HardwareError.noDevice }
             switch self {
+            case .productName:
+                guard let name = device.productName else { throw HardwareError.unsupported }
+                return name
+            case .osEDID:
+                guard let bytes = device.systemEDID else { throw HardwareError.unsupported }
+                return bytes.base64EncodedString()
+            case .placement:
+                guard let bounds = device.bounds else { throw HardwareError.noDevice }
+                guard bounds.size.width > 0, bounds.size.height > 0,
+                      bounds.width.isFinite, bounds.height.isFinite, !bounds.isInfinite,
+                      let x = Int(exactly: bounds.origin.x), let y = Int(exactly: bounds.origin.y) else {
+                    throw HardwareError.unsupported
+                }
+                return "\(x)x\(y)"
             case .level(let feature):
                 let current = try await DisplayLevel.current(feature, for: id)
                 return scale.isDefault ? String(current) : scale.output(fraction: current)
@@ -188,9 +202,6 @@ enum DisplayProperty: Equatable {
         case .colorProfileURL:
             guard let url = DisplayProfile.currentURL(id) else { throw HardwareError.unsupported }
             return url.absoluteString
-        case .placement:
-            let point = CGDisplayBounds(id).origin
-            return "\(Int(point.x))x\(Int(point.y))"
         case .rotation: return String(Int(CGDisplayRotation(id).rounded()))
         case .edrHeadroom, .potentialEDRHeadroom:
             guard DisplayCatalog.isOnline(id), DisplayCatalog.identity(id) == screen.uuid,
@@ -212,9 +223,6 @@ enum DisplayProperty: Equatable {
             }.joined(separator: "\n")
         case .rates: return screen.rates.map(Self.rateLabel).joined(separator: "\n")
         case .edid: return try await DisplayHardware.edid(for: id).base64EncodedString()
-        case .osEDID:
-            guard let bytes = AdvancedDisplayAPI.systemEDID(id) else { throw HardwareError.unsupported }
-            return bytes.base64EncodedString()
         case .report:
             let record = try await EDIDRecord(DisplayHardware.edid(for: id))
             return record.fields.map { $0 + "  " + $1 }.joined(separator: "\n") + "\n" + record.hexDump

@@ -3,17 +3,19 @@
 
 - SystemColorCommand.swift 读取或设置夜览、色温与原彩显示。拒绝设备选择器，写入后核对结果。
 - LidCommand.swift 从同一份合盖快照输出角度、判定结果及电源标志。缺测时保留未知，不推断开盖。
-- DisplayCommand.swift 解析完全部属性和目标再分派。主屏当前模式只读一次，跳过桌面枚举。混合查询、组合筛选和写入保留完整选屏。
+- DisplayCommand.swift 帮助区分系统名称和产品名。主屏当前模式只读一次，跳过桌面枚举。混合查询、组合筛选和写入保留完整选屏。
 - ScalingCommand.swift 用 ScalingTarget 查询直连屏。复用 ScalingAudit 输出已安装尺寸的可用性。指定草稿时只导出 XML。
-- DisplayRequest.swift 按系统判定的类型、桌面和硬件条件取交集。离线内建屏仍可查身份。单次写入只接受一台活动桌面的一项硬件值或一组模式条件。
+- DisplayRequest.swift 按系统名称、类型和硬件条件取交集。只读产品名来自校验过的系统 EDID。坐标、镜像与睡眠按需核对在线身份。写入要求唯一桌面。
 - ModeCommand.swift 命令行指定尺寸、HiDPI 或刷新率。系统快捷指令按完整模式匹配。核对身份与读回后才更新已启用的保护项。读回不符时复用原模式对象。
 - DisplayLevel.swift 将 min、max 和 offset 转换为硬件比例，按量程起点区分绝对值和增量。
-- DisplayProperty.swift 用 ModeMetric 统一主屏直读和桌面枚举的输出。按需读取色彩、背光、HDR、DDC 和 EDID。只为身份一致的在线屏幕读取睡眠状态和系统余量。查询不点亮测试像素。
+- DisplayProperty.swift 用 ModeMetric 统一模式输出。区分镜像组成员、主屏和布局坐标。按需读取产品名、色彩、背光、HDR、DDC 和 EDID。查询余量不点亮测试像素。
 - DisplayQuery.swift 复用显示器快照与硬件读数。命令行和 MCP 输出相同的 JSON 数据。
 - DisplayMCP.swift 按行收发标准输入输出。仅公开 DisplayQuery 定义的查询，不开放写入和网络端口。
 - README.md 解释脚本、缩放方案 JSON、兼容命令和 MCP 的参数、量纲与限制。
 
 协议依据为 [MCP 生命周期](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)、[标准输入输出](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)和[工具协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)。
-EDID 可能包含设备序列号。只在用户明确查询时返回。
+按 [BetterDisplay 命令参考](https://betterdisplay.pro/guide/integration/cli-reference/)区分桌面名称和产品名。
+镜像取 [CGDisplayIsInMirrorSet](https://developer.apple.com/documentation/coregraphics/cgdisplayisinmirrorset(_:))，位置取 [CGDisplayBounds](https://developer.apple.com/documentation/coregraphics/cgdisplaybounds(_:))。
+EDID 含设备识别信息。产品名查询只返回名称，不附带序列号或原始数据。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

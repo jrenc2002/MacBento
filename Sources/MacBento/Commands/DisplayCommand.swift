@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式的属性。另行分派缩放、合盖、色彩与 MCP。
- * [OUTPUT]: 帮助列出余量等只读命令。主屏模式查询共用一份快照。导出保留原始 XML。错误只送到标准错误。
+ * [OUTPUT]: 帮助区分系统名称和产品名。主屏模式查询共用一份快照。导出保留原始 XML。错误只送到标准错误。
  * [POS]: 无窗口入口。带额外条件的主屏请求仍交给桌面枚举。MCP 只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -97,6 +97,10 @@ enum DisplayCommand {
       get [TARGET] -displayModeList | -refreshRateList
       set TARGET -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz
       get [TARGET] -hdr -rotation -identifier=name
+      get [TARGET] -placement -main -mirror       位置、主屏与镜像组 / Placement, main and mirror status
+      get [TARGET] -identifier=productName       显示器自报名称 / EDID product name
+      get -productName=NAME -name                按产品名选屏 / Exact EDID name
+      get -productNameLike=TEXT -name            按部分产品名选屏 / Partial EDID name
       get [TARGET] -edrHeadroom -potentialEDRHeadroom
       get [TARGET] -colorProfileURL | -xdrPreset | -xdrPresetList
       get -installedColorProfileURLs
@@ -114,7 +118,7 @@ enum DisplayCommand {
       get -displayWithMouse -name -connected
       set TARGET -brightness=0.8 | -volume=25% | -mute=on
       TARGET = -displayWithMainStatus | -displayID=ID | -UUID=UUID | -name=NAME
-             | -displayWithMouse | -vendor=ID | -model=ID | -serial=ID
+             | -nameLike=TEXT | -displayWithMouse | -vendor=ID | -model=ID | -serial=ID
              | -type=Display|VirtualScreen | -builtIn=on|off
       --mcp                                       只读工具 / Read-only tools (stdio)
       --help                                      帮助 / Help

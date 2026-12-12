@@ -132,8 +132,8 @@ The command exits with code 1 if any requested reading is unknown.
 
 ## 查询 / Queries
 
-兼容部分 BetterDisplay 5.3.3 的 `get` 与 `set` 语法。未实现的参数会报错。
-Supports a subset of BetterDisplay 5.3.3 `get` and `set` syntax. Unsupported options return an error.
+兼容部分 [BetterDisplay 命令](https://betterdisplay.pro/guide/integration/cli-reference/)的 `get` 与 `set` 语法。未实现的参数会报错。
+Supports a subset of the [BetterDisplay CLI](https://betterdisplay.pro/guide/integration/cli-reference/) syntax for `get` and `set`. Unsupported options return an error.
 
 `get [TARGET ...] -KEY [-KEY ...]` 接受单横线或双横线。目标须满足全部筛选条件。
 Use single or double hyphens. Each matching display must satisfy all supplied selectors.
@@ -149,25 +149,42 @@ Use single or double hyphens. Each matching display must satisfy all supplied se
 | `-vendor=1552`, `-model=…`, `-serial=…` | 按十进制硬件编号匹配 / Match a nonzero decimal hardware identifier |
 | `-displayWithNonMainStatus` | 其他活动桌面 / Other active desktops |
 | `-displayID=3` 或 / or `-UUID=…` | 系统编号或 UUID / System ID or UUID |
-| `-name="Desk Monitor"` | 系统显示名称完全匹配 / Exact macOS display name |
-| `-nameLike=desk` 或 / or `-n=desk` | 名称包含此文本，忽略大小写 / Case-insensitive substring |
+| `-name="Desk Monitor"`, `-originalName=…` | 系统显示名称完全匹配 / Exact macOS display name |
+| `-nameLike=desk`, `-originalNameLike=…`, `-n=desk` | 系统显示名称包含此文本，忽略大小写 / Case-insensitive substring of the macOS name |
+| `-productName="Studio 27"` | 仅限 `get`，完全匹配显示器自报的产品名 / Exact product name from EDID, `get` only |
+| `-productNameLike=studio` | 仅限 `get`，产品名包含此文本，忽略大小写 / Case-insensitive substring of the EDID name, `get` only |
 
 类型未知的屏幕不匹配 `-type`。目前只筛选屏幕记录。未连接的虚拟屏定义和显示组不参与匹配。
 Unknown device types do not match `-type`. Only display records are supported. Unconnected virtual definitions and display groups are excluded.
+
+产品名取自系统保存的显示器识别数据（EDID）。只读取活动桌面的记录。
+若记录校验失败、身份不符或没有产品名，产品名筛选会跳过这台屏幕。直接查询该字段会报错。
+多个桌面可以同名。用 `-displayID` 或 `-UUID` 进一步筛选。
+
+The product name comes from the system’s display identification data (EDID) for active desktops.
+Product name selectors skip displays with an invalid record, mismatched identity or missing product name. Reading that field directly returns an error in those cases.
+Names can match several desktops. Add `-displayID` or `-UUID` to narrow the selection.
 
 ```sh
 "$MACBENTO" get -type=Display -builtIn=off -name -displayID
 "$MACBENTO" get -type=VirtualScreen -objectType=display -name
 "$MACBENTO" get -vendor=1552 -model=77 -name
+"$MACBENTO" get -name="Desk Monitor" -displayID -placement -main -mirror
+"$MACBENTO" get -displayWithMainStatus -identifier=productName
+"$MACBENTO" get -productNameLike=studio -name -displayID
+"$MACBENTO" --cli read main placement main mirror
 ```
 
 | 属性 / Properties | 读数 / Readings |
 | --- | --- |
 | `resolution`, `pixelResolution`, `hiDPI`, `refreshRate` | 逻辑尺寸、渲染尺寸、HiDPI 与刷新率 / Logical size, render size, HiDPI and refresh rate |
-| `hdr`, `rotation`, `main`, `connected`, `placement` | 系统状态，布尔值为 `on` 或 `off` / System state. Boolean values are `on` or `off` |
+| `hdr`, `rotation`, `main`, `connected` | 系统状态，布尔值为 `on` 或 `off` / System state. Boolean values are `on` or `off` |
+| `placement` | 桌面左上角相对主屏左上角的逻辑坐标，格式为 `XxY`，可为负数 / Logical coordinates of the desktop’s top left relative to the main display’s top left, in signed `XxY` format |
+| `mirror` | 屏幕属于镜像组时为 `on`，独立时为 `off`。不区分镜像方向 / `on` for any mirror set member, `off` for an independent display. Does not indicate mirroring direction |
 | `edrHeadroom`, `potentialEDRHeadroom` | 当前与理论最大余量，以标准白色为 1。只读取系统值 / Current and potential headroom relative to SDR white. Passive read only. |
 | `asleep` | 在线屏幕的睡眠状态。已睡眠为 `on`，清醒为 `off`。离线时查询失败。 / Display sleep state. An online display returns `on` while asleep or `off` while awake. Offline queries fail. |
 | `name`, `UUID`, `displayID`, `vendor`, `model`, `serial` | 设备标识。也可用 `get -identifier=name` / Device identifiers. Also accepts `get -identifier=name` |
+| `productName` | 显示器自报名称。也可用 `get -identifier=productName` / EDID name. Also accepts `get -identifier=productName` |
 | `identifiers` | 逗号分隔的设备对象。`get -identifiers` 列出活动桌面和系统仍能识别的离线内建屏 / Comma-separated objects include active desktops and a missing built-in panel if macOS still identifies it |
 | `displayModeList`, `refreshRateList` | 系统公开的模式或当前尺寸的刷新率 / Available modes or rates at the current size |
 | `colorProfileURL` | 当前色彩配置的文件地址 / File URL of the current color profile |
