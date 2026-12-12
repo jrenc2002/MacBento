@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 CoreGraphics 的逻辑尺寸、渲染尺寸和刷新率。
- * [OUTPUT]: DisplayMode 按尺寸分组去重，并为每个分辨率选出最接近当前刷新率的模式。
+ * [OUTPUT]: DisplayMode 按尺寸分组去重，选择接近当前的刷新率，按两档桌面各自的取整误差核对比例。
  * [POS]: 显示器列表、快捷键和命令行共用的纯值模型，避免保存只在本次连接有效的模式编号。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,10 +19,11 @@ struct DisplayMode: Hashable, Identifiable, Codable {
     var title: String { size + (hiDPI ? "  HiDPI" : "") }
 
     func isScaleStep(from current: Self) -> Bool {
-        guard hiDPI == current.hiDPI, height > 0, current.height > 0 else { return false }
-        // 允许非整数缩放后约一个像素的取整误差。
-        let expected = Double(height) * Double(current.width) / Double(current.height)
-        return abs(Double(width) - expected) <= 1
+        guard hiDPI == current.hiDPI, min(width, height, current.width, current.height) > 0 else { return false }
+        // 两档都可能在同一轴上取整半个像素。交叉相乘后同时计入两边误差，横竖屏和往返判断一致。
+        let w = Double(width), h = Double(height)
+        let otherW = Double(current.width), otherH = Double(current.height)
+        return 2 * abs(w * otherH - otherW * h) <= max(w + otherW, h + otherH)
     }
 
     func sameScale(as other: DisplayMode) -> Bool {

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用模拟的横竖屏模式、渲染尺寸、刷新率及收藏标识。
- * [OUTPUT]: 验证缩放去重、默认刷新率、当前模式保留与浏览器的组合筛选。
+ * [INPUT]: 模拟内屏两组可用区域、横竖屏缩放方案、刷新率与收藏标识。
+ * [OUTPUT]: 验证每档取整后的双向可达性、缩放去重、当前模式保留与浏览器筛选。
  * [POS]: 保护菜单、主窗口与快捷键共用的模式规则。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,38 @@ final class DisplayModeTests: XCTestCase {
         XCTAssertFalse(mode(1600, 2, 60_000).isScaleStep(from: current))
         let smaller = DisplayMode(width: 1025, height: 640, pixelWidth: 2050, pixelHeight: 1280, milliHz: 60_000)
         XCTAssertTrue(smaller.isScaleStep(from: current))
+    }
+
+    func testEveryGeneratedSizeCanReachAllPeersDespiteRounding() throws {
+        var plan = ScalingPlan()
+        plan.flexible = true
+        let model = DisplayOverride(vendor: 1, product: 2)
+        for (width, height) in [(3440, 1440), (3024, 1964)] {
+            let result = try plan.prepare(for: model, native: .init(width: width, height: height))
+            for rotate in [false, true] {
+                let modes = result.sizes.map { size in
+                    let (w, h) = rotate ? (size.height, size.width) : (size.width, size.height)
+                    return DisplayMode(width: w, height: h, pixelWidth: w * 2, pixelHeight: h * 2, milliHz: 60_000)
+                }
+                let worst = modes.map { origin in modes.filter { $0.isScaleStep(from: origin) }.count }.min()
+                XCTAssertEqual(worst, modes.count, "\(width) × \(height) · 旋转 \(rotate)")
+            }
+        }
+    }
+
+    func testMacBookStepsRetainCameraAreaInBothDirections() {
+        func retina(_ width: Int, _ height: Int) -> DisplayMode {
+            DisplayMode(width: width, height: height, pixelWidth: 2 * width, pixelHeight: 2 * height, milliHz: 60_000)
+        }
+        let full = [retina(1024, 663), retina(1280, 828), retina(1440, 932), retina(1710, 1107), retina(1920, 1243)]
+        let below = [retina(1024, 640), retina(1280, 800), retina(1440, 900), retina(1710, 1068), retina(1920, 1200)]
+        for family in [full, below] {
+            for current in family {
+                let panel = DisplayInfo(id: 1, uuid: "test", name: "test", builtIn: true, primary: true,
+                                        current: current, modes: full + below)
+                XCTAssertEqual(panel.scaleSteps.map(\.size), family.map(\.size))
+            }
+        }
     }
 
     func testKeepRetinaAndStandardSeparate() {
