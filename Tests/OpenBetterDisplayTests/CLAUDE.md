@@ -6,7 +6,7 @@
 
 - StreamingTests.swift 验证窗口组、共享采集、色表与渲染。
 
-- HardwareTests.swift 校验控制报文与设备匹配。
+- HardwareTests.swift 验证离线亮度报错、控制报文与设备匹配。
 
 - AudioTests.swift 验证声音属性与音量边界。
 

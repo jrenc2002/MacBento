@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 使用构造的 DDC/CI 报文和 EDID 字节。
+ * [INPUT]: 使用无效屏幕编号、构造的 DDC/CI 报文和 EDID 字节。
  * [OUTPUT]: 验证设备配对、校验、量程、能力分段、输入源与只读查询。
  * [POS]: Hardware 离线回归。测试不连接显示器，也不写入设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,6 +8,15 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class HardwareTests: XCTestCase {
+    func testRemovedPanelBrightnessReportsDisconnect() async throws {
+        do {
+            _ = try await DisplayHardware.brightness(for: .max)
+            XCTFail("不能从已移除的显示器读取亮度。")
+        } catch let error as HardwareError {
+            XCTAssertEqual(error, .noDevice)
+        }
+    }
+
     private let reply: [UInt8] = [0x6E, 0x88, 0x02, 0, 0x10, 0, 0x01, 0x90, 0x01, 0x2C, 0x18]
 
     func testPacketsIncludeAddressInChecksum() {

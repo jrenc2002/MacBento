@@ -55,6 +55,7 @@ enum DisplayHardware {
 
     static func brightness(for id: CGDirectDisplayID) async throws -> Double {
         try await perform {
+            guard DisplayCatalog.isOnline(id) else { throw HardwareError.noDevice }
             if let value = AppleBacklight.read(id) { return value }
             guard CGDisplayIsBuiltin(id) == 0 else { throw HardwareError.unavailable }
             let reading = try MonitorConnection(display: id).read(.brightness)
@@ -72,6 +73,7 @@ enum DisplayHardware {
             throw HardwareError.range
         }
         try await perform {
+            guard DisplayCatalog.isOnline(id) else { throw HardwareError.noDevice }
             if feature == .brightness, AppleBacklight.read(id) != nil {
                 try AppleBacklight.set(value, for: id)
                 return
@@ -134,8 +136,7 @@ private enum AppleBacklight {
     )
 
     static func read(_ id: CGDirectDisplayID) -> Double? {
-        guard DisplayCatalog.isOnline(id),
-              CGDisplayIsBuiltin(id) != 0 || CGDisplayVendorNumber(id) == 0x0610,
+        guard CGDisplayIsBuiltin(id) > 0 || CGDisplayVendorNumber(id) == 0x0610,
               let library, let supported = dlsym(library, "DisplayServicesCanChangeBrightness"),
               let get = dlsym(library, "DisplayServicesGetBrightness"),
               dlsym(library, "DisplayServicesSetBrightness") != nil,
