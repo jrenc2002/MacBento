@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用内建屏状态、AdvancedDisplayAPI 设备分类、信号字典和 DisplayPreview 的单调时钟。
- * [OUTPUT]: 验证设备类别、信号格式、断开保护、读回、确认期限与自动恢复，不调用显示器写接口。
+ * [INPUT]: 使用内建屏状态、CameraArea 模式表、AdvancedDisplayAPI 设备分类、信号字典和单调时钟。
+ * [OUTPUT]: 验证摄像头区域配对、设备类别、信号格式、断开保护、确认期限与恢复，不写实体屏。
  * [POS]: Advanced 的离线测试，覆盖屏幕被移出系统在线列表后的确认逻辑。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,48 @@ import XCTest
 final class AdvancedTests: XCTestCase {
     private let start = ContinuousClock.now
     private let target = DisplayEndpoint(id: 5, uuid: "fixture", name: "测试显示器")
+
+    private func mode(_ width: Int, _ height: Int, density: Int = 2, milliHz: Int = 60000) -> DisplayMode {
+        DisplayMode(width: width, height: height, pixelWidth: width * density,
+                    pixelHeight: height * density, milliHz: milliHz)
+    }
+
+    private func camera(_ current: DisplayMode, _ safe: [DisplayMode], native: DisplayMode? = nil,
+                        builtIn: Bool = true, visible: Bool = false) -> CameraArea? {
+        let display = DisplayInfo(id: 1, uuid: "panel", name: "内建屏", builtIn: builtIn,
+                                  primary: true, current: current, modes: safe)
+        return CameraArea(display: display, native: native ?? mode(1440, 932), safeModes: safe,
+                          cameraAreasVisible: visible)
+    }
+
+    func testCameraAreaHasReversibleModesWithRoundedLogicalHeight() throws {
+        let full = mode(1710, 1107), below = mode(1710, 1068)
+        let safe = [full, below, mode(1710, 1068, density: 1), mode(1710, 1068, milliHz: 59940)]
+        let pair = try XCTUnwrap(camera(full, safe, visible: true))
+        XCTAssertEqual(pair.below, below)
+        XCTAssertEqual(pair.full, full)
+        XCTAssertEqual(camera(below, safe), pair)
+        XCTAssertNil(camera(below, safe, visible: true))
+    }
+
+    func testStandardPanelsAndExternalDisplaysCannotOfferCameraToggle() {
+        let full = mode(1440, 932), below = mode(1440, 900)
+        let safe = [full, below]
+        XCTAssertNil(camera(below, safe, native: below))
+        XCTAssertNil(camera(full, safe, builtIn: false, visible: true))
+        XCTAssertNil(camera(mode(1440, 810), safe))
+        XCTAssertNil(camera(full, [full]))
+    }
+
+    func testCameraAreaRejectsChangedDensityRateWidthAndAmbiguousOptions() {
+        let full = mode(1710, 1107)
+        for other in [mode(1710, 1068, density: 1), mode(1710, 1068, milliHz: 59940), mode(1440, 900)] {
+            XCTAssertNil(camera(full, [full, other]))
+        }
+        XCTAssertNil(camera(full, [full, mode(1710, 1068), mode(1710, 1069)]))
+        let automatic = mode(1512, 982, milliHz: 0), alternate = mode(1512, 945, milliHz: 0)
+        XCTAssertEqual(camera(automatic, [automatic, alternate], native: automatic)?.below, alternate)
+    }
 
     func testOnlyAnIdentifiedDisconnectedPanelCanReconnect() {
         func panel(builtIn: Int32 = 1, uuid: String? = "panel", online: Int32 = 0,

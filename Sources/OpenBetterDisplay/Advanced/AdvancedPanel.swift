@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 AdvancedDisplayAPI 的设备能力、DisplaySignal 的时序表与 DisplayTrial 的试用状态。
+ * [INPUT]: 读取 AdvancedDisplayAPI、DisplaySignal 和 CameraArea。Workspace 提供内建屏快照与 ModeTrial。
  * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
  * [POS]: Advanced 的原生界面。按设备暴露操作，在任一在线屏幕上提供重新连接入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,12 +9,16 @@ import SwiftUI
 @MainActor
 struct AdvancedPanel: View {
     let displayID: CGDirectDisplayID
+    @EnvironmentObject private var workspace: Workspace
     @ObservedObject private var trial = DisplayTrial.shared
     @State private var status = AdvancedCapabilities()
     @State private var showDisconnect = false
     @State private var showSleep = false
     @State private var signal: DisplaySignal?
     @State private var signalRevision = 0
+    @State private var cameraArea: CameraArea?
+
+    private var display: DisplayInfo? { workspace.screens.first { $0.id == displayID } }
 
     var body: some View {
         Form {
@@ -53,6 +57,7 @@ struct AdvancedPanel: View {
         .formStyle(.grouped)
         .disabled(trial.busy)
         .onChange(of: displayID, initial: true) { refresh() }
+        .onChange(of: display?.current) { cameraArea = display.flatMap(CameraArea.inspect) }
         .task(id: signalRevision) {
             guard let path = AdvancedDisplayAPI.signalPath(displayID), !trial.busy else { return }
             let result = await Task.detached(priority: .utility) { DisplaySignal.read(at: path) }.value
@@ -77,6 +82,9 @@ struct AdvancedPanel: View {
 
     @ViewBuilder private var presentation: some View {
         Section {
+            if let display, let cameraArea {
+                CameraAreaToggle(display: display, modes: cameraArea, trial: workspace.trial)
+            }
             if let angle = status.angle {
                 Picker("旋转", selection: Binding(get: { angle }, set: { trial.begin(.rotation($0), for: displayID) })) {
                     ForEach([Int32(0), 90, 180, 270], id: \.self) { Text("\($0)°") }
@@ -153,8 +161,30 @@ struct AdvancedPanel: View {
 
     private func refresh() {
         status = AdvancedDisplayAPI.snapshot(displayID)
+        cameraArea = display.flatMap(CameraArea.inspect)
         signal = nil
         signalRevision += 1
+    }
+}
+
+@MainActor
+private struct CameraAreaToggle: View {
+    let display: DisplayInfo
+    let modes: CameraArea
+    @ObservedObject var trial: ModeTrial
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { display.current == modes.full }, set: { enabled in
+            guard CameraArea.inspect(display) == modes else {
+                trial.error = "内建屏显示模式已变化。请刷新后重试。"
+                return
+            }
+            trial.preview(enabled ? modes.full : modes.below, on: display)
+        })) {
+            Text("使用刘海两侧的显示区域")
+            Text("开启使用完整高度（\(modes.full.size)），关闭后桌面移到摄像头下方（\(modes.below.size)）。")
+        }
+        .disabled(trial.pending)
     }
 }
 
