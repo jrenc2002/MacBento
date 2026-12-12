@@ -1,0 +1,156 @@
+/**
+ * [INPUT]: 依赖 AdvancedDisplayAPI 的设备能力与 DisplayTrial 的试用状态。
+ * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
+ * [POS]: Advanced 的原生界面。按设备暴露操作，在任一在线屏幕上提供重新连接入口。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import SwiftUI
+
+@MainActor
+struct AdvancedPanel: View {
+    let displayID: CGDirectDisplayID
+    @ObservedObject private var trial = DisplayTrial.shared
+    @State private var status = AdvancedCapabilities()
+    @State private var showDisconnect = false
+    @State private var showSleep = false
+
+    var body: some View {
+        Form {
+            if let issue = trial.issue {
+                Section {
+                    HStack {
+                        Label(issue, systemImage: "exclamationmark.triangle")
+                        Spacer()
+                        Button("关闭") { trial.issue = nil }
+                    }
+                }
+            }
+            presentation
+            connection
+            Section("睡眠") {
+                LabeledContent {
+                    Button("全部睡眠…") { showSleep = true }
+                } label: {
+                    Label("所有显示器", systemImage: "moon")
+                    Text("Mac 继续运行。按键或移动鼠标即可唤醒。")
+                }
+            }
+            Section {
+                HStack {
+                    Button("打开系统显示设置") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    Spacer()
+                    Button("重新检测", systemImage: "arrow.clockwise") { refresh() }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .disabled(trial.busy)
+        .onChange(of: displayID, initial: true) { refresh() }
+        .onChange(of: trial.busy) { if !trial.busy { refresh() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            refresh()
+        }
+        .alert("要断开这台显示器吗？", isPresented: $showDisconnect) {
+            Button("断开", role: .destructive) { trial.begin(.connected(false), for: displayID) }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("窗口会移到其他显示器。请在 \(DisplayPreview.timeout) 秒内确认，否则应用会尝试恢复连接。")
+        }
+        .alert("让所有显示器立即睡眠？", isPresented: $showSleep) {
+            Button("睡眠") { trial.sleepAll() }
+            Button("取消", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder private var presentation: some View {
+        Section {
+            if let angle = status.angle {
+                Picker("旋转", selection: Binding(get: { angle }, set: { trial.begin(.rotation($0), for: displayID) })) {
+                    ForEach([Int32(0), 90, 180, 270], id: \.self) { Text("\($0)°") }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!status.canRotate)
+                if !status.canRotate {
+                    Text("当前显示方式不支持旋转。").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let hdr = status.hdr {
+                Toggle("高动态范围（HDR）", isOn: Binding(get: { hdr }, set: { trial.begin(.hdr($0), for: displayID) }))
+                    .disabled(!status.canSetHDR)
+            } else {
+                LabeledContent("高动态范围（HDR）", value: "当前模式未提供开关")
+            }
+            if let headroom = status.peakHeadroom, headroom > 0 {
+                LabeledContent("最大扩展亮度", value: String(format: "%.2f ×", headroom))
+                    .help("高光可达到标准白色亮度的最大倍数。")
+            }
+            if let selected = status.selectedMode, status.referenceModes.contains(where: { $0.id == selected }) {
+                Picker("参考模式", selection: Binding(get: { selected }, set: { trial.begin(.reference($0), for: displayID) })) {
+                    ForEach(status.referenceModes) { Text($0.name).tag($0.id) }
+                }
+            }
+        } header: {
+            Text("画面")
+        } footer: {
+            Text("更改后请在 \(DisplayPreview.timeout) 秒内确认。超时后应用会尝试恢复原设置。")
+        }
+    }
+
+    @ViewBuilder private var connection: some View {
+        Section("连接") {
+            LabeledContent {
+                Button("断开…", role: .destructive) { showDisconnect = true }
+                    .disabled(status.disconnectReason != nil || status.angle == nil)
+            } label: {
+                Label("暂时断开这台显示器", systemImage: "display")
+                Text(status.disconnectReason ?? "可在其他显示器的高级页中重新连接。退出应用时恢复。")
+            }
+            ForEach(trial.disconnected, id: \.uuid) { display in
+                LabeledContent(display.name) {
+                    Button("重新连接") { trial.reconnect(display) }
+                }
+            }
+        }
+    }
+
+    private func refresh() {
+        status = AdvancedDisplayAPI.snapshot(displayID)
+    }
+}
+
+// MARK: - 确认窗不挂在即将消失的详情页上
+@MainActor
+struct AdvancedConfirmation: View {
+    @ObservedObject var trial: DisplayTrial
+    let display: String
+
+    static func makePanel(trial: DisplayTrial, display: String) -> NSPanel {
+        let content = NSHostingView(rootView: Self(trial: trial, display: display))
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: content.fittingSize),
+                            styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = "确认显示设置"
+        panel.contentView = content
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.level = .floating
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        panel.center()
+        return panel
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("保留「\(display)」的新设置？").font(.headline)
+            Text("\(trial.seconds) 秒后自动尝试恢复原设置。").monospacedDigit()
+            HStack {
+                Spacer()
+                Button("恢复原设置") { trial.revert() }.keyboardShortcut(.cancelAction)
+                Button("保留") { trial.confirm() }.disabled(!trial.canConfirm).keyboardShortcut(.defaultAction)
+            }
+        }.padding(22).frame(width: 360)
+    }
+}

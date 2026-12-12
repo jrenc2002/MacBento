@@ -19,4 +19,6 @@
 
 - [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键并显示调节反馈。
 
+- [Advanced/](Advanced/CLAUDE.md) 按系统能力控制 HDR、旋转和连接，增加确认与回退。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

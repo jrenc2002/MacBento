@@ -19,4 +19,6 @@
 
 - ShortcutTests.swift 验证按键组合与冲突规则。
 
+- AdvancedTests.swift 检查断开条件和确认时限。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
