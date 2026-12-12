@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.6.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.7.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏调亮度、缩放和音量。在主窗口排列屏幕、创建虚拟桌面、打开画中画或设置快捷键。界面为简体中文。
 
@@ -60,7 +60,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 ### 快速操作 / Quick actions
 
-**软件音效（实验功能）/ Software audio (experimental)**
+**0.7.0 软件音效（实验功能）/ Software audio in 0.7.0 (experimental)**
 
 1. 在“声音”中选择某个输出旁的“调音”。可先编辑并保存参数。点击“启用音效”并确认后，应用才接入系统音频。需要 macOS 14.2 或更高版本及[系统音频录制权限](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps)。只支持可核验的独立输出设备，要求单条双声道 Float32 音频流，不接入麦克风。音频只经过本机内存。
 2. 选择硬件或软件音量。组合模式默认在低于 20% 时保留 5% 的硬件音量，用软件继续衰减。重叠区以切换点为中心。主音量和静音可以分别选择来源。菜单栏和快捷键跟随默认输出。已启动的音效始终绑定原设备。
