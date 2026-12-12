@@ -69,7 +69,7 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 | 快速启动 / App launcher | 按名称、拼音或首字母搜索本机应用。按方向键选择，回车启动。可收藏或在访达中定位。 | Find local apps by name, pinyin or initials. Use the arrow keys and Return, add favorites or reveal apps in Finder. |
 | 屏幕取色 / Color picker | 点击取色或手填色值。复制 HEX、RGB 或 HSL。最近 12 个颜色仅保留到退出应用。 | Sample a pixel or enter a color. Copy HEX, RGB or HSL. The last 12 colors stay in memory until the app quits. |
 | 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
-| 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU 或内存排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU or memory. |
+| 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU、内存或磁盘读写速率排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU, memory, disk reads or disk writes. |
 | 截屏与录屏 / Capture | 截取主屏、窗口或选区。可录制主屏或选区，在页面单次启用麦克风。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture the main screen, a window or a selection. Record the main screen or a region with optional microphone input. Click Stop in the menu bar or repeat the same shortcut. |
 | 二维码 / QR codes | 在本机把文字或网址生成二维码，复制图片或导出 PNG。选图或粘贴图片可识别多个二维码。只显示文字，不自动打开链接。离页即清空。 | Create QR codes locally from text or a URL. Copy the image or export PNG. Choose or paste an image to read multiple codes as text. Links stay closed. Leaving clears the page. |
 | 纯文本工具 / Plain text | 手动输入或粘贴，清除格式、去除行首尾空格、删除空行、逐行去重、合并断行或转换大小写。核对字数和预览后复制。离开时清空。 | Type or paste text. Strip formatting, trim lines, remove blank or duplicate lines, join wrapped text or change case. Review counts and preview before copying. Leaving clears the text. |
@@ -139,11 +139,11 @@ Enable menu-bar-only launch under Shortcuts. Mode protection, layout protection,
 
 打开“活动监控”才创建采样器。默认每 5 秒更新，可改为 2 或 10 秒。暂停时仅保留画面。切页、最小化、窗口完全被遮住或关闭时，取消采样并清空快照。只保留上一轮差分计数、一份进程列表和每条趋势最近的 30 个点。不会写入磁盘或结束其他进程。
 
-整机 CPU 按全部核心计算。进程 CPU 以一个满载核心为 100%。整机内存用匿名页减可回收页，再加有线页与压缩器实际占用页估算。进程列显示系统记账内存。磁盘显示启动数据卷可用容量。网速汇总运行中的 `en` 数字接口。首轮和缺失读数显示为横线。
+整机 CPU 按全部核心计算。进程 CPU 以一个满载核心为 100%。整机内存用匿名页减可回收页，再加有线页与压缩器实际占用页估算。进程列显示系统记账内存。磁盘总览显示启动数据卷可用容量。进程表复用同一次系统查询，按实际间隔计算每秒读写字节数。该读数汇总所有卷。网速汇总运行中的 `en` 数字接口。首轮和缺失读数显示为横线。
 
 Opening Activity creates the sampler. It refreshes every 5 seconds by default, with 2 and 10 seconds available. Pause retains the visible values. Switching pages, minimizing, fully covering or closing the window cancels sampling and clears the snapshot. Only the previous counters, one process list and 30 points per trend are kept in memory. The monitor saves no logs and cannot terminate processes.
 
-System CPU spans all cores. A process using one full core reads 100%. System memory estimates non-purgeable anonymous pages plus wired and compressed physical pages. The process column shows physical footprint. Disk space refers to the startup data volume. Network rates sum active numbered `en` interfaces. Dashes indicate missing or initial rate data.
+System CPU spans all cores. A process using one full core reads 100%. System memory estimates non-purgeable anonymous pages plus wired and compressed physical pages. The process column shows physical footprint. Disk space refers to the startup data volume. The same per-process query supplies disk counters across volumes. Rates use the time between samples. Network rates sum active numbered `en` interfaces. Dashes indicate missing or initial rate data.
 
 **截屏和录屏 / Screenshots and recordings**
 

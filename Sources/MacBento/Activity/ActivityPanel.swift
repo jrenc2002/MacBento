@@ -1,6 +1,6 @@
 /**
  * [INPUT]: WindowVisibility 报告可见性。ActivitySession 在页面内提供资源读数和有限历史。
- * [OUTPUT]: ActivityPanel 显示整机概览、可搜索的进程排行与暂停开关，不提供结束进程操作。
+ * [OUTPUT]: ActivityPanel 显示整机概览与暂停开关。ActivityProcessTable 按 CPU、内存或磁盘读写速率排列进程。
  * [POS]: 活动监控的唯一入口。离开详情页即停止采样并丢弃读数。进程行按需绘制，不加载图标。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,7 +30,7 @@ struct ActivityPanel: View {
             if let frame = session.frame {
                 ActivitySummary(system: frame.system, cpu: session.cpuHistory, memory: session.memoryHistory)
                     .padding(.horizontal, 20)
-                processList(frame)
+                ActivityProcessTable(frame: frame, order: $order, query: $query)
             } else {
                 Spacer()
                 if session.paused { Text("已暂停采样").foregroundStyle(.secondary) }
@@ -41,11 +41,18 @@ struct ActivityPanel: View {
         .background(WindowVisibility { session.setVisible($0) })
         .onDisappear { session.setVisible(false) }
     }
+}
 
-    private func processList(_ frame: ActivityFrame) -> some View {
+// MARK: - 排序、搜索与滚动仅使用当前快照。进程编号与名称共用一列，窄窗口也保留两项磁盘速率。
+struct ActivityProcessTable: View {
+    let frame: ActivityFrame
+    @Binding var order: ActivityFrame.Order
+    @Binding var query: String
+
+    var body: some View {
         let rows = frame.ranked(by: order, query: query)
-        return VStack(spacing: 10) {
-            HStack(spacing: 12) {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Text("进程").font(.headline)
                 Text("\(rows.count)").monospacedDigit().foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -54,26 +61,15 @@ struct ActivityPanel: View {
                 Picker("排序", selection: $order) {
                     ForEach(ActivityFrame.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 135)
+                .pickerStyle(.segmented).labelsHidden().frame(width: 214)
             }
-            HStack(spacing: 12) {
-                Text("名称").frame(maxWidth: .infinity, alignment: .leading)
-                Text("编号").frame(width: 64, alignment: .trailing)
-                Text("CPU").frame(width: 76, alignment: .trailing)
-                Text("记账内存").frame(width: 100, alignment: .trailing)
-            }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 10)
+            ProcessLine(row: nil).foregroundStyle(.secondary)
             Divider()
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
-                        HStack(spacing: 12) {
-                            Text(row.name).lineLimit(1).truncationMode(.middle)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(String(row.id)).foregroundStyle(.secondary).frame(width: 64, alignment: .trailing)
-                            Text(ActivityUnits.percent(row.cpu)).frame(width: 76, alignment: .trailing)
-                            Text(ActivityUnits.bytes(row.footprint)).frame(width: 100, alignment: .trailing)
-                        }.monospacedDigit().padding(.horizontal, 10).frame(height: 32)
-                        Divider().opacity(0.5)
+                        ProcessLine(row: row).frame(height: 42)
+                            .overlay(alignment: .bottom) { Divider().opacity(0.5) }
                     }
                     if rows.isEmpty {
                         Text(query.isEmpty ? "没有可读进程" : "没有匹配的进程")
@@ -82,7 +78,7 @@ struct ActivityPanel: View {
                 }
             }
             .id(order.rawValue + query)
-            Text("进程 CPU 以一个核心为 100%。整机内存为估算值。首轮和缺失读数显示为横线。")
+            Text("进程 CPU 以一个核心为 100%。整机内存为估算值。首轮速率和缺测显示为横线。\n磁盘读写按内核记入各进程的字节数计算，未按磁盘卷拆分。")
                 .font(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         }
@@ -90,7 +86,34 @@ struct ActivityPanel: View {
     }
 }
 
-private enum ActivityUnits {
+private struct ProcessLine: View {
+    let row: ProcessReading?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let row {
+                    Text(row.name).font(.body).truncationMode(.middle).help(row.name)
+                    Text("PID \(String(row.id))").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("名称与编号")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(row == nil ? "CPU" : ActivityUnits.percent(row?.cpu))
+                .frame(width: 62, alignment: .trailing)
+            Text(row == nil ? "记账内存" : ActivityUnits.bytes(row?.footprint))
+                .frame(width: 84, alignment: .trailing)
+            Text(row == nil ? "磁盘读出" : ActivityUnits.rate(row?.readPerSecond))
+                .frame(width: 86, alignment: .trailing)
+            Text(row == nil ? "磁盘写入" : ActivityUnits.rate(row?.writtenPerSecond))
+                .frame(width: 86, alignment: .trailing)
+        }
+        .lineLimit(1).minimumScaleFactor(0.82).monospacedDigit().font(.callout).padding(.horizontal, 10)
+    }
+}
+
+enum ActivityUnits {
     static func percent(_ value: Double?) -> String {
         guard let value else { return "—" }
         return value.formatted(.number.precision(.fractionLength(1))) + "%"
@@ -103,6 +126,8 @@ private enum ActivityUnits {
 
     static func rate(_ value: Double?) -> String {
         guard let value, value.isFinite, value >= 0, value < Double(Int64.max) else { return "—" }
+        if value == 0 { return "0 B/s" }
+        if value < 1 { return "<1 B/s" }
         return Int64(value).formatted(.byteCount(style: .file)) + "/s"
     }
 }

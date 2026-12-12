@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 窗口可见性与刷新间隔决定读数时机。后台采样器串行读取整机和进程计数。
- * [OUTPUT]: ActivitySession 发布当次快照、有限的整机趋势和进程排序。隐藏时取消任务并释放快照。
+ * [OUTPUT]: ActivitySession 发布当次快照和有限的整机趋势。ActivityFrame 按 CPU、内存或磁盘读写排序。
  * [POS]: 活动监控页独占的会话。应用启动、菜单和工具搜索均不创建采样器。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,7 +12,17 @@ struct ActivityFrame: Sendable {
     let processes: [ProcessReading]
 
     enum Order: String, CaseIterable {
-        case cpu = "CPU", memory = "内存"
+        case cpu = "CPU", memory = "内存", read = "读出", write = "写入"
+
+        // 速率缺测排在零之后。同速率按实际记账字节数和进程编号打破平局。
+        func rate(_ row: ProcessReading) -> Double {
+            switch self {
+            case .cpu: row.cpu ?? -1
+            case .memory: 0
+            case .read: row.readPerSecond ?? -1
+            case .write: row.writtenPerSecond ?? -1
+            }
+        }
     }
 
     func ranked(by order: Order, query: String) -> [ProcessReading] {
@@ -21,7 +31,8 @@ struct ActivityFrame: Sendable {
             $0.name.localizedCaseInsensitiveContains(term) || String($0.id) == term
         }
         return rows.sorted { a, b in
-            if order == .cpu, a.cpu != b.cpu { return (a.cpu ?? -1) > (b.cpu ?? -1) }
+            let left = order.rate(a), right = order.rate(b)
+            if left != right { return left > right }
             if a.footprint != b.footprint { return a.footprint > b.footprint }
             return a.id < b.id
         }

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
  * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分纯文本与图片识别。ToolsPanel 展示工具或计算卡片。
- * [POS]: 首页只读已有快照。选择入口才创建详情页，搜索不会访问硬件或请求权限。
+ * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -58,8 +58,8 @@ struct ToolGroup: Identifiable {
         ToolGroup(id: "控制", entries: [
             ToolEntry(.battery, "电池状态", "电量、估时与循环次数", "battery.75percent", .green,
                       "power battery 电源 健康 充电 低电量 热状态 监控"),
-            ToolEntry(.activity, "活动监控", "进程、内存和网速", "waveform.path.ecg", .mint,
-                      "活动监视器 监控器 系统性能 CPU 内存 进程 磁盘 交换空间 网络 上传 下载 activity monitor stats memory"),
+            ToolEntry(.activity, "活动监控", "进程、磁盘读写和网速", "waveform.path.ecg", .mint,
+                      "活动监视器 监控器 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,
                       "audio volume sound 输出设备 静音 balance 平衡 调音 音效 声道 滤波 动态 压缩器 噪声门 电平 eq equalizer"),
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
