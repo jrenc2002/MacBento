@@ -1,0 +1,91 @@
+/**
+ * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
+ * [OUTPUT]: ShortcutAction 列出应用动作，ShortcutKey 将录入结果转换为系统热键。
+ * [POS]: Shortcuts 的值类型边界。物理组合决定冲突，界面文字只用于显示。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import AppKit
+import Carbon.HIToolbox
+
+enum ShortcutAction: String, CaseIterable, Codable {
+    case brighter, dimmer, volumeUp, volumeDown, mute, largerText, moreSpace, restore, showWindow
+
+    var title: String {
+        switch self {
+        case .brighter: "提高亮度"
+        case .dimmer: "降低亮度"
+        case .volumeUp: "提高音量"
+        case .volumeDown: "降低音量"
+        case .mute: "静音或取消静音"
+        case .largerText: "放大文字"
+        case .moreSpace: "增加显示空间"
+        case .restore: "恢复显示"
+        case .showWindow: "显示主窗口"
+        }
+    }
+}
+
+struct ShortcutKey: Codable, Equatable {
+    let code: UInt16
+    let modifiers: UInt32
+    let keyName: String
+
+    private static let flags: [(NSEvent.ModifierFlags, Int, String)] = [
+        (.control, controlKey, "⌃"), (.option, optionKey, "⌥"),
+        (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘")
+    ]
+
+    init(code: UInt16, flags: NSEvent.ModifierFlags, characters: String?) {
+        self.code = code
+        modifiers = Self.flags.reduce(UInt32(0)) {
+            flags.contains($1.0) ? $0 | UInt32($1.1) : $0
+        }
+        keyName = Self.name(of: Int(code), characters: characters)
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.code == rhs.code && lhs.modifiers == rhs.modifiers
+    }
+
+    var label: String {
+        Self.flags.filter { modifiers & UInt32($0.1) != 0 }.map { $0.2 }.joined() + keyName
+    }
+
+    var valid: Bool {
+        modifiers & UInt32(cmdKey | controlKey | optionKey) != 0
+    }
+
+    func conflicts(with entries: [[String: Any]]) -> Bool {
+        entries.contains { row in
+            guard row[kHISymbolicHotKeyEnabled as String] as? Bool == true,
+                  (row[kHISymbolicHotKeyCode as String] as? NSNumber)?.intValue == Int(code),
+                  let flags = row[kHISymbolicHotKeyModifiers as String] as? NSNumber else { return false }
+            return flags.uint32Value & UInt32(cmdKey | controlKey | optionKey | shiftKey) == modifiers
+        }
+    }
+
+    private static func name(of code: Int, characters: String?) -> String {
+        switch code {
+        case kVK_Space: return "空格"
+        case kVK_Return: return "↩"
+        case kVK_Tab: return "⇥"
+        case kVK_Delete: return "⌫"
+        case kVK_ForwardDelete: return "⌦"
+        case kVK_LeftArrow: return "←"
+        case kVK_RightArrow: return "→"
+        case kVK_UpArrow: return "↑"
+        case kVK_DownArrow: return "↓"
+        case kVK_Home: return "↖"
+        case kVK_End: return "↘"
+        case kVK_PageUp: return "⇞"
+        case kVK_PageDown: return "⇟"
+        default: break
+        }
+        let functionKeys = [kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7,
+                            kVK_F8, kVK_F9, kVK_F10, kVK_F11, kVK_F12, kVK_F13, kVK_F14,
+                            kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20]
+        if let index = functionKeys.firstIndex(of: code) { return "F\(index + 1)" }
+        guard let characters, !characters.isEmpty else { return "键 \(code)" }
+        return characters.uppercased()
+    }
+}

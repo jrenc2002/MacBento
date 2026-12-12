@@ -1,0 +1,112 @@
+/**
+ * [INPUT]: ShortcutController 提供组合和错误，SMAppService 报告当前登录项授权。
+ * [OUTPUT]: ShortcutsPanel 提供全局快捷键编辑、反馈预览和登录启动开关。
+ * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import SwiftUI
+import ServiceManagement
+
+@MainActor
+struct ShortcutsPanel: View {
+    @ObservedObject private var shortcuts = ShortcutController.shared
+    @State private var loginStatus = SMAppService.mainApp.status
+    @State private var loginError: String?
+
+    var body: some View {
+        Form {
+            Section("通用") {
+                loginControl
+                HStack {
+                    Toggle("调整时显示屏幕提示", isOn: $shortcuts.feedbackEnabled)
+                    Button("预览") {
+                        shortcuts.showFeedback(symbol: "sun.max.fill", title: "亮度预览", value: 0.75)
+                    }
+                    .disabled(!shortcuts.feedbackEnabled)
+                }
+            }
+            Section {
+                if let error = shortcuts.setupError { warning(error) }
+                ForEach(ShortcutAction.allCases, id: \.self) { action in
+                    LabeledContent(action.title) {
+                        Button {
+                            shortcuts.record(action)
+                        } label: {
+                            Text(label(action)).frame(minWidth: 96)
+                        }
+                        .tint(shortcuts.recording == action ? Color.accentColor : nil)
+                        .disabled(!shortcuts.canRecord)
+                        .accessibilityLabel("设置\(action.title)快捷键")
+                        .accessibilityValue(label(action))
+                        Button {
+                            shortcuts.clear(action)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("清除\(action.title)快捷键")
+                        .accessibilityLabel("清除\(action.title)快捷键")
+                        .disabled(shortcuts.bindings[action] == nil && shortcuts.errors[action] == nil)
+                    }
+                    if let error = shortcuts.errors[action] { warning(error) }
+                }
+            } header: {
+                Text("全局快捷键")
+            } footer: {
+                Text("点击按钮，同时按住 ⌃、⌥ 或 ⌘ 和另一个键。按 Esc 取消。快捷键仅在应用运行时生效。")
+            }
+        }
+        .formStyle(.grouped)
+        .onDisappear { shortcuts.cancelRecording() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            shortcuts.cancelRecording()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginStatus = SMAppService.mainApp.status
+            loginError = nil
+        }
+    }
+
+    private func label(_ action: ShortcutAction) -> String {
+        if shortcuts.recording == action { return "按下组合键…" }
+        return shortcuts.bindings[action]?.label ?? "录制快捷键"
+    }
+
+    @ViewBuilder private var loginControl: some View {
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            Toggle("登录时启动", isOn: Binding(
+                get: { loginStatus == .enabled || loginStatus == .requiresApproval },
+                set: { updateLogin($0) }
+            ))
+            if loginStatus == .requiresApproval {
+                HStack {
+                    warning("请在系统设置中允许登录时启动。")
+                    Spacer()
+                    Button("打开登录项") { SMAppService.openSystemSettingsLoginItems() }
+                }
+            }
+            if let loginError { warning(loginError) }
+        } else {
+            Text("请打开已签名的应用来设置登录启动。")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func updateLogin(_ enabled: Bool) {
+        loginError = nil
+        do {
+            if enabled { try SMAppService.mainApp.register() }
+            else { try SMAppService.mainApp.unregister() }
+        } catch {
+            loginError = "无法更改登录项。\(error.localizedDescription)"
+        }
+        loginStatus = SMAppService.mainApp.status
+    }
+
+    private func warning(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle")
+            .font(.callout)
+            .foregroundStyle(.orange)
+    }
+}

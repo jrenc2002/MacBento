@@ -17,4 +17,6 @@
 
 - DiagnosticsTests.swift 验证识别数据和覆盖文件导出。
 
+- ShortcutTests.swift 验证按键组合与冲突规则。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

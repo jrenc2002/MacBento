@@ -17,4 +17,6 @@
 
 - [Diagnostics/](Diagnostics/CLAUDE.md) 读取和校验屏幕识别数据，导出自定义显示覆盖文件。
 
+- [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键并显示调节反馈。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

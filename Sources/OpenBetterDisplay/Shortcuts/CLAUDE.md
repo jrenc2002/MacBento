@@ -1,0 +1,9 @@
+# Shortcuts/
+> L2 | 父级: [OpenBetterDisplay](../CLAUDE.md)
+
+- ShortcutKey.swift 将物理按键和修饰键转换为 Carbon 热键。用键码判重，按键名仅供显示。
+- ShortcutController.swift 在主线程注册全局快捷键。应用启动时通过 start(perform:) 注入动作。只在录入期间监听本地按键。
+- ShortcutFeedback.swift 在指针所在屏幕复用一个无焦点浮窗。连续操作会延长提示时间。
+- ShortcutsPanel.swift 显示快捷键及冲突。通过 SMAppService 读取和更改主应用的登录启动状态。
+
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
