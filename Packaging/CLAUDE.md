@@ -6,7 +6,7 @@
 - Info.plist 使用 MacBento 展示名，沿用旧版标识。分别说明系统音频、单次麦克风录音与局域网访问用途，明文例外限定在私网。
 - Icon.swift 使用 AppKit 在构建时绘制 MacBento 的三格图标。
 - MacBento.png 为首页提供同一套图标的 256 像素预览。
-- MenuLayout.png 展示系统图标与十项可见性选项。仅供 README 使用。
+- MenuLayout.png 展示系统图标与十二项可见性选项。仅供 README 使用。
 - GridPresets.png 展示网格选区和三条示例预设。仅供 README 使用。
 - DiskRates.png 以合成进程展示读出速率排序。仅供 README 使用。
 - Tiling.png 展示网格选区、分屏布局与窗口间距。仅供 README 使用。
@@ -14,6 +14,11 @@
 - ScalingAudit.png 用示例配置展示 HiDPI 与标准模式的核验结果。
 - Activity.png 用模拟进程和读数展示活动监控。仅供 README 使用。
 - Contrast.png 用蓝白示例展示 WCAG 2.2 文字对比度。仅供 README 使用。
-- Recording.png 展示截屏格式、录屏倒计时和单次麦克风选项。仅供 README 使用。
+- Recording.png 展示截屏、图片置顶、录屏倒计时和单次麦克风选项。
+- QuickMenu.png 用示例显示器展示展开菜单的色彩收藏与输入源入口。
+- Inputs.png 用示例接口展示输入源名称、图标、顺序与分组。
+- ProfilePreview.png 展示色彩配置的限时确认与恢复操作。
+- Awake.png 展示防休眠默认状态与可选时长。
+- Pin.png 使用 Scale.png 演示置顶图片的透明度与复制操作。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

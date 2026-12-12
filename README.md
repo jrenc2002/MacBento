@@ -37,9 +37,24 @@ The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterD
 |---|---|
 | ![菜单栏的显示选项 / Menu visibility options](Packaging/MenuLayout.png) | ![保存分屏网格 / Save a tiling grid](Packaging/GridPresets.png) |
 
-以上为原生界面预览。活动监控、缩放、取色、菜单布局、分屏预设和配置核验使用示例数据。活动监控页仅在可见时读取进程列表。
+<details>
+<summary>展开查看显示器菜单、防休眠和图片置顶 / Preview display controls, idle sleep prevention and pinned images</summary>
 
-These previews show native views. Activity, scaling, the color picker, menu layout, window presets and the availability report use sample data. The Activity panel samples the process list only while visible.
+| 菜单快捷操作 / Menu shortcuts | 输入源分组 / Input groups |
+|---|---|
+| ![色彩收藏和输入源 / Color favorites and inputs](Packaging/QuickMenu.png) | ![输入源编辑器 / Input editor](Packaging/Inputs.png) |
+
+| 临时防休眠 / Keep awake | 色彩试用 / Color profile preview |
+|---|---|
+| ![按需防休眠 / Optional idle sleep prevention](Packaging/Awake.png) | ![限时保留或恢复 / Keep or revert before timeout](Packaging/ProfilePreview.png) |
+
+![用缩放面板截图演示图片置顶 / Pinning a screenshot of the scale panel](Packaging/Pin.png)
+
+</details>
+
+原生界面预览使用示例数据。活动监控页仅在可见时读取进程列表。
+
+These native views use sample data. The Activity panel samples the process list only while visible.
 
 ## 安装与构建 / Install and build
 
