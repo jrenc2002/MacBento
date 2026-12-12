@@ -11,6 +11,7 @@
 
 - AudioTests.swift 验证声音属性与音量边界。
 - AudioRoutingTests.swift 验证独立选择音量与静音、软件失效、关闭后恢复硬件和零音量策略。
+- VolumeMappingTests.swift 核对组合音量两路分段曲线、最低硬件值、读数误差和正反换算。
 
 - LayoutTests.swift 验证吸附、布局保护、试用和热插拔。
 
