@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 面板与快捷键交付 CaptureAction。CapturePlan 决定参数。ColorController 提供临时隐藏调光遮罩的作用域。
- * [OUTPUT]: CaptureController 维护一次任务、取消入口和最后一份已核验的文件。
+ * [INPUT]: 面板与快捷键交付 CaptureAction。CaptureOptions 保存应用专用偏好。ColorController 负责临时隐藏调光遮罩。
+ * [OUTPUT]: CaptureController 在任务开始时固定参数。手动停止与限时录制共用系统进程及文件核验。
  * [POS]: 应用只交给系统截屏工具执行。隐藏主窗口后再开始，结束或取消时释放临时菜单并恢复窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,9 @@ final class CaptureController: NSObject, ObservableObject {
     static let shared = CaptureController()
     static weak var controlWindow: NSWindow?
 
+    @Published var options = CaptureOptions.load(UserDefaults.standard.dictionary(forKey: "capture.options")) {
+        didSet { UserDefaults.standard.set(options.dictionary, forKey: "capture.options") }
+    }
     @Published var clipboard = UserDefaults.standard.bool(forKey: "capture.clipboard") {
         didSet { UserDefaults.standard.set(clipboard, forKey: "capture.clipboard") }
     }
@@ -42,7 +45,7 @@ final class CaptureController: NSObject, ObservableObject {
             if action == next { stop() }
             return
         }
-        let plan = CapturePlan(next, delay: delay, clipboard: clipboard, hideShades: hideShades)
+        let plan = CapturePlan(next, delay: delay, clipboard: clipboard, hideShades: hideShades, options: options)
         action = next
         saved = nil
         message = nil

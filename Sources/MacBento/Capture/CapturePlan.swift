@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 面板或快捷键提供动作、延时、截屏目的地和遮罩偏好。录屏选框给出屏幕坐标。
- * [OUTPUT]: CapturePlan 为直接截屏选择遮罩策略并生成参数数组。已有文件不得交给系统覆盖。
+ * [INPUT]: 面板或快捷键提供动作、延时、目的地、调光偏好和 CaptureOptions。录屏选框给出屏幕坐标。
+ * [OUTPUT]: CapturePlan 按动作生成文件名和命令参数。图片格式、阴影、指针和录制时限分别限定生效范围。
  * [POS]: 截屏和录屏共用的决策层。选择区域和启动系统进程由上层负责。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -37,20 +37,56 @@ enum CaptureError: LocalizedError {
     }
 }
 
+// MARK: - 文件扩展名与系统工具共享格式标识。时限从实际录制开始计算，零表示手动停止。
+struct CaptureOptions: Equatable {
+    enum Format: String, CaseIterable {
+        case png, jpeg = "jpg", tiff
+        var title: String { self == .jpeg ? "JPEG" : rawValue.uppercased() }
+    }
+
+    static let durations = [0, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]
+    var format = Format.png
+    var includePointer = false
+    var includeShadow = true
+    var duration = 0
+
+    var dictionary: [String: Any] {
+        ["format": format.rawValue, "includePointer": includePointer,
+         "includeShadow": includeShadow, "duration": duration]
+    }
+
+    static func load(_ values: [String: Any]?) -> Self {
+        var options = Self()
+        guard let values else { return options }
+        if let text = values["format"] as? String, let format = Format(rawValue: text) {
+            options.format = format
+        }
+        if let pointer = values["includePointer"] as? Bool { options.includePointer = pointer }
+        if let shadow = values["includeShadow"] as? Bool { options.includeShadow = shadow }
+        if let duration = values["duration"] as? Int, durations.contains(duration) { options.duration = duration }
+        return options
+    }
+}
+
 struct CapturePlan {
     static let delays = [0, 3, 5, 10]
     let action: CaptureAction
     let delay: Int
     let clipboard: Bool
     let hideShades: Bool
+    private let options: CaptureOptions
 
-    init(_ action: CaptureAction, delay: Int, clipboard: Bool, hideShades: Bool = false) {
+    init(_ action: CaptureAction, delay: Int, clipboard: Bool, hideShades: Bool = false,
+         options: CaptureOptions = CaptureOptions()) {
         self.action = action
+        self.options = options
         self.delay = action != .captureToolbar && Self.delays.contains(delay) ? delay : 0
         let still = !action.recording && action != .captureToolbar
         self.clipboard = clipboard && still
         self.hideShades = hideShades && still
     }
+
+    private var photoFormat: CaptureOptions.Format { clipboard ? .png : options.format }
 
     var directory: FileManager.SearchPathDirectory? {
         if action == .captureToolbar || clipboard { return nil }
@@ -60,7 +96,8 @@ struct CapturePlan {
     func newFile(in folder: URL, id: UUID = UUID(), date: Date = Date()) throws -> URL {
         let stamp = date.ISO8601Format().replacingOccurrences(of: ":", with: "-")
         let name = (action.recording ? "录屏 " : "截屏 ") + stamp + " " + id.uuidString.prefix(8)
-        let file = folder.appendingPathComponent(String(name)).appendingPathExtension(action.recording ? "mov" : "png")
+        let suffix = action.recording ? "mov" : photoFormat.rawValue
+        let file = folder.appendingPathComponent(String(name)).appendingPathExtension(suffix)
         guard !FileManager.default.fileExists(atPath: file.path) else { throw CaptureError.directory }
         return file
     }
@@ -78,24 +115,28 @@ struct CapturePlan {
     }
 
     func arguments(file: URL?, area: CGRect? = nil) throws -> [String] {
-        var options: [String]
+        var flags: [String]
         switch action {
-        case .captureScreen: options = ["-m"]
-        case .captureArea: options = ["-i", "-s"]
-        case .captureWindow: options = ["-i", "-w"]
-        case .recordScreen: options = ["-v", "-D1"]
+        case .captureScreen: flags = options.includePointer ? ["-m", "-C"] : ["-m"]
+        case .captureArea: flags = ["-i", "-s"]
+        case .captureWindow: flags = options.includeShadow ? ["-i", "-w"] : ["-i", "-w", "-o"]
+        case .recordScreen: flags = ["-v", "-D1"]
         case .recordArea:
             guard let area, area.size.width >= 16, area.size.height >= 16,
                   [area.minX, area.minY, area.width, area.height].allSatisfy({ Int32(exactly: $0) != nil }) else {
                 throw CaptureError.selection
             }
-            options = ["-v", "-R\(Int(area.minX)),\(Int(area.minY)),\(Int(area.width)),\(Int(area.height))"]
+            flags = ["-v", "-R\(Int(area.minX)),\(Int(area.minY)),\(Int(area.width)),\(Int(area.height))"]
         case .captureToolbar:
             return ["-i", "-U", "-p"]
         }
-        if !action.recording { options += ["-t", "png"] }
-        if clipboard { return options + ["-c"] }
+        if action.recording {
+            if options.duration > 0 { flags += ["-V", String(options.duration)] }
+        } else {
+            flags += ["-t", photoFormat.rawValue]
+        }
+        if clipboard { return flags + ["-c"] }
         guard let file, file.isFileURL else { throw CaptureError.directory }
-        return options + [file.path]
+        return flags + [file.path]
     }
 }

@@ -99,9 +99,13 @@ System CPU spans all cores. A process using one full core reads 100%. System mem
 
 Hide software dimming overlays during screenshots is off by default. For direct MacBento screenshots of the main display, an area or a window, dimmed screens temporarily brighten after the countdown. The latest dimming levels return on completion, failure or cancellation. Recordings and the system Screenshot toolbar are unaffected.
 
-打开页面不会开始采集。可选 3、5 或 10 秒倒计时。截屏保存到“图片/MacBento”或剪贴板。无声视频保存到“影片/MacBento”。录制选区时，在同一屏幕上拖动，松开鼠标确认。按 Esc 取消选区。音频等其他选项请用[系统截屏工具栏](https://support.apple.com/en-us/102618)。系统可要求屏幕录制权限。
+打开页面不会开始采集。可选 3、5 或 10 秒倒计时。截图可直接拷贝到剪贴板，或以 PNG、JPEG、TIFF 存到“图片/MacBento”。默认保存 PNG。主屏截屏可带指针，窗口截屏可去掉阴影。这些设置也适用于快捷键。
 
-Capture starts only on request. Optional delays are 3, 5 or 10 seconds. PNG screenshots go to `~/Pictures/MacBento` or the clipboard. Silent MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to confirm a recording area. Press Esc to cancel selection. For audio options, use the [system capture toolbar](https://support.apple.com/en-us/102618). macOS may request Screen Recording access.
+无声视频保存到“影片/MacBento”。在同一屏幕上拖动，松开确认选区，按 Esc 取消。录屏默认手动停止。可选 5 秒至 60 分钟后自动停止，时长从录制开始计算。音频等其他选项请用[系统截屏工具栏](https://support.apple.com/en-us/102618)。系统可要求屏幕录制权限。
+
+Capture starts only on request. Optional delays are 3, 5 or 10 seconds. Copy screenshots to the clipboard or save PNG (default), JPEG or TIFF files in `~/Pictures/MacBento`. Include the pointer in main-screen shots or remove the shadow from window shots. Shortcuts use the same preferences.
+
+Silent MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to confirm a recording area. Press Esc to cancel selection. Stop manually by default or pick a duration between 5 seconds and 60 minutes. The countdown is separate from the recording time. For audio options, use the [system capture toolbar](https://support.apple.com/en-us/102618). macOS may request Screen Recording access.
 
 打开快速启动时才扫描本机应用目录。仅收藏标识会保存。图片识别只在本机运行。只有点击粘贴或复制才会读写剪贴板。电池详情随系统通知更新，离开后停止监听。
 

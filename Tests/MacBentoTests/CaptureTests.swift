@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 合成桌面、内存调光状态、模拟选区、带空格的临时路径和固定时刻。
- * [OUTPUT]: 核对遮罩隐藏范围与恢复时机、截屏目的地、录屏边界、命令参数、倒计时和同名保护。
+ * [INPUT]: 合成桌面、内存偏好及调光状态、模拟选区、带空格的临时路径和固定时刻。
+ * [OUTPUT]: 核对格式、指针、阴影、录制时限与系统工具栏隔离。覆盖调光恢复、倒计时、选区和同名保护。
  * [POS]: 离线验证 CapturePlan 和调光遮罩生命周期。不打开窗口、读取桌面或写剪贴板。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -73,6 +73,59 @@ final class CaptureTests: XCTestCase {
         }
     }
 
+    func testScreenshotFileTypeMatchesExtensionAndCommand() throws {
+        let directory = FileManager.default.temporaryDirectory
+        for (format, suffix): (CaptureOptions.Format, String) in [(.png, "png"), (.jpeg, "jpg"), (.tiff, "tiff")] {
+            for action: CaptureAction in [.captureScreen, .captureArea, .captureWindow] {
+                let plan = CapturePlan(action, delay: 0, clipboard: false, options: .init(format: format))
+                let file = try plan.newFile(in: directory)
+                XCTAssertEqual(file.pathExtension, suffix)
+                let args = try plan.arguments(file: file)
+                XCTAssertEqual(Array(args.suffix(3)), ["-t", suffix, file.path])
+            }
+        }
+    }
+
+    func testPointerAndShadowFlagsStayWithinSupportedModes() throws {
+        let options = CaptureOptions(format: .jpeg, includePointer: true, includeShadow: false, duration: 30)
+        for (action, flags): (CaptureAction, [String]) in [
+            (.captureScreen, ["-m", "-C"]), (.captureArea, ["-i", "-s"]), (.captureWindow, ["-i", "-w", "-o"])
+        ] {
+            let disk = CapturePlan(action, delay: 3, clipboard: false, options: options)
+            let file = try disk.newFile(in: FileManager.default.temporaryDirectory)
+            XCTAssertEqual(try disk.arguments(file: file), flags + ["-t", "jpg", file.path])
+            let copy = CapturePlan(action, delay: 3, clipboard: true, options: options)
+            XCTAssertEqual(try copy.arguments(file: nil), flags + ["-t", "png", "-c"])
+        }
+    }
+
+    func testRecordingDurationIsIndependentOfCountdownAndStillOptions() throws {
+        let rect = CGRect(x: 10, y: 80, width: 800, height: 500)
+        for limit in CaptureOptions.durations where limit > 0 {
+            let options = CaptureOptions(format: .tiff, includePointer: true, includeShadow: false, duration: limit)
+            for (action, target): (CaptureAction, String) in [(.recordScreen, "-D1"), (.recordArea, "-R10,80,800,500")] {
+                let plan = CapturePlan(action, delay: 5, clipboard: true, hideShades: true, options: options)
+                XCTAssertEqual(plan.delay, 5)
+                XCTAssertFalse(plan.hideShades)
+                XCTAssertEqual(try plan.newFile(in: FileManager.default.temporaryDirectory).pathExtension, "mov")
+                XCTAssertEqual(try plan.arguments(file: mov, area: rect),
+                               ["-v", target, "-V", String(limit), mov.path])
+            }
+        }
+    }
+
+    func testOptionsRoundTripFallbackAndSnapshot() throws {
+        XCTAssertEqual(CaptureOptions.load(nil), CaptureOptions())
+        XCTAssertEqual(CaptureOptions.load(["format": "svg", "duration": -1]), CaptureOptions())
+        var options = CaptureOptions(format: .jpeg, includePointer: true, includeShadow: false, duration: 30)
+        XCTAssertEqual(CaptureOptions.load(options.dictionary), options)
+        let plan = CapturePlan(.recordScreen, delay: 0, clipboard: false, options: options)
+        options.duration = 0
+        XCTAssertEqual(try plan.arguments(file: mov), ["-v", "-D1", "-V", "30", mov.path])
+        let next = CapturePlan(.recordScreen, delay: 0, clipboard: false, options: options)
+        XCTAssertEqual(try next.arguments(file: mov), ["-v", "-D1", mov.path])
+    }
+
     func testNoMicrophoneClipboardOrInteractiveFlagDuringRecording() throws {
         let main = CapturePlan(.recordScreen, delay: 3, clipboard: true)
         XCTAssertEqual(main.directory, .moviesDirectory)
@@ -88,7 +141,8 @@ final class CaptureTests: XCTestCase {
     }
 
     func testToolbarDefersToSystemSettings() throws {
-        let toolbar = CapturePlan(.captureToolbar, delay: 5, clipboard: true)
+        let options = CaptureOptions(format: .tiff, includePointer: true, includeShadow: false, duration: 30)
+        let toolbar = CapturePlan(.captureToolbar, delay: 5, clipboard: true, hideShades: true, options: options)
         XCTAssertNil(toolbar.directory)
         XCTAssertEqual(toolbar.delay, 0)
         XCTAssertFalse(toolbar.clipboard)

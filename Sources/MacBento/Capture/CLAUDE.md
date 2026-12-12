@@ -1,10 +1,10 @@
 # Capture/
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
-- CapturePlan.swift 固化目标和延时。只有主屏、选区和窗口的静态截屏可选剪贴板和隐藏调光遮罩。
+- CapturePlan.swift 固化目的地、延时与截录屏选项。扩展名和文件格式共用标识。仅主屏截屏可带指针，仅窗口截屏可去阴影。录屏时限独立于倒计时。
 - RecordingSelection.swift 用透明窗口在单块屏幕框选。只交付左上角为原点的矩形。退出前关闭全部选框。
-- CaptureController.swift 面板与快捷键共用一次任务。暂时隐藏主窗口。倒计时结束后按需隐藏调光遮罩，系统工具退出时恢复。核验输出文件。
-- CapturePanel.swift 区分直接截屏、无声录屏和系统工具栏。直接截屏的遮罩开关默认关闭。用户发起操作前不读取屏幕。
+- CaptureController.swift 面板与快捷键共用应用偏好和任务。倒计时结束后按需暂时隐藏调光遮罩。录屏由系统工具限时，也可提前停止。工具退出后恢复窗口并核验文件。
+- CapturePanel.swift 保存到图片时可选 PNG、JPEG 或 TIFF。直接截屏可暂时隐藏遮罩。无声录屏默认手动停止。系统工具栏独立运行。
 
 本机 `man screencapture` 定义截屏、矩形和视频参数。系统工具禁止把 `-i` 和 `-v` 合用。
 [系统截屏工具栏](https://support.apple.com/en-us/102618) 自行决定保存和声音选项。
