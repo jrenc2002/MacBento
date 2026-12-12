@@ -5,6 +5,7 @@
 - resolution.swift 对照 BetterDisplay 或 MACBENTO_BASELINE 指定的旧版。交替查询单屏或主屏。验证桌面与输出后计算耗时分布。
 - activity.swift 独立编入活动监控采样代码。模拟页面显示与隐藏，检查快照清空，仅报告进程数和自身记账内存。
 - audio.c 离线合成立体声输入，校验逐块输出。只测 AudioDSP 的渲染耗时和预算占比。
-- README.md 规定同场景对比步骤、指标口径和结论边界。
+- README.md 规定同场景对比步骤、指标口径和结论边界，列出近期数据和独立采样方法。
+- History.md 保存 0.1.0 至 0.11.1 各版测试及双屏场景。原始数据与当时的功能限制一同保留。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
