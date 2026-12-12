@@ -17,7 +17,7 @@
 - VirtualTests.swift 验证虚拟屏配置、关联条件、手动接管和断开。
 - LiveVirtualTests.swift 仅在显式启用后创建临时虚拟屏，驱动 AppKit 事件，核对模式切换、还原和断开后的读数。
 
-- DiagnosticsTests.swift 验证识别数据和覆盖文件导出。
+- DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。
 
 - ShortcutTests.swift 验证按键组合与冲突规则。
 

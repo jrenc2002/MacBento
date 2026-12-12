@@ -16,7 +16,7 @@
 
 - [Virtual/](Virtual/CLAUDE.md) 按实体屏在线条件连接虚拟屏，保留手动控制。
 
-- [Diagnostics/](Diagnostics/CLAUDE.md) 读取和校验屏幕识别数据，导出自定义显示覆盖文件。
+- [Diagnostics/](Diagnostics/CLAUDE.md) 对照系统和显示通道的 EDID，解码音频和色彩，导出覆盖文件。
 
 - [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键并显示调节反馈。
 

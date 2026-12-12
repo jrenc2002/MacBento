@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用 DisplayMode 显示当前输出，通过 DisplayHardware 读取外接屏 EDID。
- * [OUTPUT]: DiagnosticsPanel 展示本机与导入文件的诊断结果，提供二进制、报告和覆盖文件导出。
+ * [INPUT]: 读取 DisplayMode 当前输出和 EDIDReadings 双来源快照，也接受本地二进制文件。
+ * [OUTPUT]: DiagnosticsPanel 展示逐字节对照和声明的能力，按所选来源导出二进制、报告和覆盖文件。
  * [POS]: Diagnostics 的交互入口。每台显示器独立持有文件选择与待导出尺寸。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -17,8 +17,9 @@ struct DiagnosticsPanel: View {
 
 private struct DiagnosticForm: View {
     let displayID: CGDirectDisplayID
-    @State private var hardware: EDIDRecord?
-    @State private var readFailure: String?
+    @State private var readings: EDIDReadings?
+    @State private var source: EDIDReadings.Source = .channel
+    @State private var errorReading: String?
     @State private var imported: (name: String, record: EDIDRecord)?
     @State private var refresh = 0
     @State private var failure: String?
@@ -28,8 +29,12 @@ private struct DiagnosticForm: View {
     @State private var width = ""
     @State private var height = ""
 
-    private var record: EDIDRecord? { imported?.record ?? hardware }
-    private var sourceName: String { imported?.name ?? "当前显示器" }
+    private var record: EDIDRecord? { imported?.record ?? (try? readings?[source].get()) }
+    private var sourceName: String { imported?.name ?? source.rawValue }
+    private var readFailure: String? {
+        if case let .failure(error) = readings?[source] { return error.localizedDescription }
+        return errorReading
+    }
     private var target: DisplayOverride {
         DisplayOverride(vendor: CGDisplayVendorNumber(displayID), product: CGDisplayModelNumber(displayID))
     }
@@ -57,12 +62,33 @@ private struct DiagnosticForm: View {
                     }
                     Spacer()
                     if let record {
-                        Button("导出原始数据…") { save(record.data, as: "EDID.bin") }
+                        Button("导出原始数据…") {
+                            let name = imported == nil ? "EDID-\(sourceName).bin" : "EDID.bin"
+                            save(record.data, as: name)
+                        }
+                    }
+                }
+                if let imported {
+                    LabeledContent("来源", value: imported.name)
+                } else if let readings {
+                    Picker("读取来源", selection: $source) {
+                        ForEach(EDIDReadings.Source.allCases, id: \.self) { item in
+                            Text(item.rawValue).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: source) { includeEDID = false }
+                    if let comparison = readings.comparison {
+                        LabeledContent("数据对照", value: comparison)
                     }
                 }
                 if let record {
-                    LabeledContent("来源", value: sourceName)
-                    fields(record.fields)
+                    fields(record.summary)
+                    DisclosureGroup("色彩、音频与接口声明") {
+                        Text("以下为显示器声明的能力。实际输出见「当前输出」。")
+                            .font(.callout).foregroundStyle(.secondary)
+                        fields(record.details)
+                    }
                     DisclosureGroup("十六进制数据", isExpanded: $expanded) {
                         if expanded {
                             ScrollView([.vertical, .horizontal]) {
@@ -110,8 +136,8 @@ private struct DiagnosticForm: View {
     }
 
     private func fields(_ values: [(String, String)]) -> some View {
-        ForEach(values, id: \.0) { key, value in
-            LabeledContent(key, value: value)
+        ForEach(values.indices, id: \.self) { index in
+            LabeledContent(values[index].0, value: values[index].1)
         }
     }
 
@@ -119,6 +145,7 @@ private struct DiagnosticForm: View {
         var lines = ["OpenBetterDisplay", ProcessInfo.processInfo.operatingSystemVersionString, "", "当前输出"]
         lines += output.map { "\($0.0)\t\($0.1)" }
         lines += ["", "EDID · " + sourceName]
+        if imported == nil, let comparison = readings?.comparison { lines.append(comparison) }
         if let record {
             lines += record.fields.map { "\($0.0)\t\($0.1)" }
             lines += ["", record.hexDump]
@@ -190,19 +217,15 @@ private struct DiagnosticForm: View {
     // MARK: - 读取与保存
 
     private func read() async {
-        hardware = nil
-        readFailure = nil
-        if CGDisplayIsBuiltin(displayID) != 0 {
-            readFailure = "内建屏幕不提供外接屏读取通道。可导入二进制文件。"
-            return
-        }
+        readings = nil
+        errorReading = nil
         do {
-            let bytes = try await DisplayHardware.edid(for: displayID)
-            guard !Task.isCancelled else { return }
-            hardware = try EDIDRecord(bytes)
+            let result = try await EDIDReadings.read(displayID)
+            source = result.preferred
+            readings = result
         } catch {
             guard !Task.isCancelled else { return }
-            readFailure = error.localizedDescription
+            errorReading = error.localizedDescription
         }
     }
 
@@ -224,6 +247,7 @@ private struct DiagnosticForm: View {
     private func save(_ data: Data, as name: String) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = name
+        panel.message = "识别数据包含设备标识。分享前请检查内容。"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try data.write(to: url, options: .atomic)
