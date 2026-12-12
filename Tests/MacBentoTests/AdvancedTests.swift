@@ -1,13 +1,31 @@
 /**
  * [INPUT]: 读取铰链报告、内建屏与摄像头模式、设备分类、信号和单调时钟。
  * [OUTPUT]: 验证合盖判定、摄像头区域、设备类别、信号格式、断开保护与恢复，不写实体屏。
- * [POS]: 默认使用离线数据。显式指定合盖环境时核对本机恢复页。
+ * [POS]: 默认使用离线数据。单独指定合盖实测场景，分别核对外屏桌面与独立内屏睡眠。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
+import CoreGraphics
 @testable import MacBento
 
 final class AdvancedTests: XCTestCase {
+    @MainActor func testClosedLidWithoutExternalDesktop() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["MACBENTO_TEST_SLEEPING_LID"] == "1",
+                          "仅在合盖且只连接内屏时检查睡眠。只读取状态。")
+        var count: UInt32 = 0
+        XCTAssertEqual(CGGetOnlineDisplayList(0, nil, &count), .success)
+        XCTAssertEqual(count, 1)
+        XCTAssertEqual(LidReading.read().angle, 0)
+        let screens = DisplayCatalog.screens(includeModes: false)
+        let panel = try XCTUnwrap(screens.first(where: \.builtIn))
+        XCTAssertEqual(CGDisplayIsOnline(panel.id), 1)
+        XCTAssertEqual(CGDisplayIsAsleep(panel.id), 1)
+        XCTAssertNil(ScalingTarget.inspect(panel, screens: screens))
+        let request = try XCTUnwrap(DisplayRequest(["get", "-builtIn=on", "-connected", "-asleep"]))
+        let state = try await request.read(desktops: screens, panel: nil)
+        XCTAssertEqual(state, "on,on")
+    }
+
     @MainActor func testClosedLidWithExternalDesktop() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["MACBENTO_TEST_CLOSED_LID"] == "1",
                           "需要合上屏盖并使用外接屏。只读取状态。")

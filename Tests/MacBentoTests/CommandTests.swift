@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 模拟缩放目标、方案文件、模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
- * [OUTPUT]: 验证缩放导出、模式匹配与回退、合盖诊断、选屏唯一性、色彩、量程和 MCP 只读约束。
+ * [OUTPUT]: 验证缩放导出、模式回退、合盖与睡眠、选屏唯一性、色彩、量程和 MCP 只读约束。
  * [POS]: Commands 回归。缩放测试在内存中核对 XML，不安装配置或改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -124,6 +124,12 @@ final class CommandTests: XCTestCase {
                                   current: mode, modes: [mode])
         let state = try await DisplayProperty.connected.read(removed)
         XCTAssertEqual(state, "off")
+        do {
+            _ = try await DisplayProperty.asleep.read(removed)
+            XCTFail("失效编号不能报告睡眠状态。")
+        } catch let error as HardwareError {
+            XCTAssertEqual(error, .noDevice)
+        }
     }
 
     @MainActor
@@ -138,7 +144,7 @@ final class CommandTests: XCTestCase {
         let json = try await inventory.read(desktops: [], panel: panel)
         let device = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
         XCTAssertEqual(device?["UUID"] as? String, "Panel")
-        for key in ["resolution", "brightness", "hdr", "osEDID"] {
+        for key in ["resolution", "brightness", "hdr", "osEDID", "asleep"] {
             let unsupported = try XCTUnwrap(DisplayRequest(["get", "-uuid=panel", "-" + key]))
             do {
                 _ = try await unsupported.read(desktops: [], panel: panel)
@@ -151,6 +157,8 @@ final class CommandTests: XCTestCase {
     }
 
     func testPointerAndHardwareSelectors() {
+        XCTAssertEqual(DisplayRequest(["get", "-connected", "-asleep"])?.properties, [.connected, .asleep])
+        XCTAssertNil(DisplayRequest(["set", "-builtIn=on", "-asleep=on"]))
         XCTAssertEqual(DisplayRequest(["get", "-displayWithMouse", "-connected"])?.target, .mouse)
         XCTAssertEqual(DisplayRequest(["get", "-vendor=1552", "-osEDID"])?.target, .vendor(1552))
         XCTAssertEqual(DisplayRequest(["get", "-model=77", "-displayID"])?.target, .model(77))

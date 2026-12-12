@@ -72,6 +72,7 @@ enum DisplayCommand {
       --cli list                                  列出显示器 / List displays
       --cli lid                                   合盖诊断 JSON / Lid diagnostic JSON
       get -lidAngle -lidClosed                    铰链角度和合盖状态 / Hinge degrees and lid state
+      get -builtIn=on -asleep                     在线内屏的睡眠状态 / Online built-in display sleep state
       --cli modes DISPLAY                         显示模式 / List modes
       --cli scaling DISPLAY                       缩放目标 JSON / Scaling target JSON
       --cli scaling DISPLAY PLAN.json             只输出 XML，不安装 / Export XML to stdout only

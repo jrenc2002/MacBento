@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 CommandDisplay 的硬件与参考模式快照、ColorSync 当前配置和 DisplayLevel 数值量程。
- * [OUTPUT]: DisplayProperty 按需生成纯文本，未连接的面板只报告身份和连接信息。
+ * [OUTPUT]: DisplayProperty 分开报告连接和睡眠。未连接的面板只报告身份和连接信息。
  * [POS]: 兼容 get 的属性名称和量纲，保留脚本 JSON 接口原有的百分数语义。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,7 +8,7 @@ import CoreGraphics
 import Foundation
 
 enum DisplayProperty: Equatable {
-    case resolution, pixels, hiDPI, rate, rotation, hdr, main, connected, placement
+    case resolution, pixels, hiDPI, rate, rotation, hdr, main, connected, asleep, placement
     case name, displayID, uuid, vendor, model, serial, identifiers, modes, rates
     case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
     case level(DDCFeature), mute, input, apple(AppleMetric)
@@ -84,6 +84,7 @@ enum DisplayProperty: Equatable {
         case "xdrpresetlist": self = .presetList
         case "main": self = .main
         case "connected": self = .connected
+        case "asleep": self = .asleep
         case "placement": self = .placement
         case "identifiers", "displaylist": self = .identifiers
         case "displaymodelist": self = .modes
@@ -121,6 +122,15 @@ enum DisplayProperty: Equatable {
         switch self {
         case .apple(let metric): return try await metric.value(device.brightnessReport())
         case .connected: return DisplayCatalog.isOnline(id) ? "on" : "off"
+        case .asleep:
+            guard DisplayCatalog.isOnline(id), DisplayCatalog.identity(id) == screen.uuid else {
+                throw HardwareError.noDevice
+            }
+            switch CGDisplayIsAsleep(id) {
+            case 1: return "on"
+            case 0: return "off"
+            default: throw HardwareError.unsupported
+            }
         case .name: return screen.name
         case .displayID: return String(id)
         case .uuid: return screen.uuid

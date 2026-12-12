@@ -142,6 +142,10 @@ Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to l
 
 `list_displays` · `list_modes` · `get_hardware` · `get_edid`
 
+内屏在线时，用 `get -builtIn=on -connected -asleep` 区分连接和睡眠。`on,on` 表示仍连接、已睡眠。已断开的屏幕没有睡眠读数。此命令不会唤醒屏幕。
+
+For an online internal panel, `get -builtIn=on -connected -asleep` returns `on,on` when connected and asleep. Disconnected panels have no sleep reading. The query leaves the display asleep.
+
 [命令参数与示例 / Command reference and examples](Sources/MacBento/Commands/README.md)
 
 `set -UUID=… -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz` 立即切换指定屏幕。可省略任意一项以保留当前值。命令行不显示试用窗口。读回不符时尝试恢复原模式。
@@ -171,6 +175,14 @@ With the lid closed and an external monitor in use, run this read-only test to c
 
 ```sh
 MACBENTO_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithExternalDesktop
+```
+
+只连接内屏并已合盖时，可从现有远程会话只读核对铰链、屏幕连接和睡眠状态。此测试不触发睡眠或唤醒。
+
+With the lid closed and only the internal panel connected, use an existing remote session to verify the hinge, connection and sleep state. The test sends no sleep or wake requests.
+
+```sh
+MACBENTO_TEST_SLEEPING_LID=1 swift test --filter AdvancedTests.testClosedLidWithoutExternalDesktop
 ```
 
 默认测试不切换屏幕。下列命令短暂增加一个 27 英寸虚拟桌面。它核对设备类型、像素密度和首选模式，再切换和还原 HiDPI 模式，最后断开虚拟屏。桌面排列会短暂变化。

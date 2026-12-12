@@ -27,10 +27,10 @@
 - ShortcutTests.swift 验证指针屏收藏与模式选择、显示器睡眠请求、内建屏选取、背光连按和旧按键存档。
 
 - LidPolicyTests.swift 模拟合盖、开盖和外屏插拔，验证单屏睡眠、内屏恢复与失败重试。
-- AdvancedTests.swift 核对铰链与电源标志冲突、摄像头模式和设备分类。显式启用合盖实机测试。
+- AdvancedTests.swift 核对铰链与电源标志冲突、摄像头模式和设备分类。分别启用外屏合盖与独立内屏睡眠的只读实测。
 
 - NetworkTests.swift 验证私网地址和协议请求。
 
-- CommandTests.swift 验证缩放目标 JSON 与离线 XML、模式组合与回退、屏盖读数、选屏交集、单屏写入、色彩命令和本地 MCP 只读边界。
+- CommandTests.swift 验证缩放目标 JSON 与离线 XML、模式组合与回退、屏盖与睡眠读数、选屏交集、单屏写入、色彩命令和本地 MCP 只读边界。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
