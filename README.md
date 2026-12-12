@@ -1,33 +1,36 @@
-# OpenTools
+<p align="center"><img src="Packaging/MacBento.png" width="116" height="116" alt="MacBento"></p>
+
+<h1 align="center">MacBento</h1>
+<p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
 **macOS 14+ · SwiftUI + AppKit · MIT · 0.5.0 preview**
 
-OpenTools 把常用 Mac 工具放在一个原生应用里。通过菜单栏调亮度、缩放和音量。在主窗口排列屏幕、创建虚拟桌面、打开画中画或设置快捷键。界面为简体中文。
+MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏调亮度、缩放和音量。在主窗口排列屏幕、创建虚拟桌面、打开画中画或设置快捷键。界面为简体中文。
 
-OpenTools brings everyday Mac utilities together in one native app. Adjust brightness, scaling and volume from the menu bar. Arrange displays, create virtual screens, open picture in picture or customize shortcuts in the main window. The interface is in Simplified Chinese.
+MacBento brings everyday Mac utilities together in one native app. Adjust brightness, scaling and volume from the menu bar. Arrange displays, create virtual screens, open picture in picture or customize shortcuts in the main window. The interface is in Simplified Chinese.
 
 项目原名 OpenBetterDisplay。新版沿用原来的应用标识，保留模拟合盖、收藏、虚拟屏和快捷键设置。切换版本前请先退出旧版，避免两个进程同时控制设备。
 
-Formerly OpenBetterDisplay. OpenTools keeps the original bundle identifier to reuse lid preferences, favorites, virtual displays and shortcuts. Quit the older version before switching, so only one process controls your devices.
+Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reuse lid preferences, favorites, virtual displays and shortcuts. Quit the older version before switching, so only one process controls your devices.
 
-显示器工具以 [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) 为功能对照。OpenTools 独立开发，尚未覆盖全部功能。
+显示器工具以 [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) 为功能对照。MacBento 独立开发，尚未覆盖全部功能。
 
-The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. OpenTools is an independent project. Feature parity is incomplete.
+The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
 
 ## 安装与构建 / Install and build
 
-[预览版下载 / Preview downloads](https://github.com/jrenc2002/OpenTools/releases) · [性能测试 / Benchmarks](Benchmarks/README.md) · [MIT 许可 / License](LICENSE)
+[预览版下载 / Preview downloads](https://github.com/jrenc2002/MacBento/releases) · [性能测试 / Benchmarks](Benchmarks/README.md) · [MIT 许可 / License](LICENSE)
 
 预览包使用临时签名，未通过苹果公证。系统若拒绝打开，请在本机从源码构建。使用带 macOS 14 或更新版本 SDK 的 Xcode。开发环境已验证 Swift 6.4.2。
 
 The preview uses ad hoc signing and has no Apple notarization. If macOS blocks it, build locally from source. Use Xcode with the macOS 14 SDK or later. Development was tested with Swift 6.4.2.
 
 ```sh
-git clone https://github.com/jrenc2002/OpenTools.git
-cd OpenTools
+git clone https://github.com/jrenc2002/MacBento.git
+cd MacBento
 swift test
 bash Packaging/build.sh
-open dist/OpenTools.app
+open dist/MacBento.app
 ```
 
 运行 `bash Packaging/build.sh --universal` 可生成兼容 Apple 芯片和 Intel 的程序包。输出目录为 `dist/universal/`。
@@ -106,7 +109,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 ## 自动化 / Automation
 
 ```sh
-app=dist/OpenTools.app/Contents/MacOS/OpenTools
+app=dist/MacBento.app/Contents/MacOS/MacBento
 "$app" --help
 "$app" --cli list
 "$app" --cli lid
@@ -126,7 +129,7 @@ Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to l
 
 `list_displays` · `list_modes` · `get_hardware` · `get_edid`
 
-[命令参数与示例 / Command reference and examples](Sources/OpenTools/Commands/README.md)
+[命令参数与示例 / Command reference and examples](Sources/MacBento/Commands/README.md)
 
 `set -UUID=… -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz` 立即切换指定屏幕。可省略任意一项以保留当前值。命令行不显示试用窗口。读回不符时尝试恢复原模式。
 
@@ -152,7 +155,7 @@ This command immediately switches the specified display. Omit individual mode op
 With the lid closed and an external monitor in use, run this read-only test to check lid detection. It sends no sleep commands.
 
 ```sh
-OPENTOOLS_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithExternalDesktop
+MACBENTO_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithExternalDesktop
 ```
 
 默认测试不切换屏幕。下列命令短暂增加一个 27 英寸虚拟桌面。它核对设备类型、像素密度和首选模式，再切换和还原 HiDPI 模式，最后断开虚拟屏。桌面排列会短暂变化。
@@ -160,5 +163,5 @@ OPENTOOLS_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithE
 The default tests leave display modes alone. The command below briefly adds a 27-inch virtual desktop. It checks device type, pixel density and the preferred mode, switches and restores HiDPI modes and disconnects it. Desktop layout changes temporarily.
 
 ```sh
-OPENTOOLS_TEST_VIRTUAL=1 swift test --filter LiveVirtualTests
+MACBENTO_TEST_VIRTUAL=1 swift test --filter LiveVirtualTests
 ```

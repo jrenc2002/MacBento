@@ -18,23 +18,23 @@ if [[ "${1:-}" == "--universal" ]]; then
     arch=universal
     output=dist/universal
 fi
-app="$output/OpenTools.app"
-icons=.build/Display.iconset
+app="$output/MacBento.app"
+icons=.build/MacBento.iconset
 mkdir -p "$icons" "$app/Contents/MacOS" "$app/Contents/Resources"
 swift Packaging/Icon.swift "$icons"
-iconutil -c icns "$icons" -o "$app/Contents/Resources/Display.icns"
+iconutil -c icns "$icons" -o "$app/Contents/Resources/MacBento.icns"
 plutil -lint Packaging/Info.plist
 cp Packaging/Info.plist "$app/Contents/Info.plist"
 if [[ "$arch" == universal ]]; then
-    lipo -create "$bin/OpenTools" "$cross/OpenTools" -output "$app/Contents/MacOS/OpenTools"
-    slices=$(lipo -archs "$app/Contents/MacOS/OpenTools")
+    lipo -create "$bin/MacBento" "$cross/MacBento" -output "$app/Contents/MacOS/MacBento"
+    slices=$(lipo -archs "$app/Contents/MacOS/MacBento")
     [[ " $slices " == *" arm64 "* && " $slices " == *" x86_64 "* ]] || exit 1
 else
-    install -m 755 "$bin/OpenTools" "$app/Contents/MacOS/OpenTools"
+    install -m 755 "$bin/MacBento" "$app/Contents/MacOS/MacBento"
 fi
 codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict "$app"
 cd "$output"
-archive="OpenTools-$arch.zip"
-ditto -c -k --norsrc --keepParent OpenTools.app "$archive"
+archive="MacBento-$arch.zip"
+ditto -c -k --norsrc --keepParent MacBento.app "$archive"
 shasum -a 256 "$archive" > "$archive.sha256"

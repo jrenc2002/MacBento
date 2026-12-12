@@ -9,7 +9,7 @@
 
 // MARK: - 用编译器生成的协议签名核对系统方法，避免链接私有类。
 
-@protocol OTLDescriptor
+@protocol MBTDescriptor
 - (void)setName:(NSString *)name;
 - (void)setQueue:(dispatch_queue_t)queue;
 - (void)setVendorID:(uint32_t)vendor;
@@ -24,16 +24,16 @@
 - (void)setBluePrimary:(CGPoint)point;
 @end
 
-@protocol OTLMode
+@protocol MBTMode
 - (instancetype)initWithWidth:(uint32_t)width height:(uint32_t)height refreshRate:(double)hz;
 @end
 
-@protocol OTLSettings
+@protocol MBTSettings
 - (void)setHiDPI:(uint32_t)hiDPI;
 - (void)setModes:(NSArray *)modes;
 @end
 
-@protocol OTLDisplay
+@protocol MBTDisplay
 - (instancetype)initWithDescriptor:(id)descriptor;
 - (BOOL)applySettings:(id)settings;
 - (CGDirectDisplayID)displayID;
@@ -54,7 +54,7 @@ static BOOL Matches(Class cls, Protocol *contract) {
 
 static id Failure(NSError **error, NSString *reason) {
     if (error) {
-        *error = [NSError errorWithDomain:@"OpenTools.Virtual" code:1
+        *error = [NSError errorWithDomain:@"MacBento.Virtual" code:1
                                   userInfo:@{NSLocalizedDescriptionKey: reason}];
     }
     return nil;
@@ -62,7 +62,7 @@ static id Failure(NSError **error, NSString *reason) {
 
 // MARK: - 每个模式独立指定逻辑尺寸和刷新率。
 
-@implementation OTLVirtualMode
+@implementation MBTVirtualMode
 - (instancetype)initWithWidth:(uint32_t)width height:(uint32_t)height refreshRate:(double)refreshRate {
     self = [super init];
     if (self) {
@@ -76,18 +76,18 @@ static id Failure(NSError **error, NSString *reason) {
 
 // MARK: - 一个显示器支持多种模式。全部模式就绪后才申请系统连接。
 
-@implementation OTLVirtualConnection {
-    id<OTLDisplay> _display;
+@implementation MBTVirtualConnection {
+    id<MBTDisplay> _display;
 }
 
 + (BOOL)available {
-    return Matches(NSClassFromString(@"CGVirtualDisplayDescriptor"), @protocol(OTLDescriptor))
-        && Matches(NSClassFromString(@"CGVirtualDisplayMode"), @protocol(OTLMode))
-        && Matches(NSClassFromString(@"CGVirtualDisplaySettings"), @protocol(OTLSettings))
-        && Matches(NSClassFromString(@"CGVirtualDisplay"), @protocol(OTLDisplay));
+    return Matches(NSClassFromString(@"CGVirtualDisplayDescriptor"), @protocol(MBTDescriptor))
+        && Matches(NSClassFromString(@"CGVirtualDisplayMode"), @protocol(MBTMode))
+        && Matches(NSClassFromString(@"CGVirtualDisplaySettings"), @protocol(MBTSettings))
+        && Matches(NSClassFromString(@"CGVirtualDisplay"), @protocol(MBTDisplay));
 }
 
-- (instancetype)initWithName:(NSString *)name serial:(uint32_t)serial modes:(NSArray<OTLVirtualMode *> *)modes
+- (instancetype)initWithName:(NSString *)name serial:(uint32_t)serial modes:(NSArray<MBTVirtualMode *> *)modes
                        hiDPI:(BOOL)hiDPI millimeters:(CGSize)millimeters error:(NSError **)error {
     self = [super init];
     if (!self) return nil;
@@ -103,19 +103,19 @@ static id Failure(NSError **error, NSString *reason) {
         uint32_t maxWidth = 0;
         uint32_t maxHeight = 0;
         NSMutableArray *systemModes = [NSMutableArray arrayWithCapacity:modes.count];
-        for (OTLVirtualMode *value in modes) {
+        for (MBTVirtualMode *value in modes) {
             if (!value.width || !value.height || value.width > UINT32_MAX / scale ||
                 value.height > UINT32_MAX / scale || !isfinite(value.refreshRate) || value.refreshRate <= 0) {
                 return Failure(error, @"显示模式的尺寸或刷新率无效。");
             }
             maxWidth = MAX(maxWidth, value.width);
             maxHeight = MAX(maxHeight, value.height);
-            id<OTLMode> mode = [(id<OTLMode>)[NSClassFromString(@"CGVirtualDisplayMode") alloc]
+            id<MBTMode> mode = [(id<MBTMode>)[NSClassFromString(@"CGVirtualDisplayMode") alloc]
                                 initWithWidth:value.width height:value.height refreshRate:value.refreshRate];
             if (!mode) return Failure(error, @"系统不支持这个分辨率或刷新率。");
             [systemModes addObject:mode];
         }
-        id<OTLDescriptor> descriptor = [NSClassFromString(@"CGVirtualDisplayDescriptor") new];
+        id<MBTDescriptor> descriptor = [NSClassFromString(@"CGVirtualDisplayDescriptor") new];
         [descriptor setName:name];
         [descriptor setQueue:dispatch_get_main_queue()];
         [descriptor setVendorID:0x3C44]; // 保留初版虚拟屏的厂商编号
@@ -129,11 +129,11 @@ static id Failure(NSError **error, NSString *reason) {
         [descriptor setGreenPrimary:CGPointMake(0.30, 0.60)];
         [descriptor setBluePrimary:CGPointMake(0.15, 0.06)];
 
-        id<OTLSettings> settings = [NSClassFromString(@"CGVirtualDisplaySettings") new];
+        id<MBTSettings> settings = [NSClassFromString(@"CGVirtualDisplaySettings") new];
         [settings setHiDPI:scale - 1];
         [settings setModes:systemModes];
 
-        _display = [(id<OTLDisplay>)[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:descriptor];
+        _display = [(id<MBTDisplay>)[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:descriptor];
         if (!_display) return Failure(error, @"系统拒绝创建虚拟显示器。请检查已连接的屏幕数量。");
         if (![_display applySettings:settings] || !_display.displayID) {
             return Failure(error, @"系统拒绝此模式。请降低分辨率或刷新率后重试。");

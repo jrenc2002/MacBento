@@ -8,13 +8,13 @@ Measure both main processes on the same Mac. The script leaves applications and 
 swift Benchmarks/compare.swift 60
 ```
 
-若同时打开了多份 OpenTools，用 `OPENTOOLS_APP` 指定被测程序包。默认按可执行文件名匹配。查询脚本默认使用 `dist/OpenTools.app`。
+若同时打开了多份 MacBento，用 `MACBENTO_APP` 指定被测程序包。默认按可执行文件名匹配。查询脚本默认使用 `dist/MacBento.app`。
 
-Use `OPENTOOLS_APP` to select a particular app bundle when multiple copies are running. Process sampling defaults to executable name matching. The query script defaults to `dist/OpenTools.app`.
+Use `MACBENTO_APP` to select a particular app bundle when multiple copies are running. Process sampling defaults to executable name matching. The query script defaults to `dist/MacBento.app`.
 
 ```sh
-OPENTOOLS_APP=dist/universal/OpenTools.app swift Benchmarks/compare.swift 60
-OPENTOOLS_APP=dist/universal/OpenTools.app swift Benchmarks/resolution.swift
+MACBENTO_APP=dist/universal/MacBento.app swift Benchmarks/compare.swift 60
+MACBENTO_APP=dist/universal/MacBento.app swift Benchmarks/resolution.swift
 ```
 
 ## 复现步骤 / Reproduction
@@ -176,9 +176,9 @@ One external display at 1920 × 1080 logical, 3840 × 2160 backing pixels, 60 Hz
 | P95 (ms) | 34.67 | 79.84 |
 | 范围 / Range (ms) | 21.22–34.77 | 65.14–84.00 |
 
-改用 `OPENTOOLS_APP` 指定相同的程序包复测，各 20 次。中位数分别为 25.37 和 81.82 毫秒，P95 为 33.57 和 97.96 毫秒。
+改用 `MACBENTO_APP` 指定相同的程序包复测，各 20 次。中位数分别为 25.37 和 81.82 毫秒，P95 为 33.57 和 97.96 毫秒。
 
-A second run selected the same bundle with `OPENTOOLS_APP`. Over 20 queries each, median latency was 25.37 and 81.82 ms, with P95 of 33.57 and 97.96 ms respectively.
+A second run selected the same bundle with `MACBENTO_APP`. Over 20 queries each, median latency was 25.37 and 81.82 ms, with P95 of 33.57 and 97.96 ms respectively.
 
 ### 常驻开销 / Idle process costs
 

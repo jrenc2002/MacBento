@@ -1,49 +1,72 @@
 /**
  * [INPUT]: AppKit 的矢量路径和渐变，命令行指定输出目录。
- * [OUTPUT]: 生成 macOS 图标集，供 iconutil 转换。
+ * [OUTPUT]: 用三格滑块、亮度和声音图形生成 MacBento 图标集，供 iconutil 转换。
  * [POS]: 打包时绘制图标，应用启动不创建绘图上下文。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 
-func drawDisplay() {
+func drawBento(size: Int) {
     func shape(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> NSBezierPath {
         NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: r, yRadius: r)
     }
-    func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> NSColor {
-        NSColor(srgbRed: r / 255, green: g / 255, blue: b / 255, alpha: 1)
+    func color(_ hex: Int) -> NSColor {
+        NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat((hex >> 8) & 255) / 255,
+                blue: CGFloat(hex & 255) / 255, alpha: 1)
     }
-    let tile = shape(100, 100, 824, 824, 190)
-    let shadow = NSShadow()
-    shadow.shadowOffset = NSSize(width: 0, height: -12)
-    shadow.shadowBlurRadius = 24
-    shadow.shadowColor = .black.withAlphaComponent(0.24)
+    func gradient(_ path: NSBezierPath, _ bottom: Int, _ top: Int, angle: CGFloat = 72) {
+        NSGradient(starting: color(bottom), ending: color(top))?.draw(in: path, angle: angle)
+    }
+    func shadow(_ depth: CGFloat, _ blur: CGFloat) {
+        let shadow = NSShadow()
+        shadow.shadowOffset = NSSize(width: 0, height: -depth)
+        shadow.shadowBlurRadius = blur
+        shadow.shadowColor = color(0x08183F).withAlphaComponent(0.28)
+        shadow.set()
+    }
+    // MARK: - 统一圆角外框。三个分格对应滑块、亮度和声音。
+    let base = shape(100, 100, 824, 824, 188)
     NSGraphicsContext.saveGraphicsState()
-    shadow.set()
-    color(20, 30, 80).setFill()
-    tile.fill()
+    shadow(12, 26)
+    color(0xA5B4CC).setFill()
+    base.fill()
     NSGraphicsContext.restoreGraphicsState()
-    NSGradient(colors: [color(12, 38, 119), color(28, 111, 231), color(86, 211, 255)])?.draw(in: tile, angle: 68)
+    gradient(shape(100, 106, 824, 818, 188), 0xCBD7EC, 0xFFFFFF)
+    gradient(shape(111, 123, 802, 791, 178), 0xEAF0FF, 0xFFFFFF)
+    let blue = shape(169, 177, 326, 679, 115)
+    let orange = shape(529, 535, 326, 321, 106)
+    let purple = shape(529, 177, 326, 324, 106)
+    gradient(blue, 0x104CDB, 0x35CAFF)
+    gradient(orange, 0xFC642A, 0xFFBD30)
+    gradient(purple, 0x5534D5, 0xA679FF)
+    for panel in [blue, orange, purple] {
+        NSColor.black.withAlphaComponent(0.08).setStroke()
+        panel.lineWidth = 5
+        panel.stroke()
+    }
+    guard size >= 32 else { return }
+    NSColor.white.withAlphaComponent(0.54).setFill()
+    shape(311, 271, 42, 490, 21).fill()
     NSGraphicsContext.saveGraphicsState()
-    shadow.set()
+    shadow(10, 18)
     NSColor.white.setFill()
-    shape(192, 351, 640, 439, 62).fill()
-    shape(452, 256, 120, 130, 17).fill()
-    shape(342, 232, 340, 45, 22).fill()
+    shape(310, 271, 44, 300, 22).fill()
+    gradient(shape(240, 486, 184, 184, 92), 0xCFE8FF, 0xFFFFFF)
     NSGraphicsContext.restoreGraphicsState()
-    let panel = shape(229, 389, 566, 364, 31)
-    NSGradient(colors: [color(88, 63, 221), color(31, 136, 252), color(40, 229, 204)])?.draw(in: panel, angle: 33)
     NSColor.white.setFill()
-    NSBezierPath(ovalIn: NSRect(x: 445, y: 504, width: 134, height: 134)).fill()
-    for i in 0..<8 {
-        let angle = CGFloat(i) * .pi / 4
+    shape(639, 642, 106, 106, 53).fill()
+    for index in 0..<8 {
+        let angle = CGFloat(index) * .pi / 4
         let ray = NSBezierPath()
-        ray.lineWidth = 23
+        ray.lineWidth = 21
         ray.lineCapStyle = .round
-        ray.move(to: NSPoint(x: 512 + cos(angle) * 101, y: 571 + sin(angle) * 101))
-        ray.line(to: NSPoint(x: 512 + cos(angle) * 132, y: 571 + sin(angle) * 132))
+        ray.move(to: NSPoint(x: 692 + cos(angle) * 85, y: 695 + sin(angle) * 85))
+        ray.line(to: NSPoint(x: 692 + cos(angle) * 103, y: 695 + sin(angle) * 103))
         NSColor.white.setStroke()
         ray.stroke()
+    }
+    for (index, height) in [64, 139, 205, 114, 60].enumerated() {
+        shape(CGFloat(581 + index * 48), 339 - CGFloat(height) / 2, 30, CGFloat(height), 15).fill()
     }
 }
 
@@ -58,7 +81,7 @@ for side in [16, 32, 128, 256, 512] {
         let transform = NSAffineTransform()
         transform.scale(by: CGFloat(size) / 1024)
         transform.concat()
-        drawDisplay()
+        drawBento(size: size)
         NSGraphicsContext.restoreGraphicsState()
         let name = "icon_\(side)x\(side)" + (scale == 2 ? "@2x" : "") + ".png"
         let directory = URL(fileURLWithPath: CommandLine.arguments[1])

@@ -2,17 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
 [INPUT]: macOS 使用本清单识别应用、版本与用途。
-[OUTPUT]: 以 OpenTools 向系统注册窗口程序。保留初始应用标识，沿用偏好与登录项。
+[OUTPUT]: 以 MacBento 向系统注册窗口程序。保留初始应用标识，沿用偏好与登录项。
 [POS]: 打包脚本复制到应用根目录的 Contents。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>io.github.jrenc2002.OpenBetterDisplay</string>
-    <key>CFBundleDisplayName</key><string>OpenTools</string>
-    <key>CFBundleName</key><string>OpenTools</string>
-    <key>CFBundleExecutable</key><string>OpenTools</string>
-    <key>CFBundleIconFile</key><string>Display.icns</string>
+    <key>CFBundleDisplayName</key><string>MacBento</string>
+    <key>CFBundleName</key><string>MacBento</string>
+    <key>CFBundleExecutable</key><string>MacBento</string>
+    <key>CFBundleIconFile</key><string>MacBento.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
     <key>CFBundleShortVersionString</key><string>0.5.0</string>

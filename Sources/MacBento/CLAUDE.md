@@ -1,0 +1,32 @@
+# MacBento/
+> L2 | 父级: [Sources](../CLAUDE.md)
+
+- [Displays/](Displays/CLAUDE.md) 枚举显示器和显示模式，向窗口和菜单提供同一份状态。
+- [Groups/](Groups/CLAUDE.md) 按在线条件与调节来源同步多屏，匹配界面物理尺寸。
+
+- [Streaming/](Streaming/CLAUDE.md) 按采集请求共享画面，支持多路输出、窗口组、选区裁剪、像素映射和浮窗恢复。
+
+- [Hardware/](Hardware/CLAUDE.md) 按设备身份匹配外接屏并实现硬件控制协议。
+
+- [Audio/](Audio/CLAUDE.md) 接入系统声音输出、音量、静音与平衡。
+
+- [Layout/](Layout/CLAUDE.md) 支持拖动排列、镜像、主屏切换和布局恢复。
+
+- [Color/](Color/CLAUDE.md) 按屏调光、制作 ICC，独立调节系统夜览与原彩显示。
+
+- [Virtual/](Virtual/CLAUDE.md) 按实体屏在线条件连接虚拟屏，保留手动控制。
+
+- [Diagnostics/](Diagnostics/CLAUDE.md) 对照系统和显示通道的 EDID，解码音频和色彩，导出覆盖文件。
+
+- [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键。按指针切换模式，区分背光、软件调光和全屏睡眠。
+
+- [Advanced/](Advanced/CLAUDE.md) 读取铰链，按外屏状态模拟合盖。控制 HDR、旋转和连接。
+
+- [Network/](Network/CLAUDE.md) 加入局域网接收机和电视的手动控制。
+
+- DisplayApp.swift 分派无窗口命令，按需创建并释放主窗口，退出时还原临时显示状态。
+- [Interface/](Interface/CLAUDE.md) 定义侧栏、单屏概览与跨窗口共享状态。
+
+- [Commands/](Commands/CLAUDE.md) 命令行支持系统色彩、单屏硬件读写和模式切换。本地 MCP 仅接收只读查询。
+
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
