@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取 AppKit 当前桌面与 CoreGraphics 公开的完整模式列表。
+ * [INPUT]: 读取 AppKit 当前桌面和 CoreGraphics 在线状态、完整模式列表。
  * [OUTPUT]: DisplayInfo 按需生成带选项的连接快照，DisplayCatalog 负责按设备身份重新定位模式。
  * [POS]: 隔离易变的显示编号。收藏用系统 UUID 保存，切换前再次核对身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -39,6 +39,9 @@ struct DisplayInfo: Identifiable, Codable {
 }
 
 enum DisplayCatalog {
+    // 已移除的编号会返回 -1。只有正值能确认屏幕仍在线。
+    static func isOnline(_ id: CGDirectDisplayID) -> Bool { CGDisplayIsOnline(id) > 0 }
+
     static func identity(_ id: CGDirectDisplayID) -> String? {
         guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return nil }
         return CFUUIDCreateString(nil, uuid) as String

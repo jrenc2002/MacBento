@@ -4,7 +4,7 @@
 DDC.swift: 校验地址、长度、控制码和校验和。任意控制码只允许查询，写入限定在已知功能。
 DDCCapabilities.swift: 按偏移拼接能力字符串。仅从 VCP 的 60 子项提取输入源，保留设备声明原文。
 MonitorConnection.swift: 将系统显示器与硬件标识唯一配对。封装 Apple 芯片与 Intel 的总线差异。
-DisplayHardware.swift: 串行收发。默认快照只读五项，能力声明、RGB 增益与黑电平按需查询。
+DisplayHardware.swift: 先核实背光设备在线。串行收发。默认快照只读五项，能力声明、RGB 增益与黑电平按需查询。
 HardwarePanel.swift: 按实测能力展示控件，亮度、音量和对比度可分组同步。区分手动编号与实测输入源，切换前请求确认。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

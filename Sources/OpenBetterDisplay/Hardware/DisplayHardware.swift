@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 DisplayServices、MonitorConnection 和设备实际返回的量程。
+ * [INPUT]: DisplayCatalog 核实在线状态。依赖 DisplayServices、MonitorConnection 和设备实际返回的量程。
  * [OUTPUT]: 提供 DisplayHardware 异步亮度接口、EDID、硬件快照、按需控制查询和单项写入。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -102,7 +102,7 @@ enum DisplayHardware {
 
     static func snapshot(for id: CGDirectDisplayID) async throws -> HardwareSnapshot {
         try await perform {
-            guard CGDisplayIsOnline(id) != 0 else { throw HardwareError.noDevice }
+            guard DisplayCatalog.isOnline(id) else { throw HardwareError.noDevice }
             var result = HardwareSnapshot(appleBrightness: AppleBacklight.read(id))
             if CGDisplayIsBuiltin(id) != 0 {
                 guard result.appleBrightness != nil else { throw HardwareError.unavailable }
@@ -134,7 +134,7 @@ private enum AppleBacklight {
     )
 
     static func read(_ id: CGDirectDisplayID) -> Double? {
-        guard CGDisplayIsOnline(id) != 0,
+        guard DisplayCatalog.isOnline(id),
               CGDisplayIsBuiltin(id) != 0 || CGDisplayVendorNumber(id) == 0x0610,
               let library, let supported = dlsym(library, "DisplayServicesCanChangeBrightness"),
               let get = dlsym(library, "DisplayServicesGetBrightness"),

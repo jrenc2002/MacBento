@@ -15,7 +15,7 @@
 - ColorTests.swift 验证临时调光、曲线、ICC 变换和撤回识别。
 
 - VirtualTests.swift 验证虚拟屏配置与生命周期。
-- LiveVirtualTests.swift 仅在显式启用后创建临时虚拟屏，验证真实切换与断开。
+- LiveVirtualTests.swift 仅在显式启用后创建临时虚拟屏，驱动 AppKit 事件，核对模式切换、还原和断开后的读数。
 
 - DiagnosticsTests.swift 验证识别数据和覆盖文件导出。
 
@@ -25,6 +25,6 @@
 
 - NetworkTests.swift 验证私网地址和协议请求。
 
-- CommandTests.swift 验证命令参数、设备选择和本地 MCP 只读边界。
+- CommandTests.swift 验证失效编号、命令参数、设备选择和本地 MCP 只读边界。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

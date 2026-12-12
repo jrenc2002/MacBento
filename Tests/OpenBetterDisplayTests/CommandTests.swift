@@ -1,13 +1,22 @@
 /**
  * [INPUT]: 构造脚本与 get、set 参数、显示器快照、硬件读数和 JSON-RPC 请求。
  * [OUTPUT]: 验证筛选、格式、目标唯一性、写入边界、百分比换算和 MCP 只读约束。
- * [POS]: Commands 离线回归，不读取屏幕或修改真实硬件。
+ * [POS]: Commands 回归。用无效编号模拟拔出的屏幕，测试不改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
 @testable import OpenBetterDisplay
 
 final class CommandTests: XCTestCase {
+    @MainActor
+    func testRemovedDisplayIsNotReportedAsConnected() async throws {
+        let mode = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 60_000)
+        let removed = DisplayInfo(id: .max, uuid: "removed", name: "Removed", builtIn: false, primary: false,
+                                  current: mode, modes: [mode])
+        let state = try await DisplayProperty.connected.read(removed)
+        XCTAssertEqual(state, "off")
+    }
+
     func testResolutionQuery() {
         XCTAssertEqual(CommandAction(["--cli", "resolution"]), .resolution)
         XCTAssertEqual(CommandAction(["get", "-resolution"]), .resolution)

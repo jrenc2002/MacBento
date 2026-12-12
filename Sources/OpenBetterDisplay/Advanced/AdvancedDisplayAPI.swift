@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 DisplayCatalog 的身份和 CoreGraphics 配置事务，动态探测 CoreDisplay、MonitorPanel 和 SkyLight。
+ * [INPUT]: 依赖 DisplayCatalog 的在线状态、身份和 CoreGraphics 配置事务，动态探测 CoreDisplay、MonitorPanel 和 SkyLight。
  * [OUTPUT]: 提供 AdvancedDisplayAPI 的设备路径、能力快照、配置读写和断开前检查。
  * [POS]: Advanced 的系统边界。DisplayTrial 只保留设备身份与设置值，不持有易过期的系统对象。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -155,19 +155,19 @@ enum AdvancedDisplayAPI {
     }
 
     static func endpoint(_ id: CGDirectDisplayID) -> DisplayEndpoint? {
-        guard CGDisplayIsOnline(id) != 0, let uuid = DisplayCatalog.identity(id) else { return nil }
+        guard DisplayCatalog.isOnline(id), let uuid = DisplayCatalog.identity(id) else { return nil }
         return DisplayEndpoint(id: id, uuid: uuid, name: screen(id)?.localizedName ?? "显示器 \(id)")
     }
 
     static func signalPath(_ id: CGDirectDisplayID) -> String? {
-        guard CGDisplayIsOnline(id) != 0,
+        guard DisplayCatalog.isOnline(id),
               let info = copyInfo?(id)?.takeRetainedValue() as? [String: Any],
               isPhysicalDisplay(info) else { return nil }
         return info["IODisplayLocation"] as? String
     }
 
     static func snapshot(_ id: CGDirectDisplayID) -> AdvancedCapabilities {
-        guard CGDisplayIsOnline(id) != 0 else { return .init(disconnectReason: "显示器已离线。") }
+        guard DisplayCatalog.isOnline(id) else { return .init(disconnectReason: "显示器已离线。") }
         let panel = MonitorPanelAccess(id)
         let mirrored = CGDisplayIsInMirrorSet(id) != 0
         let hdr = readHDR(id)
@@ -214,10 +214,10 @@ enum AdvancedDisplayAPI {
     }
 
     static func onlineID(_ target: DisplayEndpoint) -> CGDirectDisplayID? {
-        if CGDisplayIsOnline(target.id) != 0, DisplayCatalog.identity(target.id) == target.uuid {
+        if DisplayCatalog.isOnline(target.id), DisplayCatalog.identity(target.id) == target.uuid {
             return target.id
         }
-        return allDisplayIDs().first { CGDisplayIsOnline($0) != 0 && DisplayCatalog.identity($0) == target.uuid }
+        return allDisplayIDs().first { DisplayCatalog.isOnline($0) && DisplayCatalog.identity($0) == target.uuid }
     }
 
     private static func allDisplayIDs() -> [CGDirectDisplayID] {
@@ -236,7 +236,7 @@ enum AdvancedDisplayAPI {
         if CGDisplayIsBuiltin(id) != 0, isBaseM3 {
             return "基础款 M3 的内建屏存在无法重新点亮的问题。请使用合盖模式。"
         }
-        guard CGDisplayIsActive(id) != 0, CGDisplayIsAsleep(id) == 0 else { return "请先唤醒显示器。" }
+        guard CGDisplayIsActive(id) > 0, CGDisplayIsAsleep(id) == 0 else { return "请先唤醒显示器。" }
         guard hasVisibleDisplay(except: id) else { return "需要另一台已点亮、独立显示的实体屏。" }
         return nil
     }
@@ -252,7 +252,7 @@ enum AdvancedDisplayAPI {
     static func hasVisibleDisplay(except id: CGDirectDisplayID) -> Bool {
         NSScreen.screens.contains { screen in
             guard let other = (screen.deviceDescription[.init("NSScreenNumber")] as? NSNumber)?.uint32Value,
-                  other != id, CGDisplayIsActive(other) != 0, CGDisplayIsOnline(other) != 0,
+                  other != id, CGDisplayIsActive(other) > 0, DisplayCatalog.isOnline(other),
                   CGDisplayIsAsleep(other) == 0, CGDisplayIsInMirrorSet(other) == 0 else { return false }
             if CGDisplayIsBuiltin(other) != 0 { return true }
             guard let info = copyInfo?(other)?.takeRetainedValue() as? [String: Any] else { return false }

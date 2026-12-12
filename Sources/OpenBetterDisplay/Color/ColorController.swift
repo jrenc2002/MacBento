@@ -1,5 +1,5 @@
 /**
- * [INPUT]: AppKit 提供屏幕和窗口生命周期，ToneCurve 与 ProfileSelection 读写显示状态。
+ * [INPUT]: DisplayCatalog 核实在线状态。AppKit 提供屏幕和窗口生命周期，ToneCurve 与 ProfileSelection 读写显示状态。
  * [OUTPUT]: ColorController.shared 让菜单和色彩面板共用调节状态，限时试用新 ICC。
  * [POS]: Color 的主线程状态源。跨窗口保留试用计时，退出时还原未确认的配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -171,7 +171,7 @@ final class ColorController: ObservableObject {
 
     private func refreshScreens() {
         for id in Array(sessions.keys) {
-            guard CGDisplayIsOnline(id) != 0 else {
+            guard DisplayCatalog.isOnline(id) else {
                 sessions.removeValue(forKey: id)?.shade?.orderOut(nil)
                 warnings[id] = nil
                 continue

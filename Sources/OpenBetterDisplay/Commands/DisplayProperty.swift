@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 使用 DisplayInfo 当前模式、AdvancedDisplayAPI 的 HDR 状态与硬件通道。
+ * [INPUT]: 使用 DisplayCatalog 在线状态、DisplayInfo 当前模式、AdvancedDisplayAPI 的 HDR 状态与硬件通道。
  * [OUTPUT]: DisplayProperty 按属性读取纯文本。仅模式列表和硬件诊断会发起额外探测。
  * [POS]: 兼容 get 的属性名称和量纲，保留脚本 JSON 接口原有的百分数语义。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -91,7 +91,7 @@ enum DisplayProperty: Equatable {
         case .hiDPI: return mode.hiDPI ? "on" : "off"
         case .rate: return Self.rateLabel(mode)
         case .main: return screen.primary ? "on" : "off"
-        case .connected: return CGDisplayIsOnline(id) == 0 ? "off" : "on"
+        case .connected: return DisplayCatalog.isOnline(id) ? "on" : "off"
         case .placement:
             let point = CGDisplayBounds(id).origin
             return "\(Int(point.x))x\(Int(point.y))"
