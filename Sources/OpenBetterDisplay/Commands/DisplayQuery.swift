@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 DisplayCatalog 枚举桌面，DisplayHardware 按需读取硬件。
+ * [INPUT]: 依赖 DisplayCatalog 枚举桌面，DisplayTarget 精确匹配编号或 UUID，DisplayHardware 按需读取硬件。
  * [OUTPUT]: DisplayQuery 通过统一的 JSON 结构提供显示器、模式、硬件状态与 EDID 查询。
  * [POS]: 命令行和 MCP 共用的只读边界。仅模式查询遍历分辨率列表。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,12 +10,7 @@ enum DisplayQuery: String, CaseIterable {
     case list, modes, hardware, edid
 
     static func resolve(_ selector: String, in screens: [DisplayInfo]) throws -> DisplayInfo {
-        let matches = screens.filter {
-            String($0.id) == selector || $0.uuid.caseInsensitiveCompare(selector) == .orderedSame
-        }
-        guard let screen = matches.first else { throw HardwareError.noDevice }
-        guard matches.count == 1 else { throw HardwareError.ambiguous }
-        return screen
+        try DisplayTarget.script(selector).select(screens, requireUnique: true)[0]
     }
 
     // MARK: - 缺失的控制项不输出，避免把未知误解为零。

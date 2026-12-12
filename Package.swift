@@ -8,10 +8,10 @@
 import PackageDescription
 import Foundation
 
-func maps(_ directory: String) -> [String] {
+func documentation(_ directory: String) -> [String] {
     let base = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(directory)
     return FileManager.default.enumerator(atPath: base.path)?.compactMap {
-        ($0 as? String).flatMap { $0.hasSuffix("CLAUDE.md") ? $0 : nil }
+        ($0 as? String).flatMap { $0.hasSuffix(".md") ? $0 : nil }
     } ?? []
 }
 
@@ -19,10 +19,10 @@ let package = Package(
     name: "OpenBetterDisplay",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "VirtualBridge", exclude: maps("Sources/VirtualBridge"), publicHeadersPath: "include"),
+        .target(name: "VirtualBridge", exclude: documentation("Sources/VirtualBridge"), publicHeadersPath: "include"),
         .executableTarget(name: "OpenBetterDisplay", dependencies: ["VirtualBridge"],
-                          exclude: maps("Sources/OpenBetterDisplay")),
+                          exclude: documentation("Sources/OpenBetterDisplay")),
         .testTarget(name: "OpenBetterDisplayTests", dependencies: ["OpenBetterDisplay"],
-                    exclude: maps("Tests/OpenBetterDisplayTests"))
+                    exclude: documentation("Tests/OpenBetterDisplayTests"))
     ]
 )

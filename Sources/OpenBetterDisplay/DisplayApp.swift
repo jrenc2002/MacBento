@@ -10,7 +10,7 @@ import SwiftUI
 enum Launcher {
     @MainActor static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
-        if let flag = args.first, ["--cli", "--mcp", "--help", "get"].contains(flag) {
+        if let flag = args.first, ["--cli", "--mcp", "--help", "get", "set", "help"].contains(flag) {
             exit(await DisplayCommand.run(args))
         }
         launch()

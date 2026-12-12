@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 构造命令参数、显示器快照、硬件读数和 JSON-RPC 请求。
- * [OUTPUT]: 验证目标唯一性、写入边界、百分比换算和 MCP 只读约束。
+ * [INPUT]: 构造脚本与 get、set 参数、显示器快照、硬件读数和 JSON-RPC 请求。
+ * [OUTPUT]: 验证筛选、格式、目标唯一性、写入边界、百分比换算和 MCP 只读约束。
  * [POS]: Commands 离线回归，不读取屏幕或修改真实硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,54 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(CommandAction(["--cli", "resolution"]), .resolution)
         XCTAssertEqual(CommandAction(["get", "-resolution"]), .resolution)
         XCTAssertNil(CommandAction(["get", "-resolution", "invalid"]))
+    }
+
+    func testPropertyQueriesPreserveOrderAndSupportDoubleHyphens() throws {
+        let args = ["get", "--displayWithMainStatus", "-resolution", "-hiDPI", "--refreshRate", "-identifier=name"]
+        let request = try XCTUnwrap(DisplayRequest(args))
+        XCTAssertEqual(request.target, .main)
+        XCTAssertEqual(request.properties, [.resolution, .hiDPI, .rate, .name])
+        XCTAssertEqual(CommandAction(args), CommandAction(["--cli", "read", "main", "resolution", "hiDPI", "refreshRate", "name"]))
+        XCTAssertEqual(DisplayRequest(["get", "-identifiers"])?.target, .all)
+        XCTAssertEqual(DisplayRequest(["get", "-displayID=2", "-hdr"])?.target, .id(2))
+        XCTAssertEqual(DisplayRequest(["get", "-ddc", "-vcp=0x10"])?.properties, [.ddc(16)])
+        XCTAssertEqual(DisplayRequest(["get", "-vcp=98", "-ddc"])?.properties, [.ddc(98)])
+        XCTAssertNil(DisplayRequest(["get", "-ddc"]))
+        XCTAssertNil(DisplayRequest(["get", "-hardwareFactoryReset"]))
+        XCTAssertNil(DisplayRequest(["get", "-resolution", "-displayID=1", "-name=Test"]))
+    }
+
+    func testWriteSyntaxRequiresSingleTargetAndHardwareValue() {
+        XCTAssertEqual(DisplayRequest(["set", "-name=Desk", "-brightness=75%"])?.write, .level(.brightness, 0.75))
+        XCTAssertEqual(DisplayRequest(["set", "-UUID=ABCD", "-hardwareContrast", "-value=0.1"])?.write,
+                       .level(.contrast, 0.1))
+        XCTAssertEqual(DisplayRequest(["set", "-displayID=3", "-mute=off"])?.write, .mute(false))
+        XCTAssertEqual(DisplayRequest(["set", "-displayWithMainStatus", "-changeInputSource=15"])?.write, .input(15))
+        for option in ["-brightness=80", "-volume=101%", "-hardwareContrast=-1%", "-volume=nan", "-mute=true",
+                       "-input=0", "-resolution=1280x720", "-hdr=on", "-connected=off", "-ddc=16"] {
+            XCTAssertNil(CommandAction(["set", "-displayID=2", option]))
+        }
+        XCTAssertNil(CommandAction(["set", "-brightness=0.8"]))
+        XCTAssertNil(CommandAction(["set", "-displayID=2", "-volume=25%", "-mute=off"]))
+        XCTAssertNil(CommandAction(["set", "-displayID=2", "-brightness=50%", "-value=1"]))
+    }
+
+    @MainActor
+    func testTargetSelectionAndPlainText() async throws {
+        let mode = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 59_940)
+        let first = DisplayInfo(id: 2, uuid: "ABC", name: "Desk", builtIn: false, primary: true,
+                                current: mode, modes: [mode])
+        let second = DisplayInfo(id: 3, uuid: "DEF", name: "Desk", builtIn: false, primary: false,
+                                 current: mode, modes: [mode])
+        let screens = [first, second]
+        XCTAssertEqual(try DisplayTarget.name("Desk").select(screens).count, 2)
+        XCTAssertThrowsError(try DisplayTarget.contains("desk").select(screens, requireUnique: true))
+        XCTAssertEqual(try DisplayTarget.main.select(screens).first?.id, 2)
+        XCTAssertEqual(try DisplayTarget.uuid("def").select(screens).first?.id, 3)
+        let fields: [DisplayProperty] = [.resolution, .pixels, .hiDPI, .rate, .name, .main]
+        var answer = [String]()
+        for field in fields { answer.append(try await field.read(first)) }
+        XCTAssertEqual(answer, ["1280x720", "2560x1440", "on", "59.94Hz", "Desk", "on"])
     }
 
     func testExplicitWritesOnly() {

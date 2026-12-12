@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 接收去掉可执行文件路径的参数，使用 DisplayQuery 和 DisplayHardware。
+ * [INPUT]: 接收去掉可执行文件路径的参数，使用 DisplayQuery、DisplayRequest 和 DisplayWrite。
  * [OUTPUT]: DisplayCommand.run 写入标准输出并返回进程退出码。错误单独送到标准错误。
  * [POS]: 无窗口入口。仅命令行显式 set 可下发硬件设置，MCP 路径只使用查询。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -11,9 +11,10 @@ enum CommandAction: Equatable {
     case help, server, resolution
     case read(DisplayQuery, String?)
     case write(String, DDCFeature, UInt16)
+    case request(DisplayRequest)
 
     init?(_ args: [String]) {
-        if args == ["--help"] || args == ["--cli", "--help"] || args == ["--cli"] {
+        if args == ["--help"] || args == ["help"] || args == ["--cli", "--help"] || args == ["--cli"] {
             self = .help
         } else if args == ["--cli", "resolution"] || args == ["get", "-resolution"] {
             self = .resolution
@@ -34,6 +35,12 @@ enum CommandAction: Equatable {
             }
             guard feature == .input ? (1...255).contains(value) : value <= 100 else { return nil }
             self = .write(args[2], feature, value)
+        } else if args.count >= 4, args[0] == "--cli", args[1] == "read" {
+            let target: DisplayTarget = args[2] == "main" ? .main : .script(args[2])
+            guard let request = DisplayRequest(reading: Array(args.dropFirst(3)), from: target) else { return nil }
+            self = .request(request)
+        } else if let request = DisplayRequest(args.first == "--cli" ? Array(args.dropFirst()) : args) {
+            self = .request(request)
         } else {
             return nil
         }
@@ -49,12 +56,22 @@ enum DisplayCommand {
       --cli modes DISPLAY                         显示模式 / List modes
       --cli hardware DISPLAY                      硬件读数 / Read hardware controls
       --cli edid DISPLAY                          识别数据 / Read EDID (Base64)
+      --cli read DISPLAY KEY [KEY ...]            按顺序读取属性 / Read properties in order
       --cli set DISPLAY brightness|contrast|volume 0..100
       --cli set DISPLAY input 1..255
+      get [TARGET] -resolution -hiDPI -refreshRate
+      get [TARGET] -hdr -rotation -identifier=name
+      get [TARGET] -hardwareBrightness -volume -hardwareContrast
+      get [TARGET] -i2cEDID | -EDIDReport | -ddc -vcp=0x10
+      get -identifiers                            所有桌面 / All active desktops
+      set TARGET -brightness=0.8 | -volume=25% | -mute=on
+      TARGET = -displayWithMainStatus | -displayID=ID | -UUID=UUID | -name=NAME
       --mcp                                       只读工具 / Read-only tools (stdio)
       --help                                      帮助 / Help
 
     DISPLAY 使用 list 返回的编号或 UUID。Use an ID or UUID from list.
+    read 另支持 main。get 默认选主屏。set 必须指定唯一目标。
+    read also accepts main. get defaults to the main screen. set requires a unique target.
     输入源使用十进制 DDC 编号。切换会中断画面。
     Use a decimal DDC input code. Changing inputs can interrupt the picture.
     硬件写入返回指令发送状态。请重新读取以确认结果。
@@ -63,7 +80,8 @@ enum DisplayCommand {
 
     static func run(_ arguments: [String]) async -> Int32 {
         guard let action = CommandAction(arguments) else {
-            FileHandle.standardError.write(Data((help + "\n").utf8))
+            let reason = "命令不受支持或参数无效。Unsupported command or invalid arguments.\n"
+            FileHandle.standardError.write(Data((reason + help + "\n").utf8))
             return 2
         }
         do {
@@ -75,17 +93,15 @@ enum DisplayCommand {
                 print(help)
             case .server:
                 try await DisplayMCP().serve()
+            case .request(let request):
+                print(try await request.execute())
             case .read(let query, let selector):
                 let data = try await query.read(selector)
                 print(String(decoding: data, as: UTF8.self))
             case .write(let selector, let feature, let value):
                 let screen = try DisplayQuery.resolve(selector, in: DisplayCatalog.screens(includeModes: false))
-                guard DisplayCatalog.identity(screen.id) == screen.uuid else { throw HardwareError.noDevice }
-                if feature == .input {
-                    try await DisplayHardware.selectInput(value, for: screen.id)
-                } else {
-                    try await DisplayHardware.setLevel(Double(value) / 100, feature: feature, for: screen.id)
-                }
+                let write = feature == .input ? DisplayWrite.input(value) : .level(feature, Double(value) / 100)
+                try await write.submit(to: screen)
                 print(#"{"submitted":true}"#)
             }
             return 0
