@@ -65,13 +65,54 @@ Run from the repository root. The default reference is a running BetterDisplay w
 
 ```sh
 swift Benchmarks/resolution.swift
-MACBENTO_APP=dist/0.10.0/MacBento.app swift Benchmarks/resolution.swift --main-display
-MACBENTO_APP=dist/0.10.0/MacBento.app MACBENTO_BASELINE=dist/0.9.1/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.11.0/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.11.0/MacBento.app MACBENTO_BASELINE=dist/0.10.0/MacBento.app swift Benchmarks/resolution.swift --main-display
 ```
 
 默认两边均执行 `get -resolution`。指定主屏时，两边均执行 `get -displayWithMainStatus -resolution`。两种查询分开比较。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统逻辑尺寸一致。若前后屏幕数、主屏编号或主屏分辨率不同，本轮作废。
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
+
+## MacBento 0.11.0 合盖与主屏查询 / Lid monitoring and primary display queries
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.11.0 (`5ba09c4`) · MacBento 0.10.0 (`f410a31`) · BetterDisplay 5.3.3
+
+**主屏查询 / Primary display query**
+
+铰链为 0°，仅内屏在线并保持唤醒。两边使用 `--main-display`。每款每轮测 20 次，结果均为 1710 × 1107。表中列出中位数和第 95 百分位数，单位为毫秒。
+
+The hinge read 0° and only the built-in panel was online and awake. Both apps used `--main-display`. All 20 timed calls per app per round returned 1710 × 1107. Each cell reports the median and 95th percentile in milliseconds.
+
+| 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---:|---:|---:|
+| MacBento 0.11.0 | 28.63 / 33.57 | 27.27 / 32.69 | 27.34 / 31.53 |
+| BetterDisplay 5.3.3 | 83.25 / 89.36 | 82.31 / 87.42 | 84.92 / 92.38 |
+
+三轮中位数的中位数分别为 27.34 和 83.25 毫秒。MacBento 在此项查询中用时少 67.16%。测试不含界面交互和实际切换分辨率。查询前后 BetterDisplay 有一个可见普通窗口，故未将它纳入空闲测试。
+
+The medians of the round medians were 27.34 and 83.25 ms. MacBento took 67.16% less time for this query. The test excludes GUI interaction and mode switching. BetterDisplay had one visible standard window before and after the queries, so it was excluded from idle testing.
+
+**合盖时菜单栏空闲 / Menu bar idle with lid closed**
+
+两版 MacBento 使用独立标识和临时签名。仅启用菜单栏和模拟合盖，未选无外屏睡眠。铰链为 0°，仅内屏在线并保持唤醒。等待 30 秒后同步采样三轮。每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数与范围。
+
+Each MacBento build had its own bundle identifier and ad hoc signature. Both launched with `-MenuBarOnly YES -simulateClosedLid YES -sleepDisplayOnLidClose NO`. The hinge read 0° with only the internal panel online and awake. After 30 seconds, we sampled both processes at 1 Hz for three 20-second rounds. Both had zero standard windows at all boundaries. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.11.0 | MacBento 0.10.0 |
+|---|---:|---:|
+| CPU (%) | 0.056 (0.042–0.082) | 0.105 (0.102–0.131) |
+| 系统记账内存 / Physical footprint (MiB) | 14.154 (14.128–14.159) | 14.173 (14.173–14.173) |
+| 驻留内存 / RSS (MiB) | 48.580 (47.725–48.606) | 48.394 (47.673–48.406) |
+| 中断唤醒 / Interrupt wakeups per second | 0.350 (0.350–0.600) | 1.600 (1.500–1.750) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+本次 CPU 从 0.105% 降至 0.056%，中断唤醒从每秒 1.600 次降至 0.350 次。系统记账内存少 0.019 MiB，驻留内存多 0.186 MiB。两项内存差异很小，未证明整体节省内存。两版各轮磁盘读写均为零。未测外接屏工作负载、总耗电或长期运行。
+
+CPU use fell from 0.105% to 0.056% and interrupt wakeups from 1.600 to 0.350 per second in this run. Physical footprint was 0.019 MiB lower and RSS 0.186 MiB higher. These small differences do not establish an overall memory saving. Both processes recorded zero disk reads and writes in each round. External monitors, total energy use and long sessions remain unmeasured.
+
+通用压缩包从 4,583,096 字节增至 4,750,307 字节，增加 3.65%。统计包含两种架构的可执行文件。
+
+The universal ZIP grew 3.65% from 4,583,096 to 4,750,307 bytes. Both archives include executables for both architectures.
 
 ## MacBento 0.10.0 包体积与开销 / Package size and runtime costs
 
