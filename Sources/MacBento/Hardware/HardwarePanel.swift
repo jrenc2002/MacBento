@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从父视图接收 CGDirectDisplayID 和 Workspace 分组控制与背光变化通知，从 DisplayHardware 读取真实硬件能力。
- * [OUTPUT]: 提供硬件表单，按真实读数展示 Apple 自动亮度、物理亮度、环境光和 DDC 控制。
+ * [OUTPUT]: 硬件表单展示 Apple 亮度报告与 DDC 控制。有输入源读数时才挂载 InputSourceSection。
  * [POS]: Hardware 的用户入口。按屏幕隔离草稿，合并连续拖动，写入后重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,7 +21,6 @@ private struct HardwareForm: View {
     @State private var appleReport: AppleBrightnessReport?
     @State private var busy = false
     @State private var message: String?
-    @State private var input: UInt16?
     @State private var capabilities: DDCCapabilities?
     @State private var colors: [DDCFeature: DDCReading]?
     @State private var query = "10"
@@ -59,16 +58,6 @@ private struct HardwareForm: View {
         .task { await reload() }
         .onReceive(workspace.backlightChanges) { display in
             if display == id && !busy { Task { await reload() } }
-        }
-        .alert("切换显示器输入源？", isPresented: Binding(
-            get: { input != nil }, set: { if !$0 { input = nil } }
-        ), presenting: input) { target in
-            Button("切换") {
-                Task { await reload { try await DisplayHardware.selectInput(target, for: id) } }
-            }
-            Button("取消", role: .cancel) {}
-        } message: { target in
-            Text("切换到 \(DDCInput.name(target)) 后，这台 Mac 的画面会消失。请用显示器上的按键切回。")
         }
     }
 
@@ -143,25 +132,13 @@ private struct HardwareForm: View {
                 }
             }
         }
-        if let current = state.controls[.input]?.current {
-            Section {
-                LabeledContent("当前输入源", value: DDCInput.name(current))
-                let reported = capabilities?.inputs ?? []
-                LabeledContent(reported.isEmpty ? "手动切换" : "显示器报告的接口") {
-                    Menu("选择接口") {
-                        ForEach(reported.isEmpty ? DDCInput.standard : reported, id: \.self) { code in
-                            Button(DDCInput.name(code)) { input = code }.disabled(current == code)
-                        }
+        if let current = state.controls[.input]?.current,
+           let display = workspace.screens.first(where: { $0.id == id && !$0.builtIn }) {
+            InputSourceSection(display: display, current: current, reported: capabilities?.inputs) { settings, item in
+                Task {
+                    await reload {
+                        try await settings.select(item, on: display, reported: capabilities?.inputs)
                     }
-                    .fixedSize()
-                }
-            } header: {
-                Text("输入源")
-            } footer: {
-                if capabilities == nil {
-                    Text("手动列表使用标准编号。点按下方「读取能力」查看此屏报告的接口。")
-                } else if capabilities?.inputs.isEmpty == true {
-                    Text("此屏未报告接口列表。请按显示器标识手动选择。")
                 }
             }
         }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 通过 AdvancedDisplayAPI 读取设备类别和系统 EDID。用 EDIDRecord 校验产品名。只有内屏缺少 EDID 时查询系统产品名。
- * [OUTPUT]: DisplayRequest 取条件交集。产品名筛选只用于查询。写入仍要求唯一桌面。
+ * [OUTPUT]: DisplayRequest 取条件交集。产品名筛选只用于查询。写入仍要求唯一桌面。输入源切换把 UUID 交给硬件队列。
  * [POS]: 按需采集镜像、坐标与识别数据。前后核对设备身份，防止复用编号时选错屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -153,7 +153,7 @@ enum DisplayWrite: Equatable {
         case .mode(let mode): try mode.apply(to: screen)
         case .autoBrightness(let value): try await DisplayHardware.setAutoBrightness(value, for: screen.id)
         case .mute(let value): try await DisplayHardware.setMuted(value, for: screen.id)
-        case .input(let code): try await DisplayHardware.selectInput(code, for: screen.id)
+        case .input(let code): try await DisplayHardware.selectInput(code, for: screen.id, expectedUUID: screen.uuid)
         case .level(let feature, let fraction):
             try await DisplayHardware.setLevel(fraction, feature: feature, for: screen.id)
         case .offset(let feature, let delta):

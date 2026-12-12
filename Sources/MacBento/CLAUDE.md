@@ -14,7 +14,7 @@
 
 - [Streaming/](Streaming/CLAUDE.md) 按采集请求共享画面，支持多路输出、窗口组、选区裁剪、像素映射、命名画面预设和浮窗恢复。
 
-- [Hardware/](Hardware/CLAUDE.md) 按设备身份匹配外接屏并实现硬件控制协议。
+- [Hardware/](Hardware/CLAUDE.md) 按设备身份匹配外接屏并实现硬件控制协议。按屏幕保存输入源名称、图标、四组顺序及隐藏项。
 
 - [Audio/](Audio/CLAUDE.md) 可见页面与音效按需监听设备。快捷键只请求一次读数。主音量与静音分别选择来源。音频样本仅在本机回调中传递。
 

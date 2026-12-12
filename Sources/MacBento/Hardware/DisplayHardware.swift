@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection 和设备实际返回的量程。
- * [OUTPUT]: 提供含量化误差的背光读数、自动亮度、Apple 亮度报告、EDID、快照和可核对身份的单项写入。
+ * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。切换输入源时在队列内再次核实屏幕身份。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -109,15 +109,24 @@ enum DisplayHardware {
         try await setDiscrete(muted ? 1 : 2, feature: .mute, for: id)
     }
 
-    static func selectInput(_ input: UInt16, for id: CGDirectDisplayID) async throws {
+    static func selectInput(_ input: UInt16, for id: CGDirectDisplayID, expectedUUID: String? = nil) async throws {
         guard (1...255).contains(input) else { throw HardwareError.range }
-        try await setDiscrete(input, feature: .input, for: id)
+        guard let uuid = expectedUUID ?? DisplayCatalog.identity(id) else { throw HardwareError.noDevice }
+        try await setDiscrete(input, feature: .input, for: id, expectedUUID: uuid)
     }
 
-    private static func setDiscrete(_ value: UInt16, feature: DDCFeature, for id: CGDirectDisplayID) async throws {
+    private static func setDiscrete(_ value: UInt16, feature: DDCFeature, for id: CGDirectDisplayID,
+                                    expectedUUID: String? = nil) async throws {
         try await perform {
+            func checkIdentity() throws {
+                if let expectedUUID, !DisplayCatalog.isOnline(id) || DisplayCatalog.identity(id) != expectedUUID {
+                    throw HardwareError.noDevice
+                }
+            }
+            try checkIdentity()
             let monitor = try MonitorConnection(display: id)
             let reading = try monitor.read(feature)
+            try checkIdentity()
             if reading.current != value { try monitor.write(value, to: feature) }
         }
     }

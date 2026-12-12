@@ -223,6 +223,16 @@ In Advanced, check the panel’s potential headroom. Above 1×, click 检测 3 �
 
 The reference at 1× is SDR white. This ratio alone cannot determine luminance in nits. The test leaves backlight settings untouched and reads no desktop content. The passive query `--cli read main edrHeadroom potentialEDRHeadroom` draws no highlight.
 
+**自定外接屏输入源 / Customize monitor inputs**
+
+打开外接屏的“硬件”。支持 DDC 输入源读取时，进入“输入源 → 编辑列表”。可从设备声明导入，或填写 1 至 255 的十进制编号，也接受带 `0x` 前缀的十六进制。可指定名称、图标、组内顺序和四个分组，也可单独隐藏。每台显示器独立保存。停用列表会保留编辑内容。
+
+保存不会发送切换命令。切换前请核对屏幕与编号。切换后 Mac 画面会从该输入消失，部分设备需要用实体按键切回。硬件使用标准的 DDC 输入源控制码 `0x60`。脚本切换使用十进制编号。
+
+Under Hardware on an external monitor that reports DDC input selection, open Input Source → Edit List. Import reported inputs or enter codes from 1 to 255 in decimal or `0x` hexadecimal. Choose a name, icon, order and one of four groups, or hide an input. Disabling a custom list keeps the edits for that display.
+
+Saving a list sends no switch command. Verify the display and input before confirming. Switching away removes the Mac picture on that input. Some monitors require physical controls to switch back. Hardware writes use standard DDC code `0x60`. Command-line input codes are decimal.
+
 **组合亮度 / Combined brightness**
 
 选择显示器，打开“概览”。设备提供背光读数时，可开启“组合亮度”。默认关闭。概览和菜单栏共用这块屏幕的配置。单独调节硬件或软件亮度后，若两个读数无法对应同一位置，组合滑块显示“手动”。移动该滑块即可同步两路亮度。
