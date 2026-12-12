@@ -1,12 +1,22 @@
 /**
- * [INPUT]: SwiftUI 驱动窗口与菜单栏，AppKit 通知退出。
- * [OUTPUT]: DisplayApp 建立同一份 Workspace，退出时还原未确认的模式与临时调色。
+ * [INPUT]: 命令行参数决定启动方式。SwiftUI 驱动窗口与菜单栏，AppKit 通知退出。
+ * [OUTPUT]: Launcher 分派无窗口命令。DisplayApp 建立同一份 Workspace，退出时还原未确认的模式与临时调色。
  * [POS]: 应用入口。关闭主窗口后菜单栏保留，快捷键可以重新显示窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
 @main
+enum Launcher {
+    @MainActor static func main() async {
+        let args = Array(CommandLine.arguments.dropFirst())
+        if let flag = args.first, ["--cli", "--mcp", "--help"].contains(flag) {
+            exit(await DisplayCommand.run(args))
+        }
+        DisplayApp.main()
+    }
+}
+
 struct DisplayApp: App {
     @NSApplicationDelegateAdaptor(DisplayDelegate.self) private var delegate
     @StateObject private var workspace = Workspace()
