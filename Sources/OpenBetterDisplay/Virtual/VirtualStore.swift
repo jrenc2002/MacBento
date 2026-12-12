@@ -18,7 +18,13 @@ extension OBDVirtualConnection: VirtualConnection {}
 
 @MainActor
 final class VirtualStore: ObservableObject {
-    static let shared = VirtualStore(defaults: .standard) { profile in
+    static let shared = VirtualStore(defaults: .standard)
+
+    convenience init(defaults: UserDefaults) {
+        self.init(defaults: defaults, connect: Self.connectSystem)
+    }
+
+    private static func connectSystem(_ profile: VirtualProfile) throws -> VirtualConnection {
         let modes = profile.modes.map {
             OBDVirtualMode(width: $0.width, height: $0.height, refreshRate: $0.refreshRate)
         }

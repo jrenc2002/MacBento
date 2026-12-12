@@ -14,6 +14,7 @@
 - ColorTests.swift 验证临时调光、曲线、ICC 变换和撤回识别。
 
 - VirtualTests.swift 验证虚拟屏配置与生命周期。
+- LiveVirtualTests.swift 仅在显式启用后创建临时虚拟屏，验证真实切换与断开。
 
 - DiagnosticsTests.swift 验证识别数据和覆盖文件导出。
 
