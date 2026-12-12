@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从 DisplayCatalog 核对编号和 UUID，用 AdvancedDisplayAPI 与 IOKit 确认系统直连屏。
- * [OUTPUT]: ScalingTarget.inspect 返回型号、未旋转的原生尺寸、转向状态和同型号的其他屏幕名称。
+ * [OUTPUT]: ScalingTarget.inspect 核实型号、原生尺寸、转向和同型号屏幕。snapshot 同时返回本轮的桌面模式。
  * [POS]: Diagnostics 的只读设备快照。向 ScalingPlan 提供面板依据，不用当前桌面猜测原生尺寸。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,11 @@ struct ScalingTarget: Equatable {
     let matchingNames: [String]
 
     @MainActor static func inspect(_ display: DisplayInfo, screens: [DisplayInfo]) -> ScalingTarget? {
+        snapshot(display, screens: screens)?.target
+    }
+
+    @MainActor static func snapshot(_ display: DisplayInfo, screens: [DisplayInfo])
+        -> (target: ScalingTarget, modes: [DisplayMode])? {
         let id = display.id
         guard let model = connectedModel(display) else { return nil }
         let angle = CGDisplayRotation(id)
@@ -26,7 +31,8 @@ struct ScalingTarget: Equatable {
         }
         // 枚举期间设备可被拔出，系统还会复用显示编号。
         guard CGDisplayRotation(id) == angle, connectedModel(display) == model else { return nil }
-        return resolve(display, candidates: candidates, angle: angle, modes: modes)
+        guard let target = resolve(display, candidates: candidates, angle: angle, modes: modes) else { return nil }
+        return (target, modes.map(\.0) + [display.current])
     }
 
     // MARK: - 型号和连接

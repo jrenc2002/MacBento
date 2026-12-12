@@ -190,11 +190,13 @@ At 12 matching sizes or more, both sliders show percentages and resolution. With
 
 1. 在侧栏选择独立显示的内建屏或直连实体屏。打开“灵活缩放”。按未旋转的面板比例生成最多 256 个桌面尺寸。可自定范围、步长和显示名称。面板宽高只用于计算尺寸。
 2. 先预览。最右列列出系统现有模式。导出只生成 XML 文件。编辑草稿不会切换分辨率。系统决定接受哪些请求。
-3. “应用”和“移除配置”需要确认及管理员授权。它们会影响厂商和产品编号相同的所有屏幕。重启 Mac 后在“概览”核对结果。本工具只替换或移除自身写入且校验通过的文件。配置会保留到主动移除。卸载应用前请先移除配置。
+3. “应用”和“移除配置”需要确认及管理员授权。它们会影响厂商和产品编号相同的所有屏幕。本工具只替换或移除自身写入且能完整识别的文件。卸载应用前请先移除配置。
+4. 重启 Mac 后回到“灵活缩放”，点“刷新”和“逐项核对”。按 HiDPI、标准或缺失筛选已安装的尺寸。系统原有模式也算可用。“刷新”保留草稿。命令行可用 `--cli scaling main` 查询主屏。
 
 1. Select an independent built-in panel or a directly connected physical display. Open 灵活缩放 (Flexible Scaling). Generate up to 256 desktop sizes using the unrotated aspect ratio. Customize bounds, step and display name. Panel dimensions only guide the calculation.
 2. Preview first. The last column shows modes currently available in macOS. Export writes an XML file. Editing a draft leaves the active resolution unchanged. macOS decides which requests to accept.
-3. Apply and Remove require confirmation and administrator authorization. Changes affect every display with the same vendor and product IDs. Restart the Mac and check Overview. MacBento only replaces or removes its own verified files. Remove the persistent configuration before uninstalling the app.
+3. Apply and Remove require confirmation and administrator authorization. Changes affect every display with the same vendor and product IDs. MacBento only replaces or removes its own verified, fully recognized files. Remove the configuration before uninstalling the app.
+4. After restarting your Mac, return to Flexible Scaling. Click 刷新 (Refresh) and 逐项核对 (Inspect). Filter installed sizes by HiDPI, standard or missing modes. Existing system modes also count as available. Refresh preserves the draft. Use `--cli scaling main` to check the main display.
 
 **0.5.0 新增 / New in 0.5.0**
 

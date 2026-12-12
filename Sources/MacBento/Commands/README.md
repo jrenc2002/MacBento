@@ -68,6 +68,16 @@ The report includes `displayID`, `name` and decimal `vendor` and `product` IDs.
 `rotated` indicates a 90° or 270° rotation. `matchingNames` lists other eligible desktops of the same model.
 All displays of that model share `installPath`. The path does not indicate whether the file exists.
 
+`installation` 有三个值。未安装返回 `absent`，无法核验返回 `conflict`，核验通过返回 `managed`。
+仅 `managed` 包含 `availability`。按未旋转的桌面尺寸查看 `sizes`。
+每行的 `hiDPI` 和 `standard` 分别标注两种密度。已提供为 `true`，缺失为 `false`，未请求为 `null`。
+`missing` 按密度计数。`unknown` 单列未识别条目。`readOnly` 表示界面禁止覆盖或移除。
+
+`installation` reports `absent` for no file, `conflict` for an unverified file and `managed` for a verified one.
+Only `managed` includes `availability`. Its `sizes` list uses unrotated desktop dimensions.
+For each size, `hiDPI` and `standard` are `true` for available, `false` for missing and `null` for unrequested.
+`missing` counts requested densities separately. `unknown` counts unrecognized entries. `readOnly` disables replacement and removal in the app.
+
 将下列方案保存为 `plan.json`。尺寸按未旋转的方向填写。
 Save this example as `plan.json`. Enter all sizes in the unrotated orientation.
 

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 模拟主屏模式、缩放目标、方案文件、模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
- * [OUTPUT]: 验证主屏读取绕过桌面枚举、缩放导出、模式回退、合盖与睡眠、选屏唯一性、色彩、量程和 MCP 只读约束。
+ * [OUTPUT]: 验证主屏直读、已安装缩放逐项核验、草稿导出、模式回退、合盖与睡眠、选屏、色彩、量程和 MCP 只读约束。
  * [POS]: Commands 回归。缩放测试在内存中核对 XML，不安装配置或改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -31,12 +31,14 @@ final class CommandTests: XCTestCase {
         let screen = DisplayInfo(id: 2, uuid: "Desk", name: "Screen", builtIn: false,
                                  primary: true, current: mode, modes: [mode])
         func report(_ target: ScalingTarget) throws -> [String: Any] {
-            let data = try ScalingCommand.report(target, display: screen)
+            let data = try ScalingCommand.report(target, display: screen, state: .absent, modes: screen.modes)
             return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         }
         let target = scalingTarget(native: .init(width: 3840, height: 2160))
         let values = try report(target)
         XCTAssertEqual(values["displayID"] as? Int, 2)
+        XCTAssertEqual(values["installation"] as? String, "absent")
+        XCTAssertNil(values["availability"])
         XCTAssertEqual(values["name"] as? String, "Screen")
         XCTAssertEqual(values["native"] as? String, "3840x2160")
         XCTAssertEqual(values["rotated"] as? Bool, true)
@@ -45,6 +47,38 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(values["matchingNames"] as? [String], ["Other Desk"])
         XCTAssertEqual(values["installPath"] as? String, target.model.installURL.path)
         XCTAssertTrue(try report(scalingTarget())["native"] is NSNull)
+    }
+
+    func testScalingReportDistinguishesMissingFromUnrequestedModes() throws {
+        let target = scalingTarget()
+        let mode = DisplayMode(width: 720, height: 1280, pixelWidth: 1440, pixelHeight: 2560, milliHz: 60_000)
+        let screen = DisplayInfo(id: 2, uuid: "Desk", name: "Screen", builtIn: false,
+                                 primary: true, current: mode, modes: [mode])
+        func report(_ state: ScalingInstallation.State) throws -> [String: Any] {
+            let data = try ScalingCommand.report(target, display: screen, state: state, modes: screen.modes)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+        let plan = ScalingPlan(custom: [.init(width: "1280", height: "720"),
+                                        .init(width: "1920", height: "1080")], includeStandard: false)
+        let result = try plan.prepare(for: target.model, native: nil)
+        let state = try ScalingInstallation(model: target.model).state(for: result)
+        let fields = try report(state)
+        XCTAssertEqual(fields["installation"] as? String, "managed")
+        let audit = try XCTUnwrap(fields["availability"] as? [String: Any])
+        XCTAssertEqual(audit["hiDPI"] as? Int, 1)
+        XCTAssertEqual(audit["standard"] as? Int, 0)
+        XCTAssertEqual(audit["missing"] as? Int, 1)
+        XCTAssertEqual(audit["unknown"] as? Int, 0)
+        XCTAssertEqual(audit["readOnly"] as? Bool, false)
+        let sizes = try XCTUnwrap(audit["sizes"] as? [[String: Any]])
+        XCTAssertEqual(sizes.compactMap { $0["width"] as? Int }, [1280, 1920])
+        XCTAssertEqual(sizes.compactMap { $0["hiDPI"] as? Bool }, [true, false])
+        XCTAssertTrue(sizes.allSatisfy { $0["standard"] is NSNull })
+        for invalid in [ScalingInstallation.State.conflict, .managed(result.data)] {
+            let unavailable = try report(invalid)
+            XCTAssertEqual(unavailable["installation"] as? String, "conflict")
+            XCTAssertNil(unavailable["availability"])
+        }
     }
 
     func testScalingExportCombinesFlexibleAndCustomSizesInXML() throws {

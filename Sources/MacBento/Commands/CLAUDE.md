@@ -4,7 +4,7 @@
 - SystemColorCommand.swift 读取或设置夜览、色温与原彩显示。拒绝设备选择器，写入后核对结果。
 - LidCommand.swift 从同一份合盖快照输出角度、判定结果及电源标志。缺测时保留未知，不推断开盖。
 - DisplayCommand.swift 解析完全部属性和目标再分派。主屏当前模式只读一次，跳过桌面枚举。混合查询、组合筛选和写入保留完整选屏。
-- ScalingCommand.swift 用 ScalingTarget 查询面板和同型号桌面。把脚本 JSON 转为 ScalingPlan，只向标准输出交付 XML，不提供安装入口。
+- ScalingCommand.swift 用 ScalingTarget 查询直连屏。复用 ScalingAudit 输出已安装尺寸的可用性。指定草稿时只导出 XML。
 - DisplayRequest.swift 按系统判定的类型、桌面和硬件条件取交集。离线内建屏仍可查身份。单次写入只接受一台活动桌面的一项硬件值或一组模式条件。
 - ModeCommand.swift 对照 DisplayCatalog 精确选取逻辑尺寸、HiDPI 和固定刷新率。写入和恢复前核对身份，读回不符时复用原模式对象。
 - DisplayLevel.swift 将 min、max 和 offset 转换为硬件比例，按量程起点区分绝对值和增量。

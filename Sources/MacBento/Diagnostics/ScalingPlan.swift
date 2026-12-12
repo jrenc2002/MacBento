@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收面板原生尺寸、用户填写的逻辑边界、步长、单独指定的尺寸和型号名称。
- * [OUTPUT]: ScalingPlan 生成去重的尺寸和型号覆盖文件。ScalingAvailability 只从现有模式统计支持情况。
+ * [OUTPUT]: ScalingPlan 合并尺寸，标注重复项并编码。ScalingAvailability 按逻辑与渲染像素精确核对两种密度。
  * [POS]: 预览和安装使用同一个计算结果。待编辑的文本可以为空，绝不把未确认的模式当成可用模式。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -43,6 +43,7 @@ struct ScalingPlan: Equatable, Codable {
     struct Result {
         let sizes: [Size]
         let data: Data
+        var repeated = Set<Size>()
     }
 
     func prepare(for model: DisplayOverride, native: Size?) throws -> Result {
@@ -51,9 +52,11 @@ struct ScalingPlan: Equatable, Codable {
             throw Issue.invalidName
         }
         var sizes = Set(flexible ? try generated(native: native) : [])
+        var repeated = Set<Size>()
         for row in custom {
-            if let size = row.size { sizes.insert(size) }
-            else if let w = Int(row.width), let h = Int(row.height), w > 0, h > 0 { throw Issue.overflow }
+            if let size = row.size {
+                if !sizes.insert(size).inserted { repeated.insert(size) }
+            } else if let w = Int(row.width), let h = Int(row.height), w > 0, h > 0 { throw Issue.overflow }
             else if [row.width, row.height].contains(where: {
                 !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } && Int($0) == nil
             }) { throw Issue.overflow }
@@ -61,7 +64,8 @@ struct ScalingPlan: Equatable, Codable {
         guard sizes.count <= Self.limit else { throw Issue.tooMany }
         let ordered = sizes.sorted { ($0.width, $0.height) < ($1.width, $1.height) }
         let formats: [DisplayOverride.Encoding] = includeStandard ? [.highDensity, .standard] : [.highDensity]
-        return try Result(sizes: ordered, data: model.encode(record: nil, sizes: ordered, formats: formats, name: label))
+        let data = try model.encode(record: nil, sizes: ordered, formats: formats, name: label)
+        return Result(sizes: ordered, data: data, repeated: repeated)
     }
 
     // MARK: - 所有边界都在面板未旋转时计算。避免把当前渲染尺寸当成面板物理尺寸。
@@ -100,14 +104,18 @@ struct ScalingPlan: Equatable, Codable {
 }
 
 struct ScalingAvailability {
-    private var high = Set<DisplayOverride.Size>()
-    private var standard = Set<DisplayOverride.Size>()
+    private(set) var high = Set<DisplayOverride.Size>()
+    private(set) var standard = Set<DisplayOverride.Size>()
 
     init(modes: [DisplayMode], rotated: Bool) {
         for mode in modes {
             guard let size = DisplayOverride.Size(width: rotated ? mode.height : mode.width,
                                                 height: rotated ? mode.width : mode.height) else { continue }
-            if mode.hiDPI { high.insert(size) } else { standard.insert(size) }
+            if mode.pixelWidth == mode.width * 2, mode.pixelHeight == mode.height * 2 {
+                high.insert(size)
+            } else if mode.pixelWidth == mode.width, mode.pixelHeight == mode.height {
+                standard.insert(size)
+            }
         }
     }
 

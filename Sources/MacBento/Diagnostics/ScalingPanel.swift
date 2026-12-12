@@ -1,7 +1,7 @@
 /**
- * [INPUT]: Workspace 发布活动桌面。ScalingEditor 提供配置草稿、已核验的预览和待确认请求。
- * [OUTPUT]: ScalingPanel 展示原生尺寸、范围、逐项预览与已安装状态。支持独立导出和授权应用。
- * [POS]: 只在打开灵活缩放时探测驱动。实际可用模式取自显示快照，预览不切换桌面。
+ * [INPUT]: Workspace 提供活动桌面。ScalingEditor 分离已安装的核验报告与配置草稿。
+ * [OUTPUT]: ScalingPanel 提供尺寸对照、草稿预览、独立导出和授权应用。
+ * [POS]: 前台或手动刷新只重新枚举桌面和文件，不触发工作区的设备联动。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -15,15 +15,33 @@ struct ScalingPanel: View {
     var body: some View {
         Group {
             if let editor {
-                ScalingForm(display: display, editor: editor)
+                ScalingForm(display: display, editor: editor, refresh: refresh)
             } else {
                 ContentUnavailableView("无法核实面板型号", systemImage: "display.trianglebadge.exclamationmark",
                     description: Text("请选择独立显示的内建屏或直连实体屏。镜像、虚拟屏和第三方显示驱动不支持此配置。"))
             }
         }
-        .onReceive(workspace.$screens) { screens in
-            let target = ScalingTarget.inspect(display, screens: screens)
-            if target != editor?.target { editor = target.map { ScalingEditor(target: $0) } }
+        .onReceive(workspace.$screens) { update($0) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refresh()
+        }
+    }
+
+    private func refresh() {
+        guard editor?.busy != true else { return }
+        update(DisplayCatalog.screens(includeModes: false))
+    }
+
+    private func update(_ screens: [DisplayInfo]) {
+        guard let screen = screens.first(where: { $0.id == display.id && $0.uuid == display.uuid }),
+              let (target, modes) = ScalingTarget.snapshot(screen, screens: screens) else {
+            editor = nil
+            return
+        }
+        if let editor, target == editor.target {
+            editor.refresh(modes: modes)
+        } else {
+            editor = ScalingEditor(target: target, modes: modes)
         }
     }
 }
@@ -31,14 +49,16 @@ struct ScalingPanel: View {
 private struct ScalingForm: View {
     let display: DisplayInfo
     @ObservedObject var editor: ScalingEditor
+    let refresh: () -> Void
     @State private var preview = false
+    @State private var inspecting = false
 
     private var target: ScalingTarget { editor.target }
     private var draft: Binding<ScalingPlan> { editor.editing }
     private var affected: String {
         let names = target.matchingNames
-        return names.isEmpty ? "此配置对所有相同厂商和产品编号的屏幕生效。" :
-            "此配置影响所有同型号屏幕。当前还包括 " + names.joined(separator: "、") + "。"
+        let scope = "配置影响所有相同厂商和产品编号的屏幕，包括今后接入的屏幕。"
+        return names.isEmpty ? scope : scope + "当前还包括 " + names.joined(separator: "、") + "。"
     }
 
     var body: some View {
@@ -52,15 +72,19 @@ private struct ScalingForm: View {
                     }
                     Spacer()
                     status
+                    Button("刷新", systemImage: "arrow.clockwise", action: refresh)
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                        .help("重新核对已安装文件和当前可用模式，保留草稿")
                 }
                 TextField("显示名称", text: draft.name, prompt: Text("保留默认名称"))
                     .multilineTextAlignment(.trailing)
             } footer: { Text(affected) }
+            if let audit = editor.audit { installed(audit) }
             automatic
             custom
             Section("系统配置") {
                 Text(target.model.installURL.path).font(.caption.monospaced()).textSelection(.enabled)
-                if editor.state.installed {
+                if editor.canRemove {
                     Button("移除配置…", role: .destructive) { editor.confirm(removing: true) }
                 }
                 Text("应用和移除都需要管理员授权。重启 Mac 后请重新核对可用模式。")
@@ -72,21 +96,51 @@ private struct ScalingForm: View {
         .disabled(editor.busy)
         .sheet(isPresented: $preview) {
             if let result = editor.result {
-                ScalingPreview(sizes: result.sizes,
-                               availability: ScalingAvailability(modes: display.modes, rotated: target.rotated))
+                ScalingPreview(sizes: result.sizes, availability: editor.available)
             }
         }
+        .sheet(isPresented: $inspecting) { ScalingAuditSheet(editor: editor) }
         .alert(item: $editor.request) { request in
             let removal = request.plan == nil
-            let title = removal ? "移除该型号的配置？" : "应用该型号的配置？"
+            let replacing = editor.state.installed && !removal
+            let title = removal ? "移除该型号的配置？" : (replacing ? "替换该型号的已有配置？" : "应用该型号的配置？")
             let detail = removal ? "移除 MacBento 写入的文件，保留本地草稿。" :
-                "按当前草稿写入完整配置，包含 \(request.count) 个尺寸。"
+                (replacing ? "将整份替换已安装的配置，原有 \(editor.audit?.rows.count ?? 0) 个尺寸不会自动保留。" : "") +
+                "当前草稿包含 \(request.count) 个尺寸。"
             let action = { Task { await editor.apply(request, display: display) } }
             return Alert(title: Text(title),
                          message: Text("\(affected)\n\(detail)\n需要管理员授权。重启 Mac 后可核对实际生效的模式。"),
                          primaryButton: removal ? .destructive(Text("移除")) { _ = action() } :
                             .default(Text("应用")) { _ = action() },
                          secondaryButton: .cancel(Text("取消")))
+        }
+    }
+
+    private func installed(_ audit: ScalingAudit) -> some View {
+        Section {
+            if let name = audit.name { LabeledContent("已安装名称", value: name) }
+            if !audit.rows.isEmpty {
+                LabeledContent("当前可用") {
+                    HStack {
+                        Text("HiDPI \(audit.highCount) · 标准 \(audit.standardCount)")
+                        Button("逐项核对…") { inspecting = true }
+                    }
+                }
+                if audit.missingCount > 0 {
+                    Label("系统尚未提供 \(audit.missingCount) 个请求的模式", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+            }
+            if audit.readOnly {
+                let count = audit.unknownCount
+                Text(count > 0 ? "有 \(count) 个未识别条目。保留原文件，仅可预览或导出草稿。" :
+                        "文件包含无法识别的配置。保留原文件，仅可预览或导出草稿。")
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("已安装的配置")
+        } footer: {
+            Text("核对以磁盘文件为准。系统已有的模式也会计入，无法据此判定配置已生效。")
         }
     }
 
@@ -123,7 +177,16 @@ private struct ScalingForm: View {
             ForEach(draft.custom) { row in
                 let id = row.wrappedValue.id
                 HStack {
-                    dimensions("桌面尺寸", row: row, width: "宽", height: "高")
+                    VStack(alignment: .leading, spacing: 4) {
+                        dimensions("桌面尺寸", row: row, width: "宽", height: "高")
+                        if let size = row.wrappedValue.size {
+                            let duplicate = editor.result?.repeated.contains(size) == true
+                            Text((duplicate ? "重复，已合并 · " : "") + editor.available.status(size))
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text("请填写有效的宽度和高度").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     Button("删除尺寸", systemImage: "minus.circle", role: .destructive) {
                         draft.wrappedValue.custom.removeAll { $0.id == id }
                     }.labelStyle(.iconOnly).buttonStyle(.borderless)

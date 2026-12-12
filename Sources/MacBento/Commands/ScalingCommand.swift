@@ -1,6 +1,6 @@
 /**
- * [INPUT]: DisplayTarget 选出唯一桌面。ScalingTarget 核对面板。可选 JSON 文件提供逻辑尺寸。
- * [OUTPUT]: ScalingCommand 返回目标 JSON 或 ScalingPlan 生成的 XML。型号和目标路径只取自设备。
+ * [INPUT]: ScalingTarget 核对唯一桌面的型号与模式。ScalingInstallation 提供磁盘状态。可选 JSON 指定草稿。
+ * [OUTPUT]: ScalingCommand 返回目标和 ScalingAudit 的逐项核验结果，指定草稿时只导出 XML。
  * [POS]: 命令行与缩放预览共用编码器。文件输入仅限本地脚本，不向 MCP 开放，不安装覆盖文件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,20 +11,39 @@ enum ScalingCommand {
     static func execute(_ selector: DisplayTarget, path: String?) throws -> Data {
         let screens = DisplayCatalog.screens(includeModes: false)
         let display = try selector.select(screens, requireUnique: true)[0]
-        guard let target = ScalingTarget.inspect(display, screens: screens) else { throw Issue.unavailable }
-        guard let path else { return try report(target, display: display) }
+        guard let (target, modes) = ScalingTarget.snapshot(display, screens: screens) else { throw Issue.unavailable }
+        guard let path else {
+            return try report(target, display: display, state: ScalingInstallation(model: target.model).read(),
+                              modes: modes)
+        }
         let data = try Data(contentsOf: URL(fileURLWithPath: path))
         return try export(data, for: target)
     }
 
-    static func report(_ target: ScalingTarget, display: DisplayInfo) throws -> Data {
+    static func report(_ target: ScalingTarget, display: DisplayInfo, state: ScalingInstallation.State,
+                       modes: [DisplayMode]) throws -> Data {
         let native = target.native.map { "\($0.width)x\($0.height)" }
-        let fields: [String: Any] = [
+        var fields: [String: Any] = [
             "displayID": display.id, "name": display.name,
             "vendor": target.model.vendor, "product": target.model.product,
             "native": native as Any, "rotated": target.rotated,
             "matchingNames": target.matchingNames, "installPath": target.model.installURL.path
         ]
+        if state.installed, let audit = ScalingAudit(model: target.model, state: state,
+                                                     modes: modes, rotated: target.rotated) {
+            fields["installation"] = "managed"
+            let sizes: [[String: Any]] = audit.rows.map {
+                ["width": $0.size.width, "height": $0.size.height,
+                 "hiDPI": $0.high as Any, "standard": $0.standard as Any]
+            }
+            fields["availability"] = [
+                "hiDPI": audit.highCount, "standard": audit.standardCount,
+                "missing": audit.missingCount, "unknown": audit.unknownCount,
+                "readOnly": audit.readOnly, "sizes": sizes
+            ] as [String: Any]
+        } else {
+            fields["installation"] = state == .absent ? "absent" : "conflict"
+        }
         var data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes])
         data.append(0x0A)
         return data
