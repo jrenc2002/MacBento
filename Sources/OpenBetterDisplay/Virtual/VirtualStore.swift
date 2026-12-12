@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 UserDefaults 保存屏幕参数，依赖 VirtualBridge 创建系统连接。
+ * [INPUT]: 读取 VirtualProfile 模式列表，依赖 UserDefaults 持久化与 VirtualBridge 连接系统。
  * [OUTPUT]: VirtualStore 向面板提供配置、连接状态和每台屏幕的失败原因。
  * [POS]: 主线程持有连接。配置的序列号跨启动保留，系统分配的屏幕编号只在本次连接有效。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,35 +7,6 @@
 import Combine
 import Foundation
 import VirtualBridge
-
-// MARK: - 界面以逻辑尺寸描述桌面。系统桥接层只放大一次渲染尺寸。
-
-struct VirtualProfile: Identifiable, Codable, Equatable {
-    let id: UInt32
-    var name: String
-    var width: UInt32 = 1920
-    var height: UInt32 = 1080
-    var hiDPI = true
-    var refreshRate: Double = 60
-    var restoreOnLaunch = false
-
-    var scale: UInt32 { hiDPI ? 2 : 1 }
-
-    var problem: String? {
-        if id == 0 { return "序列号无效。请重新添加。"}
-        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "请输入名称。" }
-        let maximum = 16384 / scale
-        guard (200...maximum).contains(width), (200...maximum).contains(height) else {
-            return "宽度和高度须在 200 至 \(maximum) 之间。"
-        }
-        guard (1...240).contains(refreshRate) else { return "刷新率须在 1 至 240 Hz 之间。" }
-        return nil
-    }
-
-    var pixels: String {
-        "\(UInt64(width) * UInt64(scale)) × \(UInt64(height) * UInt64(scale))"
-    }
-}
 
 protocol VirtualConnection: AnyObject {
     var displayID: UInt32 { get }
@@ -48,10 +19,10 @@ extension OBDVirtualConnection: VirtualConnection {}
 @MainActor
 final class VirtualStore: ObservableObject {
     static let shared = VirtualStore(defaults: .standard) { profile in
-        try OBDVirtualConnection(
-            name: profile.name, serial: profile.id, width: profile.width, height: profile.height,
-            hiDPI: profile.hiDPI, refreshRate: profile.refreshRate
-        )
+        let modes = profile.modes.map {
+            OBDVirtualMode(width: $0.width, height: $0.height, refreshRate: $0.refreshRate)
+        }
+        return try OBDVirtualConnection(name: profile.name, serial: profile.id, modes: modes, hiDPI: profile.hiDPI)
     }
 
     @Published private(set) var profiles: [VirtualProfile]

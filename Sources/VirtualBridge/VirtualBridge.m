@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 CoreGraphics 运行时提供的虚拟屏幕类和 Objective-C 方法签名。
- * [OUTPUT]: 校验创建能力，返回持有系统显示器的连接或可展示的 NSError。
+ * [OUTPUT]: 一次提交首选模式及附加模式，返回系统连接或可展示的 NSError。
  * [POS]: 隔离非公开接口。VirtualStore 释放连接时，系统回收对应的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -60,7 +60,21 @@ static id Failure(NSError **error, NSString *reason) {
     return nil;
 }
 
-// MARK: - 连接只持有一个显示器。构造失败时释放临时对象。
+// MARK: - 每个模式独立指定逻辑尺寸和刷新率。
+
+@implementation OBDVirtualMode
+- (instancetype)initWithWidth:(uint32_t)width height:(uint32_t)height refreshRate:(double)refreshRate {
+    self = [super init];
+    if (self) {
+        _width = width;
+        _height = height;
+        _refreshRate = refreshRate;
+    }
+    return self;
+}
+@end
+
+// MARK: - 一个显示器支持多种模式。全部模式就绪后才申请系统连接。
 
 @implementation OBDVirtualConnection {
     id<OBDDisplay> _display;
@@ -73,36 +87,49 @@ static id Failure(NSError **error, NSString *reason) {
         && Matches(NSClassFromString(@"CGVirtualDisplay"), @protocol(OBDDisplay));
 }
 
-- (instancetype)initWithName:(NSString *)name serial:(uint32_t)serial
-                       width:(uint32_t)width height:(uint32_t)height
-                       hiDPI:(BOOL)hiDPI refreshRate:(double)refreshRate error:(NSError **)error {
+- (instancetype)initWithName:(NSString *)name serial:(uint32_t)serial modes:(NSArray<OBDVirtualMode *> *)modes
+                       hiDPI:(BOOL)hiDPI error:(NSError **)error {
     self = [super init];
     if (!self) return nil;
+    if (!modes.count) return Failure(error, @"请至少提供一个显示模式。");
     if (!self.class.available) return Failure(error, @"此版 macOS 的虚拟显示器接口不兼容。");
 
     @try {
+        uint32_t scale = hiDPI ? 2 : 1;
+        uint32_t maxWidth = 0;
+        uint32_t maxHeight = 0;
+        NSMutableArray *systemModes = [NSMutableArray arrayWithCapacity:modes.count];
+        for (OBDVirtualMode *value in modes) {
+            if (!value.width || !value.height || value.width > UINT32_MAX / scale ||
+                value.height > UINT32_MAX / scale || !isfinite(value.refreshRate) || value.refreshRate <= 0) {
+                return Failure(error, @"显示模式的尺寸或刷新率无效。");
+            }
+            maxWidth = MAX(maxWidth, value.width);
+            maxHeight = MAX(maxHeight, value.height);
+            id<OBDMode> mode = [(id<OBDMode>)[NSClassFromString(@"CGVirtualDisplayMode") alloc]
+                                initWithWidth:value.width height:value.height refreshRate:value.refreshRate];
+            if (!mode) return Failure(error, @"系统不支持这个分辨率或刷新率。");
+            [systemModes addObject:mode];
+        }
         id<OBDDescriptor> descriptor = [NSClassFromString(@"CGVirtualDisplayDescriptor") new];
         [descriptor setName:name];
         [descriptor setQueue:dispatch_get_main_queue()];
         [descriptor setVendorID:0x3C44]; // OBD
         [descriptor setProductID:1];
         [descriptor setSerialNumber:serial];
-        uint32_t scale = hiDPI ? 2 : 1;
-        [descriptor setMaxPixelsWide:width * scale];
-        [descriptor setMaxPixelsHigh:height * scale];
-        // 逻辑密度为 110 点/英寸。缩放仅改变渲染像素数。
-        [descriptor setSizeInMillimeters:CGSizeMake(width * 25.4 / 110, height * 25.4 / 110)];
+        [descriptor setMaxPixelsWide:maxWidth * scale];
+        [descriptor setMaxPixelsHigh:maxHeight * scale];
+        // 首选模式决定物理比例。其他模式可独立增大宽度或高度。
+        OBDVirtualMode *primary = modes.firstObject;
+        [descriptor setSizeInMillimeters:CGSizeMake(primary.width * 25.4 / 110, primary.height * 25.4 / 110)];
         [descriptor setWhitePoint:CGPointMake(0.3127, 0.3290)];
         [descriptor setRedPrimary:CGPointMake(0.64, 0.33)];
         [descriptor setGreenPrimary:CGPointMake(0.30, 0.60)];
         [descriptor setBluePrimary:CGPointMake(0.15, 0.06)];
 
-        id<OBDMode> mode = [(id<OBDMode>)[NSClassFromString(@"CGVirtualDisplayMode") alloc]
-                             initWithWidth:width height:height refreshRate:refreshRate];
-        if (!mode) return Failure(error, @"系统不支持这个分辨率或刷新率。");
         id<OBDSettings> settings = [NSClassFromString(@"CGVirtualDisplaySettings") new];
         [settings setHiDPI:scale - 1];
-        [settings setModes:@[mode]];
+        [settings setModes:systemModes];
 
         _display = [(id<OBDDisplay>)[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:descriptor];
         if (!_display) return Failure(error, @"系统拒绝创建虚拟显示器。请检查已连接的屏幕数量。");
