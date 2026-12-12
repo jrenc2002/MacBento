@@ -13,4 +13,6 @@
 
 - [Color/](Color/CLAUDE.md) 支持分屏调光、校色曲线和色彩配置切换。
 
+- [Virtual/](Virtual/CLAUDE.md) 创建自定义虚拟屏幕并按需恢复连接。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

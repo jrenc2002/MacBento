@@ -13,4 +13,6 @@
 
 - ColorTests.swift 验证临时调光及色彩曲线。
 
+- VirtualTests.swift 验证虚拟屏配置与生命周期。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
