@@ -8,7 +8,6 @@ import SwiftUI
 
 struct QuickMenu: View {
     @EnvironmentObject var workspace: Workspace
-    @Environment(\.openWindow) private var openWindow
     @State private var selected: CGDirectDisplayID?
 
     var body: some View {
@@ -33,13 +32,12 @@ struct QuickMenu: View {
             Divider()
             HStack {
                 Button("打开控制窗口") {
-                    NSApp.activate(ignoringOtherApps: true)
-                    openWindow(id: "controls")
+                    workspace.openWindow?()
                 }
                 Spacer()
                 Button("恢复调光") { ColorController.shared.restoreAll() }
                 Button("退出") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }
-        }.padding(16).frame(width: 344)
+        }.padding(16).frame(width: 344).fixedSize(horizontal: false, vertical: true)
     }
 }

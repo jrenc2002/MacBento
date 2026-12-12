@@ -8,7 +8,6 @@ import SwiftUI
 
 struct ControlWindow: View {
     @EnvironmentObject var workspace: Workspace
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         NavigationSplitView {
@@ -44,21 +43,13 @@ struct ControlWindow: View {
                 .safeAreaInset(edge: .bottom) { TrialBanner(trial: workspace.trial) }
                 .toolbar {
                     Button("刷新", systemImage: "arrow.clockwise") { workspace.refresh() }
-                        .help("重新读取显示器").keyboardShortcut("r")
+                        .help("重新读取显示器")
                     Button("显示器设置", systemImage: "gearshape") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension") {
                             NSWorkspace.shared.open(url)
                         }
                     }.help("打开系统显示器设置")
                 }
-        }
-        .onAppear {
-            let open = openWindow
-            workspace.openWindow = {
-                NSApp.activate(ignoringOtherApps: true)
-                open(id: "controls")
-            }
-            workspace.start()
         }
     }
 

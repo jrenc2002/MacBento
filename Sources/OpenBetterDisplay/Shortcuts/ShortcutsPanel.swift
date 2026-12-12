@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ShortcutController 提供组合和错误，SMAppService 报告当前登录项授权。
- * [OUTPUT]: ShortcutsPanel 提供全局快捷键编辑、反馈预览和登录启动开关。
+ * [OUTPUT]: ShortcutsPanel 提供全局快捷键编辑、反馈预览和登录启动与仅菜单栏模式。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,12 +11,16 @@ import ServiceManagement
 struct ShortcutsPanel: View {
     @ObservedObject private var shortcuts = ShortcutController.shared
     @State private var loginStatus = SMAppService.mainApp.status
+    @AppStorage("MenuBarOnly") private var menuOnly = false
     @State private var loginError: String?
 
     var body: some View {
         Form {
             Section("通用") {
                 loginControl
+                Toggle("启动时只显示菜单栏图标", isOn: $menuOnly)
+                Text("下次启动时生效。右键点击菜单栏图标可打开控制窗口。")
+                    .font(.callout).foregroundStyle(.secondary)
                 HStack {
                     Toggle("调整时显示屏幕提示", isOn: $shortcuts.feedbackEnabled)
                     Button("预览") {
