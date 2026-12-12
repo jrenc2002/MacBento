@@ -7,4 +7,6 @@
 
 - HardwareTests.swift 校验控制报文与设备匹配。
 
+- AudioTests.swift 验证声音属性与音量边界。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

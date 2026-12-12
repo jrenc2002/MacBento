@@ -7,4 +7,6 @@
 
 - [Hardware/](Hardware/CLAUDE.md) 按设备身份匹配外接屏并实现硬件控制协议。
 
+- [Audio/](Audio/CLAUDE.md) 接入系统声音输出、音量、静音与平衡。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
