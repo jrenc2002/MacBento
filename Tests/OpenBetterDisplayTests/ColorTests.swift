@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 使用合成夜览状态、校色曲线及系统内置 sRGB 和 Display P3 配置。
- * [OUTPUT]: 验证夜览字段与跨日时段、调光和配置还原，用 ColorSync 检查 ICC 像素。
- * [POS]: Color 离线测试。所有配置驻留内存，不写入显示设备。
+ * [INPUT]: 使用独立偏好、临时文件、合成夜览状态和系统内置色彩配置。
+ * [OUTPUT]: 验证收藏隔离、暂停调色、夜览时段与还原，用 ColorSync 检查 ICC 像素。
+ * [POS]: Color 离线测试。设备与系统偏好均不写入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import ColorSync
@@ -9,6 +9,61 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class ColorTests: XCTestCase {
+    private final class MemoryDefaults: UserDefaults {
+        private var entries = [String: String]()
+        override func string(forKey key: String) -> String? { entries[key] }
+        override func set(_ value: Any?, forKey key: String) { entries[key] = value as? String }
+        override func removeObject(forKey key: String) { entries[key] = nil }
+    }
+
+    func testFavoritesValidateSlotFileAndDisplayIdentity() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = directory.appendingPathComponent("first.icc")
+        let second = directory.appendingPathComponent("second.icc")
+        let alias = directory.appendingPathComponent("alias.icc")
+        try Data().write(to: first)
+        try Data().write(to: second)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: first)
+        let installed = [DisplayProfile(id: first, name: "A"), DisplayProfile(id: second, name: "B")]
+        let storage = MemoryDefaults()
+        let shelf = ProfileFavorites(displayUUID: "device-a", defaults: storage)
+        let reloaded = ProfileFavorites(displayUUID: "DEVICE-A", defaults: storage)
+        XCTAssertThrowsError(try shelf.save(first, in: 0, installed: installed))
+        XCTAssertThrowsError(try shelf.save(first, in: 6, installed: installed))
+        XCTAssertThrowsError(try shelf.save(first, in: 2, installed: []))
+        XCTAssertThrowsError(try shelf.clear(6))
+        try shelf.save(alias, in: 1, installed: installed)
+        try shelf.save(second, in: 5, installed: installed)
+        XCTAssertTrue(ProfileFavorites(displayUUID: "device-b", defaults: storage).urls().isEmpty)
+        XCTAssertEqual(reloaded.urls().count, 2)
+        let rows = reloaded.rows(installed: installed, current: alias)
+        XCTAssertEqual(rows.count, 5)
+        XCTAssertTrue(rows[0].isCurrent)
+        XCTAssertFalse(rows[4].isCurrent)
+        XCTAssertEqual(reloaded.available(in: 1, installed: installed)?.name, "A")
+        XCTAssertNil(reloaded.available(in: 1, installed: [installed[1]]))
+        try FileManager.default.removeItem(at: first)
+        XCTAssertNil(reloaded.available(in: 1, installed: installed))
+        XCTAssertNotNil(reloaded.rows(installed: installed, current: nil)[0].saved)
+        try reloaded.save(second, in: 1, installed: installed)
+        XCTAssertEqual(shelf.available(in: 1, installed: installed)?.name, "B")
+        try shelf.clear(1)
+        XCTAssertNil(reloaded.urls()[1])
+        XCTAssertNotNil(reloaded.urls()[5])
+    }
+
+    func testSuspendedImageRetainsParametersAndUsesLatestGroupChange() {
+        var adjustment = ToneAdjustment(settings: ToneSettings(temperature: 0.5))
+        XCTAssertNotEqual(adjustment.effective, ToneSettings())
+        adjustment.suspended = true
+        adjustment.settings.gamma = 1.35
+        XCTAssertEqual(adjustment.effective, ToneSettings())
+        adjustment.suspended = false
+        XCTAssertEqual(adjustment.effective, ToneSettings(temperature: 0.5, gamma: 1.35))
+    }
+
     func testNightShiftDecodesOvernightInterval() throws {
         let words: [UInt64] = [(2 << 32) | 0x010100, (10 << 32) | 22, (25 << 32) | 7, 0, 1]
         let status = try XCTUnwrap(NightShiftStatus(words: words))

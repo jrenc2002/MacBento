@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayCatalog 核实在线状态。AppKit 提供屏幕和窗口生命周期，ToneCurve 与 ProfileSelection 读写显示状态。
- * [OUTPUT]: ColorController.shared 让菜单和色彩面板共用调节状态，限时试用新 ICC。
+ * [OUTPUT]: ColorController.shared 共享调节状态，按屏暂停曲线且保留亮度，限时试用 ICC。
  * [POS]: Color 的主线程状态源。跨窗口保留试用计时，退出时还原未确认的配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,7 +16,7 @@ final class ColorController: ObservableObject {
         let uuid: CFUUID?
         var brightness = 1.0
         var shade: NSPanel?
-        var settings = ToneSettings()
+        var adjustment = ToneAdjustment()
         var original: ToneCurve?
         var previousProfile: ProfileSelection?
     }
@@ -37,7 +37,8 @@ final class ColorController: ObservableObject {
     }
 
     func brightness(for id: CGDirectDisplayID) -> Double { sessions[id]?.brightness ?? 1 }
-    func settings(for id: CGDirectDisplayID) -> ToneSettings { sessions[id]?.settings ?? ToneSettings() }
+    func settings(for id: CGDirectDisplayID) -> ToneSettings { sessions[id]?.adjustment.settings ?? ToneSettings() }
+    func isSuspended(for id: CGDirectDisplayID) -> Bool { sessions[id]?.adjustment.suspended ?? false }
     func previousProfile(for id: CGDirectDisplayID) -> ProfileSelection? { sessions[id]?.previousProfile }
 
     nonisolated static func shadeOpacity(_ brightness: Double) -> Double {
@@ -70,15 +71,28 @@ final class ColorController: ObservableObject {
 
     @discardableResult
     func apply(_ settings: ToneSettings, to id: CGDirectDisplayID) -> Bool {
+        update(ToneAdjustment(settings: settings, suspended: isSuspended(for: id)), for: id)
+    }
+
+    @discardableResult
+    func setSuspended(_ suspended: Bool, for id: CGDirectDisplayID) -> Bool {
+        update(ToneAdjustment(settings: settings(for: id), suspended: suspended), for: id)
+    }
+
+    @discardableResult
+    private func update(_ adjustment: ToneAdjustment, for id: CGDirectDisplayID) -> Bool {
         var session = session(for: id)
-        if settings == session.settings { return true }
-        guard let original = session.original ?? ToneCurve.read(id),
-              original.applying(settings).write(id) else {
-            warnings[id] = "系统未能写入此屏幕的校色曲线。软件调光仍可单独使用。"
-            return false
+        if adjustment == session.adjustment { return true }
+        // 暂停后允许组内其他屏幕同步参数。继续时重新读取当前配置的原始曲线。
+        if adjustment.effective != session.adjustment.effective {
+            guard let original = session.original ?? ToneCurve.read(id),
+                  original.applying(adjustment.effective).write(id) else {
+                warnings[id] = "系统未能写入此屏幕的校色曲线。软件调光仍可单独使用。"
+                return false
+            }
+            session.original = adjustment.effective == ToneSettings() ? nil : original
         }
-        session.original = settings == ToneSettings() ? nil : original
-        session.settings = settings
+        session.adjustment = adjustment
         sessions[id] = session
         warnings[id] = nil
         return true
@@ -90,12 +104,12 @@ final class ColorController: ObservableObject {
             warnings[id] = "系统未提供当前色彩配置，无法切换。"
             return
         }
-        guard current != profile else { return }
+        guard !current.matches(profile) else { return }
         // 新配置会加载新的曲线，先释放旧曲线的还原点。
-        let oldSettings = settings(for: id)
-        guard apply(ToneSettings(), to: id) else { return }
+        let old = session(for: id).adjustment
+        guard update(ToneAdjustment(), for: id) else { return }
         guard profile.write(id) else {
-            if apply(oldSettings, to: id) { warnings[id] = "系统拒绝切换配置，请检查配置文件。" }
+            if update(old, for: id) { warnings[id] = "系统拒绝切换配置，请检查配置文件。" }
             return
         }
         var session = session(for: id)
@@ -109,7 +123,9 @@ final class ColorController: ObservableObject {
     func tryProfile(_ profile: ProfileSelection, replacing original: ProfileSelection,
                     for id: CGDirectDisplayID, uuid: CFUUID) throws {
         guard trialID == nil, CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() == uuid,
-              ProfileSelection.read(id) == original else { throw RetouchProfile.Issue.changed }
+              ProfileSelection.read(id)?.matches(original) == true else { throw RetouchProfile.Issue.changed }
+        guard original.isReadable else { throw ProfileFavorites.Issue.cannotRestore }
+        guard !profile.matches(original) else { return }
         select(profile, for: id)
         guard warnings[id] == nil else { return }
         preview = (uuid, original, profile)
@@ -135,14 +151,16 @@ final class ColorController: ObservableObject {
         guard !keep else { return }
         // 用户已从系统设置切到第三份配置时，保留用户的新选择。
         if let current = ProfileSelection.read(uuid: preview.uuid), !current.matches(preview.candidate) { return }
-        if !preview.original.write(uuid: preview.uuid) {
+        if !preview.original.isReadable && ProfileSelection.factory.write(uuid: preview.uuid) {
+            warnings[id] = "原配置文件已移除，已恢复出厂配置。"
+        } else if !preview.original.write(uuid: preview.uuid) {
             warnings[id] = "未能恢复原配置，请在系统设置中选择原色彩描述文件。"
         }
     }
 
     func reset(_ id: CGDirectDisplayID) {
         setBrightness(1, for: id)
-        apply(ToneSettings(), to: id)
+        update(ToneAdjustment(), for: id)
     }
 
     func restoreAll() {

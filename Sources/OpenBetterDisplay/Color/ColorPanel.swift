@@ -1,6 +1,6 @@
 /**
- * [INPUT]: Workspace 分发组调节，ColorController 发布每屏状态，SystemColorSection 独立读取全局状态。
- * [OUTPUT]: ColorPanel(displayID:) 提供调光、白点、曲线、系统色彩和 ICC 制作。
+ * [INPUT]: Workspace 分发组调节，ColorController 统一试用计时，ProfileFavorites 按设备保存已安装配置。
+ * [OUTPUT]: ColorPanel(displayID:) 提供调色暂停、系统色彩、ICC 收藏、试用与制作。
  * [POS]: Color 的详情页。分开呈现临时调节、全局系统设置与单屏持久配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,10 @@ struct ColorPanel: View {
     @ObservedObject private var controller = ColorController.shared
     @State private var profiles: [DisplayProfile] = []
     @State private var selected: ProfileSelection?
+    @State private var favoriteRows = [ProfileFavorites.Row]()
+    @State private var activeProfile: DisplayProfile?
+    @State private var favoriteMessage: String?
+    @State private var profileRevision = UUID()
     @State private var loading = true
     @State private var retouch = RetouchProfile()
     @State private var importing = false
@@ -30,6 +34,10 @@ struct ColorPanel: View {
                 let light = Binding(get: { controller.brightness(for: displayID) },
                                     set: { workspace.dim(displayID, to: $0) })
                 control("软件调光", symbol: "sun.max", value: light, range: 0...1)
+                Toggle("暂停此屏幕的调色", isOn: Binding(
+                    get: { controller.isSuspended(for: displayID) },
+                    set: { controller.setSuspended($0, for: displayID) }
+                ))
                 control("色温", symbol: "thermometer.medium", value: binding(\.temperature), range: -1...1) {
                     let amount = Int((abs($0) * 100).rounded())
                     return amount == 0 ? "原色" : ($0 < 0 ? "冷 " : "暖 ") + "\(amount)"
@@ -41,7 +49,9 @@ struct ColorPanel: View {
             } header: {
                 Text("画面")
             } footer: {
-                Text("软件调光不会改变背光。调至最低时，仍保留一成画面。")
+                Text(controller.isSuspended(for: displayID)
+                     ? "暂停仅影响色温、对比度、伽马和通道增益。继续后应用最新参数。"
+                     : "软件调光不会改变背光。调至最低时，仍保留一成画面。")
             }
             .disabled(controller.trialID == displayID)
             Section {
@@ -59,11 +69,16 @@ struct ColorPanel: View {
                 .disabled(controller.trialID != nil)
             profileSection
                 .disabled(controller.trialID == displayID || generating)
-            retouchSection
+            if controller.trialID == displayID {
+                trialSection
+            } else {
+                retouchSection
+            }
         }
         .formStyle(.grouped)
-        .task(id: displayID) { await reloadProfiles() }
-        .onChange(of: controller.trialID) { _, _ in selected = ProfileSelection.read(displayID) }
+        .task(id: profileRevision) { await reloadProfiles() }
+        .onChange(of: displayID) { _, _ in profileRevision = UUID() }
+        .onChange(of: controller.trialID) { _, _ in refreshSelection() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .plainText]) {
             result in
             Task {
@@ -77,50 +92,57 @@ struct ColorPanel: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            selected = ProfileSelection.read(displayID)
+            profileRevision = UUID()
+        }
+        .onReceive(DistributedNotificationCenter.default().publisher(for:
+            Notification.Name(kColorSyncDisplayDeviceProfilesNotification.takeUnretainedValue() as String)
+        ).receive(on: RunLoop.main)) { _ in
+            refreshSelection()
+        }
+    }
+
+    private var trialSection: some View {
+        Section("色彩配置试用") {
+            HStack {
+                Text("\(controller.seconds) 秒后恢复原配置").monospacedDigit()
+                Spacer()
+                Button("立即恢复") { controller.finishTrial(keep: false) }
+                Button("保留配置") { controller.finishTrial(keep: true) }.buttonStyle(.borderedProminent)
+            }
         }
     }
 
     private var retouchSection: some View {
         Section {
-            if controller.trialID == displayID {
+            Group {
+                control("饱和度", symbol: "drop", value: $retouch.saturation, range: 0...2)
+                control("色相", symbol: "paintpalette", value: $retouch.hue, range: -180...180, step: 1) {
+                    "\(Int($0.rounded()))°"
+                }
+                LabeledContent("三维色表") {
+                    if let cube = retouch.cube {
+                        Text(verbatim: cube.name).lineLimit(1).truncationMode(.middle)
+                        Button("移除") { retouch.cube = nil }
+                    }
+                    Button("导入 .cube…") { importing = true }
+                }
+                if retouch.cube != nil {
+                    control("色表强度", symbol: "cube", value: $retouch.strength, range: 0...1)
+                }
                 HStack {
-                    Text("\(controller.seconds) 秒后恢复原配置").monospacedDigit()
+                    Button("重置参数") {
+                        retouch = RetouchProfile()
+                        issue = nil
+                    }
                     Spacer()
-                    Button("立即恢复") { controller.finishTrial(keep: false) }
-                    Button("保留配置") { controller.finishTrial(keep: true) }.buttonStyle(.borderedProminent)
+                    if generating { ProgressView().controlSize(.small) }
+                    Button("导出 ICC…") { Task { await saveProfile(preview: false) } }
+                    Button("保存并试用…") { Task { await saveProfile(preview: true) } }
+                        .disabled(selected == nil || controller.trialID != nil)
                 }
-            } else {
-                Group {
-                    control("饱和度", symbol: "drop", value: $retouch.saturation, range: 0...2)
-                    control("色相", symbol: "paintpalette", value: $retouch.hue, range: -180...180, step: 1) {
-                        "\(Int($0.rounded()))°"
-                    }
-                    LabeledContent("三维色表") {
-                        if let cube = retouch.cube {
-                            Text(verbatim: cube.name).lineLimit(1).truncationMode(.middle)
-                            Button("移除") { retouch.cube = nil }
-                        }
-                        Button("导入 .cube…") { importing = true }
-                    }
-                    if retouch.cube != nil {
-                        control("色表强度", symbol: "cube", value: $retouch.strength, range: 0...1)
-                    }
-                    HStack {
-                        Button("重置参数") {
-                            retouch = RetouchProfile()
-                            issue = nil
-                        }
-                        Spacer()
-                        if generating { ProgressView().controlSize(.small) }
-                        Button("导出 ICC…") { Task { await saveProfile(preview: false) } }
-                        Button("保存并试用…") { Task { await saveProfile(preview: true) } }
-                            .disabled(selected == nil || controller.trialID != nil)
-                    }
-                    .disabled(retouch.isNeutral)
-                }
-                .disabled(generating || loading)
+                .disabled(retouch.isNeutral)
             }
+            .disabled(generating || loading)
             if let issue {
                 Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             }
@@ -175,9 +197,10 @@ struct ColorPanel: View {
                         Text(profile.name).tag(ProfileSelection.custom(profile.id))
                     }
                 }
-                if let previous = controller.previousProfile(for: displayID), previous != selected {
+                if let previous = controller.previousProfile(for: displayID), !previous.matches(selected) {
                     Button("恢复上一次配置") { choose(previous) }
                 }
+                if !favoriteRows.isEmpty { favoriteControls }
             } else {
                 Text("系统未提供此屏幕的色彩配置。").foregroundStyle(.secondary)
             }
@@ -190,7 +213,7 @@ struct ColorPanel: View {
 
     private func choose(_ profile: ProfileSelection) {
         controller.select(profile, for: displayID)
-        selected = ProfileSelection.read(displayID)
+        refreshSelection()
     }
 
     private func reloadProfiles() async {
@@ -198,8 +221,84 @@ struct ColorPanel: View {
         let installed = await Task.detached(priority: .utility) { DisplayProfile.installed() }.value
         guard !Task.isCancelled else { return }
         profiles = installed
-        selected = ProfileSelection.read(displayID)
+        refreshSelection()
         loading = false
+    }
+
+    private func refreshSelection() {
+        let selection = ProfileSelection.read(displayID)
+        let file = DisplayProfile.currentURL(displayID)
+        activeProfile = file.flatMap { ProfileFavorites.resolve($0, installed: profiles) }
+        if case .custom = selection, let activeProfile {
+            selected = .custom(activeProfile.id)
+        } else {
+            selected = selection
+        }
+        favoriteRows = DisplayCatalog.identity(displayID).map {
+            ProfileFavorites(displayUUID: $0).rows(installed: profiles, current: file)
+        } ?? []
+    }
+
+    private var favoriteControls: some View {
+        DisclosureGroup("此屏幕的收藏") {
+            ForEach(favoriteRows) { row in
+                HStack {
+                    Image(systemName: "\(row.id).circle").foregroundStyle(.secondary)
+                    if let profile = row.profile {
+                        Text(verbatim: profile.name).lineLimit(1).help(profile.id.path)
+                    } else if let file = row.saved {
+                        Text("已失效 · \(file.lastPathComponent)").lineLimit(1).foregroundStyle(.secondary)
+                    } else {
+                        Text("未收藏").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if row.isCurrent {
+                        Text("使用中").foregroundStyle(.secondary)
+                    } else if row.profile != nil {
+                        Button("试用") { act(.preview, row) }.disabled(controller.trialID != nil)
+                    }
+                    if row.saved == nil {
+                        Button("收藏当前配置") { act(.save, row) }.disabled(activeProfile == nil)
+                    } else {
+                        Menu("编辑") {
+                            Button("替换为当前配置") { act(.save, row) }.disabled(activeProfile == nil || row.isCurrent)
+                            Button("清除收藏") { act(.clear, row) }
+                        }
+                        .fixedSize()
+                    }
+                }
+            }
+            if let favoriteMessage {
+                Text(favoriteMessage).foregroundStyle(.orange)
+            } else if activeProfile == nil {
+                Text("只能收藏已安装的色彩描述文件。").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private enum FavoriteAction { case save, clear, preview }
+
+    private func act(_ action: FavoriteAction, _ row: ProfileFavorites.Row) {
+        guard let device = DisplayCatalog.identity(displayID), let original = selected else { return }
+        let store = ProfileFavorites(displayUUID: device)
+        favoriteMessage = nil
+        do {
+            guard store.urls()[row.id] == row.saved, ProfileSelection.read(displayID)?.matches(original) == true
+            else { throw RetouchProfile.Issue.changed }
+            switch action {
+            case .save:
+                guard let url = DisplayProfile.currentURL(displayID) else { throw ProfileFavorites.Issue.unavailable }
+                try store.save(url, in: row.id, installed: profiles)
+            case .clear:
+                try store.clear(row.id)
+            case .preview:
+                guard let profile = store.available(in: row.id, installed: profiles),
+                      let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue()
+                else { throw ProfileFavorites.Issue.unavailable }
+                try controller.tryProfile(.custom(profile.id), replacing: original, for: displayID, uuid: uuid)
+            }
+        } catch { favoriteMessage = error.localizedDescription }
+        refreshSelection()
     }
 
     private func binding(_ key: WritableKeyPath<ToneSettings, Double>) -> Binding<Double> {

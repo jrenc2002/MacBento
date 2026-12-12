@@ -1,11 +1,17 @@
 /**
  * [INPUT]: CoreGraphics 提供每块屏幕的三通道校色曲线。
- * [OUTPUT]: ToneSettings 描述临时调节，ToneCurve 读取、合成和写回曲线。
+ * [OUTPUT]: ToneAdjustment 区分保留参数与生效参数，ToneCurve 读取、合成和写回曲线。
  * [POS]: Color 模块的曲线运算层，每次从原始曲线开始，避免重复调节累积误差。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
 import Foundation
+
+struct ToneAdjustment: Equatable {
+    var settings = ToneSettings()
+    var suspended = false
+    var effective: ToneSettings { suspended ? ToneSettings() : settings }
+}
 
 struct ToneSettings: Equatable {
     var temperature = 0.0
