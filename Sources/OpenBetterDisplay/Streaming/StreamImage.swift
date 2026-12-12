@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 接收 .cube 文本、采集帧、相对选区和目标像素尺寸
- * [OUTPUT]: StreamCube 校验色表，StreamImage 按原图裁剪，再旋转、对齐、缩放与调色
+ * [INPUT]: 接收 .cube 文本、采集帧、选区、输出尺寸和逐窗口视频滤镜
+ * [OUTPUT]: StreamCube 校验色表，StreamImage 按原图裁剪，完成几何映射与色表变换后应用视频滤镜
  * [POS]: 串流的纯图像变换层，与采集权限及窗口生命周期无关
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -87,6 +87,7 @@ struct StreamImage {
     var rotation = 0
     var color: ColorMode = .original
     var cube: StreamCube?
+    var filters = StreamVideoFilters()
 
     func transform(from source: CGRect, to target: CGRect) -> CGAffineTransform {
         let x = target.width / source.width, y = target.height / source.height
@@ -135,6 +136,7 @@ struct StreamImage {
                 adjusted = image
             }
         }
-        return adjusted.composited(over: CIImage(color: .black)).cropped(to: bounds)
+        let filtered = filters.apply(to: adjusted)
+        return filtered.composited(over: CIImage(color: .black)).cropped(to: bounds)
     }
 }

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 观察 StreamSession 会话，用系统文件面板导入 .cube 色表
- * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整画面与窗口并恢复操作
+ * [INPUT]: 观察 StreamSession 会话，导入 .cube 色表，绑定逐窗口 StreamFilterControls
+ * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整画面、滤镜与浮窗
  * [POS]: 串流详情页不持有采集任务，切换侧栏后保留播放状态
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,6 +41,7 @@ struct StreamingPanel: View {
             }
             .disabled(session.busy)
             styleSection
+            StreamFilterControls(filters: $session.style.filters)
             if let route = session.routes.entries.first(where: { $0.id == session.editing }) {
                 windowControls(route)
             }
@@ -263,7 +264,7 @@ struct StreamingPanel: View {
             }
             Toggle("水平镜像", isOn: $session.style.flipX)
             Toggle("垂直翻转", isOn: $session.style.flipY)
-            Picker("色彩滤镜", selection: $session.style.color) {
+            Picker("基础色彩", selection: $session.style.color) {
                 ForEach(StreamImage.ColorMode.allCases, id: \.self) { mode in
                     if mode != .custom || session.style.cube != nil {
                         Text(mode.rawValue).tag(mode)

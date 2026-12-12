@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用离屏浮窗、合成颜色、窗口编号和内存色表，不读取屏幕
- * [OUTPUT]: 验证浮窗恢复、窗口组、共享采集回收、断屏、裁剪、逐像素映射、对齐和色表
+ * [OUTPUT]: 验证浮窗恢复与采集回收、选区与像素映射、色表叠加、视频滤镜旁路和边界
  * [POS]: 防止串流的图像处理回归，独立于窗口和录屏授权
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -208,5 +208,144 @@ final class StreamingTests: XCTestCase {
                        format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
         XCTAssertEqual(pixels, [255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
                                 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255])
+    }
+
+    // MARK: - 视频滤镜只用内存合成图。旁路时原样返回同一个图像对象。
+
+    private func filterContext() throws -> CIContext {
+        let context = CIContext(options: [
+            .useSoftwareRenderer: true, .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!
+        ])
+        let probe = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 2, height: 2))
+        try XCTSkipIf(context.createCGImage(probe, from: probe.extent) == nil, "当前环境无法渲染合成图。")
+        return context
+    }
+
+    private func pixel(_ image: CIImage, _ context: CIContext, at point: CGPoint = CGPoint(x: 8, y: 8)) -> [UInt8] {
+        var rgba = [UInt8](repeating: 0, count: 4)
+        context.render(image, toBitmap: &rgba, rowBytes: 4,
+                       bounds: CGRect(origin: point, size: CGSize(width: 1, height: 1)),
+                       format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+        return rgba
+    }
+
+    func testVideoFilterBoundariesAndBypass() {
+        let input = CIImage(color: .red)
+        var filters = StreamVideoFilters()
+        for knob in StreamAdjustment.allCases {
+            let spec = knob.spec
+            XCTAssertEqual(filters[knob], spec.neutral)
+            filters[knob] = spec.range.upperBound + 1
+            XCTAssertEqual(filters[knob], spec.range.upperBound)
+            filters[knob] = .nan
+            filters[knob] = -.infinity
+            XCTAssertEqual(filters[knob], spec.range.upperBound)
+            filters[knob] = spec.range.lowerBound - 1
+            XCTAssertEqual(filters[knob], spec.range.lowerBound)
+        }
+        filters[.colorPosterize] = 3.9
+        XCTAssertEqual(filters[.colorPosterize], 4)
+        filters.invert = true
+        XCTAssertFalse(filters.enabled)
+        XCTAssertTrue(filters.apply(to: input) === input)
+        filters.enabled = true
+        filters.reset()
+        XCTAssertTrue(filters.enabled)
+        XCTAssertTrue(filters.values.isEmpty)
+        XCTAssertTrue(filters.apply(to: input) === input)
+    }
+
+    func testWindowFiltersRespectCubeAndLeaveSiblingUntouched() throws {
+        let context = try filterContext()
+        let cube = try StreamCube(name: "green.cube", text: identity.replacingOccurrences(of: "1 0 0", with: "0 1 0"))
+        let base = StreamImage(scale: .direct, flipX: true, color: .custom, cube: cube)
+        var edited = base
+        edited.filters.invert = true
+        let bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
+        let input = CIImage(color: .red).cropped(to: bounds)
+        XCTAssertEqual(pixel(edited.render(input, in: bounds), context), [0, 255, 0, 255])
+        edited.filters.enabled = true
+        XCTAssertEqual(pixel(edited.render(input, in: bounds), context), [255, 0, 255, 255])
+        XCTAssertEqual(pixel(base.render(input, in: bounds), context), [0, 255, 0, 255])
+        edited.filters.reset()
+        XCTAssertEqual(edited.cube?.name, "green.cube")
+        XCTAssertTrue(edited.flipX)
+        XCTAssertEqual(pixel(edited.render(input, in: bounds), context), [0, 255, 0, 255])
+    }
+
+    func testBlendStrengthUsesFilteredAndBlendedEndpoints() throws {
+        let context = try filterContext()
+        let input = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 16, height: 16))
+        var filters = StreamVideoFilters()
+        filters.enabled = true
+        filters.invert = true
+        filters.blendModeEnabled = true
+        filters.blendMode = .multiply
+        filters[.blendStrength] = 0
+        XCTAssertEqual(pixel(filters.apply(to: input), context), [0, 255, 255, 255])
+        filters[.blendStrength] = 0.5
+        let middle = pixel(filters.apply(to: input), context)
+        XCTAssertEqual(middle[0], 0)
+        XCTAssertEqual(Int(middle[1]), 128, accuracy: 1)
+        XCTAssertEqual(Int(middle[2]), 128, accuracy: 1)
+        filters[.blendStrength] = 1
+        XCTAssertEqual(pixel(filters.apply(to: input), context), [0, 0, 0, 255])
+        filters.blendModeEnabled = false
+        XCTAssertEqual(pixel(filters.apply(to: input), context), [0, 255, 255, 255])
+    }
+
+    func testExposureTemperatureAndLetterboxPixels() throws {
+        let context = try filterContext()
+        let gray = CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5))
+            .cropped(to: CGRect(x: 0, y: 0, width: 16, height: 8))
+        let bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
+        var style = StreamImage()
+        style.filters.enabled = true
+        style.filters[.brightness] = 0.25
+        style.filters[.gaussianBlur] = 6
+        let bright = style.render(gray, in: bounds)
+        XCTAssertGreaterThan(pixel(bright, context)[0], 150)
+        XCTAssertEqual(pixel(bright, context, at: CGPoint(x: 8, y: 1)), [0, 0, 0, 255])
+        style.filters.reset()
+        style.filters[.temperature] = 3000
+        let warm = pixel(style.render(gray, in: bounds), context)
+        XCTAssertGreaterThan(warm[0], warm[2])
+    }
+
+    func testEveryVideoFilterRendersWithFiniteBounds() throws {
+        let context = try filterContext()
+        let bounds = CGRect(x: 3, y: 5, width: 24, height: 24)
+        let input = CIImage(color: .red).cropped(to: CGRect(x: 3, y: 5, width: 12, height: 24))
+            .composited(over: CIImage(color: .blue).cropped(to: bounds))
+        func check(_ label: String, _ configure: (inout StreamVideoFilters) -> Void) {
+            var filters = StreamVideoFilters()
+            filters.enabled = true
+            configure(&filters)
+            let result = filters.apply(to: input)
+            XCTAssertEqual(result.extent, bounds, label)
+            XCTAssertNotNil(context.createCGImage(result, from: bounds), label)
+        }
+        for control in StreamAdjustment.allCases where control != .blendStrength {
+            let spec = control.spec
+            check(control.rawValue) {
+                $0[control] = spec.neutral == spec.range.upperBound ? spec.range.lowerBound : spec.range.upperBound
+            }
+        }
+        for property in [\StreamVideoFilters.median, \.comic, \.thermal, \.xRay, \.invert] {
+            check(String(describing: property)) { $0[keyPath: property] = true }
+        }
+        for mode in StreamVideoFilters.Photo.allCases {
+            check(mode.rawValue) {
+                $0.photoEffectEnabled = true
+                $0.photoEffect = mode
+            }
+        }
+        for mode in StreamVideoFilters.Blend.allCases {
+            check(mode.rawValue) {
+                $0.blendModeEnabled = true
+                $0.blendMode = mode
+                $0.invert = true
+            }
+        }
     }
 }
