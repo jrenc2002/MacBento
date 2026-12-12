@@ -10,5 +10,7 @@
 - Scale.png 用模拟 4K 面板展示界面放大率和等比例档位。
 - ScalingAudit.png 用示例配置展示 HiDPI 与标准模式的核验结果。
 - Activity.png 用模拟进程和读数展示活动监控。仅供 README 使用。
+- Contrast.png 用蓝白示例展示 WCAG 2.2 文字对比度。仅供 README 使用。
+- Recording.png 展示截屏格式、录屏倒计时和单次麦克风选项。仅供 README 使用。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

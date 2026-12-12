@@ -29,9 +29,13 @@ The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterD
 |---|---|
 | ![缩放比例示例 / Scale preview](Packaging/Scale.png) | ![缩放核验示例 / Availability report](Packaging/ScalingAudit.png) |
 
-以上为原生界面预览。活动监控、缩放和配置核验使用模拟数据。活动监控页仅在可见时读取进程列表。
+| 文字对比度 / Text contrast | 截屏与录屏 / Screenshots and recordings |
+|---|---|
+| ![前景和背景对比度 / Foreground and background contrast](Packaging/Contrast.png) | ![录屏选项 / Recording options](Packaging/Recording.png) |
 
-These previews show native views. Activity, scaling and the availability report use sample data. The Activity panel samples the process list only while visible.
+以上为原生界面预览。活动监控、缩放、取色和配置核验使用示例数据。活动监控页仅在可见时读取进程列表。
+
+These previews show native views. Activity, scaling, the color picker and the availability report use sample data. The Activity panel samples the process list only while visible.
 
 ## 安装与构建 / Install and build
 
