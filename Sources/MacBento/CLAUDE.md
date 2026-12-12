@@ -6,7 +6,7 @@
 - [Pixel/](Pixel/CLAUDE.md) 接收系统取色器或手填色值，转换 sRGB 格式。按需比较文字与背景对比度。最近颜色只保存在内存中。
 - [Power/](Power/CLAUDE.md) 按需读取内建电池与系统热状态。电量随电源通知更新。仅打开详情页和手动刷新时读取容量、电流与功率。
 - [Activity/](Activity/CLAUDE.md) 只为可见的活动监控页采集进程、整机内存和网络读数。隐藏后清空快照。向铰链角度行和 HDR 检测提供窗口可见性。
-- [Capture/](Capture/CLAUDE.md) 关闭菜单并暂时隐藏主窗口后调用系统截屏工具。仅无声录屏期间提供停止按钮。
+- [Capture/](Capture/CLAUDE.md) 关闭菜单并暂时隐藏主窗口后调用系统截屏工具。直接录屏可显示鼠标点击。面板可单次录入麦克风并核验音轨。
 - [TextScan/](TextScan/CLAUDE.md) 提供纯文本整理、图片文字识别和二维码。仅在主动粘贴时读取剪贴板。离页取消任务并释放结果。
 
 - [Displays/](Displays/CLAUDE.md) 枚举显示器、模式与缩放基准。窗口和菜单共用档位与比例。

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: CaptureController 提供任务、目的地与输出。CaptureOptions 定义可用格式和录制时限。
- * [OUTPUT]: CapturePanel 按目的地显示文件格式，分开主屏指针、窗口阴影、遮罩和无声录屏的自动停止选项。
- * [POS]: 工具页只表达用户意图。打开页面不会启动采集或请求权限。
+ * [INPUT]: CaptureController 提供任务、目的地与输出。CaptureOptions 保存文件格式、点击效果和录制时限。
+ * [OUTPUT]: CapturePanel 只在本次录制请求内传递麦克风选择。离开页面时清空选择并取消待确认的授权。
+ * [POS]: 打开页面或勾选选项均不请求权限。菜单、快捷键和系统工具栏独立于本页的单次录音选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -9,6 +9,7 @@ import SwiftUI
 @MainActor
 struct CapturePanel: View {
     @ObservedObject private var capture = CaptureController.shared
+    @State private var microphone = false
 
     var body: some View {
         ScrollView {
@@ -18,7 +19,9 @@ struct CapturePanel: View {
                         ProgressView().controlSize(.small)
                         Text(capture.message ?? action.title)
                         Spacer()
-                        Button(capture.recording ? "停止录屏" : "取消") { capture.stop() }
+                        if !capture.verifying {
+                            Button(capture.recording ? "停止录屏" : "取消") { capture.stop() }
+                        }
                     }
                 } else if let message = capture.message {
                     HStack {
@@ -55,7 +58,6 @@ struct CapturePanel: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("录屏").font(.headline)
-                        Label("无声", systemImage: "mic.slash").foregroundStyle(.secondary)
                         Spacer()
                         Picker("自动停止", selection: $capture.options.duration) {
                             ForEach(CaptureOptions.durations, id: \.self) { seconds in
@@ -70,6 +72,12 @@ struct CapturePanel: View {
                         action(.recordArea, symbol: "rectangle.dashed")
                     }
                     .groupToolGlass()
+                    HStack(spacing: 22) {
+                        Toggle("显示鼠标点击", isOn: $capture.options.showClicks)
+                        Toggle("仅本次录入麦克风", isOn: $microphone)
+                    }
+                    .disabled(capture.action != nil)
+                    hint("默认无声。勾选麦克风后，从本页开始录制才会使用默认音频输入。菜单和快捷键录制保持无声。")
                     hint("时长从开始录制算起。可随时点击菜单栏的“停止录屏”，或再按一次相同快捷键。MOV 保存到“影片/MacBento”。")
                 }
                 Divider()
@@ -87,7 +95,7 @@ struct CapturePanel: View {
                 hint("采集时会暂时隐藏主窗口。倒计时期间，点击菜单栏取消。")
                 HStack {
                     Button(CaptureAction.captureToolbar.title, systemImage: "camera.viewfinder") {
-                        capture.run(.captureToolbar)
+                        start(.captureToolbar)
                     }
                     .controlSize(.large)
                     .disabled(capture.action != nil)
@@ -96,6 +104,19 @@ struct CapturePanel: View {
             }
             .padding(24)
         }
+        .onChange(of: capture.action) {
+            if capture.action != nil { microphone = false }
+        }
+        .onDisappear {
+            microphone = false
+            capture.cancelPendingAuthorization()
+        }
+    }
+
+    private func start(_ action: CaptureAction) {
+        let origin = CapturePlan.Origin.panel(microphone: microphone)
+        microphone = false
+        capture.run(action, from: origin)
     }
 
     private var photoSettings: some View {
@@ -135,7 +156,7 @@ struct CapturePanel: View {
     }
 
     @ViewBuilder private func action(_ action: CaptureAction, symbol: String) -> some View {
-        Button { capture.run(action) } label: {
+        Button { start(action) } label: {
             VStack(spacing: 8) {
                 Image(systemName: symbol)
                     .font(.system(size: 24, weight: .medium))

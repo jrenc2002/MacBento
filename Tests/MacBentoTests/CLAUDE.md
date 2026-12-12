@@ -17,6 +17,7 @@
 - QRCodeTests.swift 用内存图片验证整格黑白像素、白边、容量、中文与网址往返、多码识别和取消。
 - PlainTextTests.swift 用假剪贴板验证纯文本粘贴与复制。覆盖组合字符、混合换行、长文、过期结果与取消。
 - TextScanTests.swift 使用内存合成图验证方向、下采样、中英文识别、无效输入及取消。
+- RecordingOptionTests.swift 用模拟权限与输入核对单次录音、点击标记、取消、默认输入切换和音轨告警。
 - CaptureTests.swift 验证格式、主屏指针、窗口阴影、无声录屏时限与系统工具栏隔离。覆盖调光遮罩恢复、取消、选区和同名保护。
 
 - ScalePresentationTests.swift 验证默认和原生宽度、放大率方向、估算标记、去重后的档位门槛和按屏偏好。

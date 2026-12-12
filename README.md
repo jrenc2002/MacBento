@@ -66,7 +66,7 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 | 屏幕取色 / Color picker | 点击取色或手填色值。复制 HEX、RGB 或 HSL。最近 12 个颜色仅保留到退出应用。 | Sample a pixel or enter a color. Copy HEX, RGB or HSL. The last 12 colors stay in memory until the app quits. |
 | 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
 | 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU 或内存排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU or memory. |
-| 截屏与录屏 / Capture | 截取主屏、窗口或选区。无声录制主屏或选区。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture the main screen, a window or a selection. Record silent video of the main screen or a region. Click Stop in the menu bar or repeat the same shortcut. |
+| 截屏与录屏 / Capture | 截取主屏、窗口或选区。可录制主屏或选区，在页面单次启用麦克风。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture the main screen, a window or a selection. Record the main screen or a region with optional microphone input. Click Stop in the menu bar or repeat the same shortcut. |
 | 二维码 / QR codes | 在本机把文字或网址生成二维码，复制图片或导出 PNG。选图或粘贴图片可识别多个二维码。只显示文字，不自动打开链接。离页即清空。 | Create QR codes locally from text or a URL. Copy the image or export PNG. Choose or paste an image to read multiple codes as text. Links stay closed. Leaving clears the page. |
 | 纯文本工具 / Plain text | 手动输入或粘贴，清除格式、去除行首尾空格、删除空行、逐行去重、合并断行或转换大小写。核对字数和预览后复制。离开时清空。 | Type or paste text. Strip formatting, trim lines, remove blank or duplicate lines, join wrapped text or change case. Review counts and preview before copying. Leaving clears the text. |
 | 图片转文字 / Text recognition | 选图或点击粘贴图片。在本机识别中英文，支持编辑和复制。离开页面后清空。 | Choose or explicitly paste an image. Recognize, edit and copy Chinese and English text locally. Results clear when leaving the page. |
@@ -149,15 +149,19 @@ Hide software dimming overlays during screenshots is off by default. For direct 
 
 打开页面不会开始采集。可选 3、5 或 10 秒倒计时。截图可直接拷贝到剪贴板，或以 PNG、JPEG、TIFF 存到“图片/MacBento”。默认保存 PNG。主屏截屏可带指针，窗口截屏可去掉阴影。这些设置也适用于快捷键。
 
-无声视频保存到“影片/MacBento”。在同一屏幕上拖动，松开确认选区，按 Esc 取消。录屏默认手动停止。可选 5 秒至 60 分钟后自动停止，时长从录制开始计算。音频等其他选项请用[系统截屏工具栏](https://support.apple.com/en-us/102618)。系统可要求屏幕录制权限。
+视频保存到“影片/MacBento”。在同一屏幕上拖动，松开确认选区，按 Esc 取消。录屏默认手动停止。可选 5 秒至 60 分钟后自动停止，时长从录制开始计算。更多选项请用[系统截屏工具栏](https://support.apple.com/en-us/102618)。系统可要求屏幕录制权限。
 
 Capture starts only on request. Optional delays are 3, 5 or 10 seconds. Copy screenshots to the clipboard or save PNG (default), JPEG or TIFF files in `~/Pictures/MacBento`. Include the pointer in main-screen shots or remove the shadow from window shots. Shortcuts use the same preferences.
 
-Silent MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to confirm a recording area. Press Esc to cancel selection. Stop manually by default or pick a duration between 5 seconds and 60 minutes. The countdown is separate from the recording time. For audio options, use the [system capture toolbar](https://support.apple.com/en-us/102618). macOS may request Screen Recording access.
+MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to confirm a recording area. Press Esc to cancel selection. Stop manually by default or pick a duration between 5 seconds and 60 minutes. The countdown is separate from the recording time. For more options, use the [system capture toolbar](https://support.apple.com/en-us/102618). macOS may request Screen Recording access.
 
 打开快速启动时才扫描本机应用目录。仅收藏标识会保存。图片识别只在本机运行。只有点击粘贴或复制才会读写剪贴板。电池详情随系统通知更新，离开后停止监听。
 
 The launcher scans application directories only when opened or refreshed. Only favorite identifiers persist. Image recognition runs on the Mac. The text tool accesses the clipboard only on explicit paste or copy. The battery panel subscribes to system notifications only while visible.
+
+“显示鼠标点击”可以记住选择。录屏默认无声。要录入默认输入，请在录屏页面勾选“仅本次录入麦克风”并点击开始。系统在需要时请求权限。离页、启动或取消后须重新勾选。菜单和快捷键不会启用麦克风。系统工具栏有独立设置。录制结束后检查影片是否包含音轨。缺轨或无法读取时保留文件并提示。音轨存在无法证明录到了人声。
+
+Show Mouse Clicks persists across recordings. Video is silent by default. To include the default input once, check 仅本次录入麦克风 in the recording panel and start there. macOS requests permission if needed. Leaving, starting or cancelling clears the choice. Menu commands and keyboard shortcuts remain silent. The system toolbar has independent settings. MacBento checks for an audio track and keeps the file with a warning if the track is missing or unreadable. A track alone cannot confirm audible speech.
 
 **明暗曲线 / Tone curves**
 
@@ -355,7 +359,7 @@ This command immediately switches the specified display. Omit individual mode op
 - 部分硬件和虚拟屏功能依赖非公开系统接口。系统升级、转接器和显示器固件会影响可用性。
 - 缩放配置的安装、更新和移除已在临时目录中测试。管理员授权、写入系统目录和重启后实体屏新增模式尚未实测。
 - 软件音效已用合成音频测试。权限弹窗、实际回放、设备兼容性与端到端延迟尚未实测。没有将音效与显示器的 DDC 音量联动。
-- 分屏用合成窗口验证，截屏和录屏已验证参数与选区。未移动其他应用的窗口，未采集真实桌面。图片识别用内存中的中英文测试图验证。
+- 分屏用合成窗口验证，截屏和录屏已验证参数、选区和模拟授权。用合成影片核验音轨。未测试真实麦克风与权限弹窗。未移动其他应用的窗口，未采集真实桌面。图片识别用内存中的中英文测试图验证。
 - 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC、完整电视协议、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
 - Only manually entered private addresses are used. Yamaha and Philips use plain HTTP. LG and Samsung default to verified encrypted connections, with an optional plaintext mode for legacy devices. Pairing credentials use Keychain. Use a trusted LAN.
@@ -363,7 +367,7 @@ This command immediately switches the specified display. Omit individual mode op
 - Some hardware and virtual display features depend on private system APIs. Compatibility varies by OS, adapter and monitor firmware.
 - Scaling installation, updates and removal were tested in a temporary directory. Administrator authorization, writes to the system directory and new physical display modes after a restart remain unverified.
 - Audio tests use synthetic samples. The permission prompt, real playback, hardware compatibility and end-to-end latency remain unverified. Display DDC volume is separate from the software audio path.
-- Tiling tests use simulated windows. Capture tests cover arguments and region geometry. Moving other apps’ windows and recording a real desktop remain unverified. Text recognition was tested on a synthetic Chinese and English image.
+- Tiling tests use simulated windows. Capture tests cover arguments, region geometry, simulated permission and synthetic movies with and without audio. Microphone capture and live permission prompts remain unverified. Moving other apps’ windows and recording a real desktop remain unverified. Text recognition was tested on a synthetic Chinese and English image.
 - Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC, broader TV protocols, advanced automation and localization.
 
 ## 实机测试 / Live test

@@ -3,7 +3,7 @@
 
 - build.sh 默认生成当前架构的发布包，--universal 合并两种架构。只精简发布副本的符号。核验各架构签名并写入摘要。
 - intents.sh 从 SwiftPM 发布常量提取原生快捷指令。校验九项动作可见后再交给签名步骤。缺少工具时提示限制。
-- Info.plist 使用 MacBento 展示名，沿用旧版标识。说明系统音频与局域网访问用途，明文例外限定在私网。
+- Info.plist 使用 MacBento 展示名，沿用旧版标识。分别说明系统音频、单次麦克风录音与局域网访问用途，明文例外限定在私网。
 - Icon.swift 使用 AppKit 在构建时绘制 MacBento 的三格图标。
 - MacBento.png 为首页提供同一套图标的 256 像素预览。
 - Tiling.png 展示网格选区、分屏布局与窗口间距。仅供 README 使用。

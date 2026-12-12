@@ -1,12 +1,14 @@
 # Capture/
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
-- CapturePlan.swift 固化目的地、延时与截录屏选项。扩展名和文件格式共用标识。仅主屏截屏可带指针，仅窗口截屏可去阴影。录屏时限独立于倒计时。
+- CapturePlan.swift 固化目的地、文件格式和时限。区分主屏指针、窗口阴影和录屏点击标记。只有面板直接录屏能向系统请求默认输入。麦克风选择不进入偏好。
+- RecordingMicrophone.swift 用户点击录制后检查用途说明、权限和默认输入。框选或倒计时后复核输入。系统写完影片后独立核验音轨。
 - RecordingSelection.swift 用透明窗口在单块屏幕框选。只交付左上角为原点的矩形。退出前关闭全部选框。
-- CaptureController.swift 面板与快捷键共用应用偏好和任务。倒计时结束后按需暂时隐藏调光遮罩。录屏由系统工具限时，也可提前停止。工具退出后恢复窗口并核验文件。
-- CapturePanel.swift 保存到图片时可选 PNG、JPEG 或 TIFF。直接截屏可暂时隐藏遮罩。无声录屏默认手动停止。系统工具栏独立运行。
+- CaptureController.swift 面板与快捷键共用一次任务。倒计时后按需暂时隐藏遮罩。取消后忽略迟到的授权。手动和定时停止共用核验流程。音轨异常保留文件。
+- CapturePanel.swift 截屏文件可选 PNG、JPEG 或 TIFF。录屏默认无声。麦克风选择只在本页生效，发起任务或离页时清空。
 
 本机 `man screencapture` 定义截屏、矩形和视频参数。系统工具禁止把 `-i` 和 `-v` 合用。
+[麦克风授权](https://developer.apple.com/documentation/avfoundation/requesting-authorization-to-capture-and-save-media)与系统音效权限分开。音轨存在只代表影片含音频轨道。
 [系统截屏工具栏](https://support.apple.com/en-us/102618) 自行决定保存和声音选项。
 [截屏时隐藏调光遮罩](https://betterdisplay.pro/guide/interface-reference/settings/displays/display/image-adjustments/)只用于 MacBento 直接发起的截图。应用不监听系统截屏。
 

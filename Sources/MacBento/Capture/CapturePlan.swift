@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 面板或快捷键提供动作、延时、目的地、调光偏好和 CaptureOptions。录屏选框给出屏幕坐标。
- * [OUTPUT]: CapturePlan 按动作生成文件名和命令参数。图片格式、阴影、指针和录制时限分别限定生效范围。
+ * [INPUT]: CaptureOptions 提供持久偏好。面板单独传递本次麦克风选择。录屏选框给出屏幕坐标。
+ * [OUTPUT]: CapturePlan 按动作生成文件名与参数。只有面板直接录屏能请求麦克风，显示点击与声音独立。
  * [POS]: 截屏和录屏共用的决策层。选择区域和启动系统进程由上层负责。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -49,10 +49,11 @@ struct CaptureOptions: Equatable {
     var includePointer = false
     var includeShadow = true
     var duration = 0
+    var showClicks = false
 
     var dictionary: [String: Any] {
         ["format": format.rawValue, "includePointer": includePointer,
-         "includeShadow": includeShadow, "duration": duration]
+         "includeShadow": includeShadow, "duration": duration, "showClicks": showClicks]
     }
 
     static func load(_ values: [String: Any]?) -> Self {
@@ -63,23 +64,31 @@ struct CaptureOptions: Equatable {
         }
         if let pointer = values["includePointer"] as? Bool { options.includePointer = pointer }
         if let shadow = values["includeShadow"] as? Bool { options.includeShadow = shadow }
+        if let clicks = values["showClicks"] as? Bool { options.showClicks = clicks }
         if let duration = values["duration"] as? Int, durations.contains(duration) { options.duration = duration }
         return options
     }
 }
 
 struct CapturePlan {
+    enum Origin: Equatable {
+        case quick
+        case panel(microphone: Bool)
+    }
+
     static let delays = [0, 3, 5, 10]
     let action: CaptureAction
     let delay: Int
     let clipboard: Bool
     let hideShades: Bool
+    let usesMicrophone: Bool
     private let options: CaptureOptions
 
     init(_ action: CaptureAction, delay: Int, clipboard: Bool, hideShades: Bool = false,
-         options: CaptureOptions = CaptureOptions()) {
+         options: CaptureOptions = CaptureOptions(), origin: Origin = .quick) {
         self.action = action
         self.options = options
+        usesMicrophone = action.recording && origin == .panel(microphone: true)
         self.delay = action != .captureToolbar && Self.delays.contains(delay) ? delay : 0
         let still = !action.recording && action != .captureToolbar
         self.clipboard = clipboard && still
@@ -131,6 +140,8 @@ struct CapturePlan {
             return ["-i", "-U", "-p"]
         }
         if action.recording {
+            if options.showClicks { flags.append("-k") }
+            if usesMicrophone { flags.append("-g") }
             if options.duration > 0 { flags += ["-V", String(options.duration)] }
         } else {
             flags += ["-t", photoFormat.rawValue]
