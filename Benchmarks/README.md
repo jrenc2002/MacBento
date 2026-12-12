@@ -53,3 +53,42 @@ swift Benchmarks/resolution.swift
 两边均执行 `get -resolution`。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统当前逻辑尺寸一致。结果只代表此命令。
 
 Both executables receive `get -resolution`. The order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the current logical resolution. These times apply only to this command.
+
+## 本机样本 / Local measurements
+
+2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.1.0 arm64 Release (`4583177`) · BetterDisplay 5.3.3
+
+单屏，逻辑尺寸 1920 × 1080，渲染尺寸 3840 × 2160，60 Hz。两个程序同时运行。两款程序的运行时长和设置不同。未强行重启用户正在使用的程序。
+
+One display at 1920 × 1080 logical, 3840 × 2160 backing pixels, 60 Hz. Both apps ran concurrently. Session ages and settings differed. The existing application session was left running.
+
+| 查询延迟 / Query latency | OpenBetterDisplay | BetterDisplay |
+|---|---:|---:|
+| 中位数 / Median (ms) | 25.18 | 80.82 |
+| P95 (ms) | 31.12 | 89.55 |
+| 范围 / Range (ms) | 22.20–31.26 | 67.88–98.37 |
+
+两边各执行 20 次相同命令，结果均为 1920x1080。此测试不测图形界面响应或实际切换模式的速度。
+
+Each app completed 20 measured queries returning 1920x1080. This benchmark excludes GUI latency and time to apply a display mode.
+
+### 菜单栏空闲 / Menu bar idle
+
+每轮开始和结束时均确认两边窗口数为零。空闲 30 秒后同步采样三轮，每轮 20 秒。表格给出三轮中位数，括号为最小值和最大值。
+
+Both apps had zero windows at each round boundary. Measurements started after 30 idle seconds. Each column shows the median over three 20-second runs with the range in parentheses.
+
+| 主进程 / Main process | OpenBetterDisplay | BetterDisplay |
+|---|---:|---:|
+| 平均 CPU / Mean CPU (%) | 0.016 (0–0.024) | 0.350 (0.301–0.556) |
+| 平均系统记账内存 / Mean physical footprint (MiB) | 60.903 (60.876–60.941) | 101.611 (101.611–101.611) |
+| 峰值系统记账内存 / Peak sampled footprint (MiB) | 60.939 (60.876–60.954) | 101.611 (101.611–101.611) |
+| 平均驻留内存 / Mean RSS (MiB) | 48.872 (48.812–50.690) | 40.659 (40.297–40.905) |
+| 峰值驻留内存 / Peak sampled RSS (MiB) | 48.984 (48.812–51.922) | 41.500 (40.297–41.703) |
+| 中断唤醒 / Interrupt wakeups per second | 0 (0–0.150) | 2.050 (1.950–2.200) |
+| 退出空闲 / Package idle wakeups per second | 0 (0–0.050) | 0.650 (0.350–0.850) |
+| 每轮磁盘读写 / Disk reads and writes per run (MiB) | 0 / 0 | 0 / 0 |
+
+本次 OpenBetterDisplay 系统记账内存较低，驻留内存高 8.213 MiB。两者统计范围不同。功能覆盖、后台服务与配置不完全相同，未测试同负载串流、能耗或长时稳定性。
+
+OpenBetterDisplay had a lower physical footprint and 8.213 MiB higher RSS in this run. These metrics count different sets of pages. Features, background services and configuration differ. Matched streaming, power consumption and long-duration stability remain untested.
