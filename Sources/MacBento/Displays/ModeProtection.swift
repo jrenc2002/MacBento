@@ -12,7 +12,9 @@ struct ModeProtection: Codable, Equatable {
     var enabled: Bool { resolution != nil || milliHz != nil }
 
     func updating(_ mode: DisplayMode) -> Self {
-        Self(resolution: resolution == nil ? nil : mode, milliHz: milliHz == nil ? nil : mode.milliHz)
+        // 同一分辨率的不同刷新率不影响分辨率保护。保留原始记录，界面不会误报尺寸缺失。
+        Self(resolution: resolution.map { $0.sameScale(as: mode) ? $0 : mode },
+             milliHz: milliHz == nil ? nil : mode.milliHz)
     }
 
     // 保留未保护的维度。找不到精确组合时不改用相邻值，也不把系统报告的自动刷新率当成 60 Hz。

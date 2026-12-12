@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayInfo 提供可用模式。ScalePresentation 计算档位和比例。Workspace 保存收藏并发起试用。
- * [OUTPUT]: ScaleControls 按屏保存单位，用通栏滑块对齐两端提示，提供精确选择、筛选与收藏。Dimmer 提供分组调光。
+ * [OUTPUT]: ScaleControls 按屏保存单位，用通栏滑块对齐两端提示，提供精确选择、筛选、收藏和按屏的模式保护。Dimmer 提供分组调光。
  * [POS]: 详情页与菜单共享模式列表和试用计时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -81,6 +81,7 @@ struct ScaleControls: View {
         Picker("刷新率", selection: selection) {
             ForEach(screen.rates) { mode in Text(mode.rate).tag(mode) }
         }.disabled(screen.rates.count < 2)
+        ModeProtectionControls(screen: screen, trial: workspace.trial)
         if !saved.isEmpty {
             Menu {
                 ForEach(saved) { mode in
@@ -164,6 +165,51 @@ private struct ScaleStrip: View {
     }
 }
 
+struct ModeProtectionControls: View {
+    @EnvironmentObject private var workspace: Workspace
+    @ObservedObject var trial: ModeTrial
+    let screen: DisplayInfo
+    @State private var expanded = false
+
+    init(screen: DisplayInfo, trial: ModeTrial) {
+        self.screen = screen
+        self.trial = trial
+    }
+
+    var body: some View {
+        let saved = trial.preferences[screen.uuid]
+        DisclosureGroup(isExpanded: $expanded) {
+            Toggle(isOn: binding(\.resolution, current: screen.current)) {
+                LabeledContent("分辨率", value: (saved.resolution ?? screen.current).title)
+            }
+            Toggle(isOn: binding(\.milliHz, current: screen.current.milliHz)) {
+                LabeledContent("刷新率", value: saved.milliHz.map(DisplayMode.rateLabel) ?? screen.current.rate)
+            }
+            if saved.enabled, saved.updating(screen.current) != saved, saved.target(on: screen) == nil {
+                Text("当前屏幕没有匹配的模式，已保持现状。").foregroundStyle(.orange)
+            }
+            Text("勾选时记住当前值。重连、唤醒或模式变化后试用恢复。15 秒内未确认会还原并停用该屏保护。按住 ⌥ 启动可停用全部模式和布局保护。")
+                .font(.caption).foregroundStyle(.secondary)
+        } label: {
+            LabeledContent("模式保护", value: trial.recoveringUUID == screen.uuid ? "正在试用" : saved.enabled ? "已开启" : "已关闭")
+        }.disabled(trial.pending)
+    }
+
+    private func binding<Value>(_ path: WritableKeyPath<ModeProtection, Value?>, current: Value) -> Binding<Bool> {
+        Binding(get: { trial.preferences[screen.uuid][keyPath: path] != nil }, set: { enabled in
+            guard !trial.pending else { return }
+            if enabled && (!ModeRecovery.canApply(screen, among: DisplayCatalog.screens(includeModes: false))
+                || DisplayTrial.shared.busy || LayoutSession.shared.deadline != nil) {
+                trial.error = "请先结束其他试用，并刷新屏幕。只支持已唤醒的独立桌面。"
+                return
+            }
+            trial.objectWillChange.send()
+            trial.preferences[screen.uuid][keyPath: path] = enabled ? current : nil
+            workspace.modeRecovery.update()
+        })
+    }
+}
+
 struct TrialBanner: View {
     @ObservedObject var trial: ModeTrial
     var body: some View {
@@ -171,7 +217,7 @@ struct TrialBanner: View {
             HStack {
                 Text("\(trial.remaining) 秒后还原").monospacedDigit()
                 Spacer()
-                Button("还原") { trial.revert() }.keyboardShortcut(.cancelAction)
+                Button(trial.automatic ? "还原并停用" : "还原") { trial.revert() }.keyboardShortcut(.cancelAction)
                 Button("保留") { trial.keep() }.buttonStyle(.borderedProminent)
             }.padding().background(.regularMaterial)
         } else if let error = trial.error {

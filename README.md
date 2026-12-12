@@ -129,9 +129,9 @@ Battery reads remaining, full and design capacity when opened or refreshed manua
 
 **按需启动与活动监控 / On-demand launch and Activity**
 
-在“快捷键与启动”启用“启动时只显示菜单栏图标”。启用布局保护、自动连接虚拟屏或全局快捷键时，应用在启动时加载桌面和窗口菜单。只启用模拟合盖时，应用先独立运行合盖控制器。首次打开工具时才加载显示模式和窗口菜单，保留已有的合盖状态与待恢复屏幕。只保留手动连接的虚拟屏，或删除最后一个快捷键，都不会触发后台启动。
+在“快捷键与启动”启用“启动时只显示菜单栏图标”。启用模式保护、布局保护、自动连接虚拟屏或全局快捷键时，应用在启动时加载桌面和窗口菜单。只启用模拟合盖时，应用先独立运行合盖控制器。首次打开工具时才加载显示模式和窗口菜单，保留已有的合盖状态与待恢复屏幕。只保留手动连接的虚拟屏，或删除最后一个快捷键，都不会触发后台启动。
 
-Enable menu-bar-only launch under Shortcuts. Layout protection, automatic virtual display connections and global shortcuts load the workspace at startup. If only simulated lid closure is enabled, its controller runs independently. Opening tools loads display modes and window menus while keeping the same controller and pending restorations. Manual-only virtual displays and empty shortcut lists do not trigger background startup.
+Enable menu-bar-only launch under Shortcuts. Mode protection, layout protection, automatic virtual display connections and global shortcuts load the workspace at startup. If only simulated lid closure is enabled, its controller runs independently. Opening tools loads display modes and window menus while keeping the same controller and pending restorations. Manual-only virtual displays and empty shortcut lists do not trigger background startup.
 
 打开“活动监控”才创建采样器。默认每 5 秒更新，可改为 2 或 10 秒。暂停时仅保留画面。切页、最小化、窗口完全被遮住或关闭时，取消采样并清空快照。只保留上一轮差分计数、一份进程列表和每条趋势最近的 30 个点。不会写入磁盘或结束其他进程。
 
@@ -236,6 +236,20 @@ Layouts use the space available around the menu bar and Dock. Set gaps from 0 to
 2. Select hardware or software volume. By default, combined mode holds hardware at 5% below the 20% crossover and attenuates in software. Overlap is centered on the crossover. Choose mute separately. The menu and shortcuts follow the default output. Active effects stay on the original device.
 3. Use bass and treble or a separate ten-band EQ. Adjust channel gain, width, polarity, filters, compression and noise gating. Bypass retains volume, mute and final sample limiting. Meters show digital signal levels.
 4. **Lower hardware volume first.** Stopping, quitting or losing the audio path can remove software attenuation and mute. Enable effects manually after each launch. After a format change, restore a supported stereo format and restart the session.
+
+**模式保护 / Display mode protection**
+
+在显示器的“概览 → 缩放 → 模式保护”中，分别勾选分辨率或刷新率。两项默认关闭。勾选时保存当前值。通过 MacBento 确认的新模式、命令行和苹果快捷指令的成功切换会更新已勾选项。
+
+- 启动、唤醒或桌面变化后，逐屏核对独立且已唤醒的桌面。分辨率同时匹配逻辑尺寸和渲染像素。未勾选项沿用当前值。身份重复、处于镜像或找不到精确组合时跳过。
+- 需要恢复时先试用 15 秒。选择还原、超时或试用中退出，会停用该屏保护。按住 ⌥ 启动可停用所有模式和布局保护。
+- 此处保护两个显示模式属性。主屏、排列与镜像使用单独的布局保护。HDR 和旋转没有自动保护。
+
+Open 概览 → 缩放 → 模式保护 (Overview → Scaling → Mode Protection). Resolution and refresh rate start off independently. Enabling either stores its current value. Confirmed changes in MacBento and verified changes from its CLI or Apple Shortcuts update only enabled properties.
+
+- At launch, on wake and after desktop changes, MacBento checks awake, independent desktops one at a time. Resolution includes logical and pixel dimensions. Unprotected values stay at their current settings. Duplicate identities, mirroring and unavailable combinations are skipped.
+- Recovery starts a 15-second preview. Reverting, timing out or quitting during recovery disables protection for that display. Hold Option at launch to disable all mode and layout protection.
+- Layout protection covers the main display, arrangement and mirroring separately. HDR and rotation remain outside automatic recovery.
 
 **缩放显示单位 / Scale units**
 

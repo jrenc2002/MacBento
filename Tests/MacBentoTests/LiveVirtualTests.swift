@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。
- * [OUTPUT]: 核对屏幕分类、物理尺寸与 HiDPI 档位，依次验证试用、命令行与快捷指令的切换、还原和断开。
+ * [OUTPUT]: 核对屏幕分类、物理尺寸与 HiDPI 档位，验证模式保护、命令行与快捷指令的切换、还原和断开。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -86,7 +86,7 @@ final class LiveVirtualTests: XCTestCase {
         let next = try XCTUnwrap(hidpi.first {
             $0.width != desktop.current.width && [1024, 1280].contains($0.width)
         })
-        let trial = ModeTrial()
+        let trial = ModeTrial(defaults: defaults)
         trial.preview(next, on: desktop)
         defer { trial.revert() }
         XCTAssertTrue(trial.pending)
@@ -119,6 +119,26 @@ final class LiveVirtualTests: XCTestCase {
             _ = try await action.perform()
             try await waitFor("快捷指令读回") { live()?.current == mode }
             print("Intent verified", mode.id)
+        }
+        // 只把刚核实的虚拟屏交给保护规则。不启用事件订阅或弹出确认窗。
+        let recovery = ModeRecovery(trial: trial)
+        for mode in [next, desktop.current] {
+            let current = try XCTUnwrap(live())
+            guard current.uuid == created.uuid, AdvancedDisplayAPI.isVirtual(id) == true else {
+                return XCTFail("保护目标已变化")
+            }
+            let saved = ModeProtection(resolution: mode, milliHz: 60000)
+            trial.preferences[current.uuid] = saved
+            XCTAssertNil(recovery.restore(screens: [current, current]))
+            let change = try XCTUnwrap(recovery.restore(screens: [current]))
+            XCTAssertEqual(change.1, mode)
+            XCTAssertTrue(trial.automatic)
+            XCTAssertFalse(trial.preferences[current.uuid].enabled)
+            try await waitFor("保护读回") { live()?.current == mode }
+            trial.keep()
+            XCTAssertEqual(trial.preferences[current.uuid], saved)
+            XCTAssertFalse(trial.pending)
+            print("Protection verified", mode.id)
         }
         autoreleasepool { store.disconnect(profile.id) }
         try await waitFor("断开") { !DisplayCatalog.isOnline(id) && live() == nil }

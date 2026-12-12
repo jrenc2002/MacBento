@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 CoreGraphics 的逻辑尺寸、渲染尺寸和刷新率。
- * [OUTPUT]: DisplayMode 按尺寸分组去重，选择接近当前的刷新率，按两档桌面各自的取整误差核对比例。
+ * [OUTPUT]: DisplayMode 按尺寸分组去重，选择并格式化刷新率，按两档桌面各自的取整误差核对比例。
  * [POS]: 显示器列表、快捷键和命令行共用的纯值模型，避免保存只在本次连接有效的模式编号。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,7 +13,8 @@ struct DisplayMode: Hashable, Identifiable, Codable {
     var hiDPI: Bool { pixelWidth > width && pixelHeight > height }
     var size: String { "\(width) × \(height)" }
     var pixels: String { "\(pixelWidth) × \(pixelHeight)" }
-    var rate: String {
+    var rate: String { Self.rateLabel(milliHz) }
+    static func rateLabel(_ milliHz: Int) -> String {
         milliHz > 0 ? (Double(milliHz) / 1000).formatted(.number.precision(.fractionLength(0...3))) + " Hz" : "自动"
     }
     var title: String { size + (hiDPI ? "  HiDPI" : "") }

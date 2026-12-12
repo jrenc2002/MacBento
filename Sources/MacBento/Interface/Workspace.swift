@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，模式跟随指针。
- * [OUTPUT]: Workspace 按后台任务决定启动时机，分发工具入口与调节键。纯文本动作只打开页面，不读取剪贴板。
+ * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。纯文本动作只打开页面，不读取剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,9 +15,10 @@ enum Page: Hashable {
 
 @MainActor
 final class Workspace: ObservableObject {
-    // 模拟合盖可独立运行。只为桌面布局、全局快捷键和自动虚拟屏预加载工作区。
+    // 模拟合盖可独立运行。布局与模式保护、全局快捷键和自动虚拟屏预加载工作区。
     static func needsLaunch(menuOnly: Bool, defaults: UserDefaults) -> Bool {
         !menuOnly || defaults.string(forKey: LayoutProtection.selectionKey) != nil
+            || ModePreferences(defaults: defaults).enabled
             || ShortcutController.needsLaunch(in: defaults)
             || VirtualStore.needsLaunch(in: defaults)
     }
@@ -34,6 +35,7 @@ final class Workspace: ObservableObject {
         }
     }
     let trial = ModeTrial()
+    lazy var modeRecovery = ModeRecovery(trial: trial)
     let lidMode: LidModeController
     let backlightChanges = PassthroughSubject<CGDirectDisplayID, Never>()
     private let backlightKeys = BacklightKeys()
@@ -59,6 +61,7 @@ final class Workspace: ObservableObject {
         LayoutSession.shared.startProtection { [weak self] in
             self?.trial.pending == true || DisplayTrial.shared.busy
         }
+        modeRecovery.start(bypass: NSEvent.modifierFlags.contains(.option))
         WindowTiler.shared.start()
         ShortcutController.shared.start { [weak self] in self?.perform($0) }
     }
@@ -66,7 +69,10 @@ final class Workspace: ObservableObject {
     func refresh() {
         let previous = missingPanel?.target
         screens = DisplayCatalog.screens()
-        if started { VirtualStore.shared.update(screens: screens) }
+        if started {
+            VirtualStore.shared.update(screens: screens)
+            modeRecovery.update()
+        }
         refreshPanel()
         lidMode.screensChanged()
         for display in screens {
