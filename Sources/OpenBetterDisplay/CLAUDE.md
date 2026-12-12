@@ -5,4 +5,6 @@
 
 - [Streaming/](Streaming/CLAUDE.md) 用 Metal 显示串流画面，支持翻转和三维色表。
 
+- [Hardware/](Hardware/CLAUDE.md) 按设备身份匹配外接屏并实现硬件控制协议。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

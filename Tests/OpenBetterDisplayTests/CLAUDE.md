@@ -5,4 +5,6 @@
 
 - StreamingTests.swift 验证色表解析、变换和渲染。
 
+- HardwareTests.swift 校验控制报文与设备匹配。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

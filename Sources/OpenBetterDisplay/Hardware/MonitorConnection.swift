@@ -1,0 +1,215 @@
+/**
+ * [INPUT]: 依赖 CoreGraphics 的在线清单、IOKit 设备树与 DDC 报文。
+ * [OUTPUT]: 提供 MonitorConnection 的 EDID、单项读取及写入。
+ * [POS]: Hardware 的系统边界。只有唯一匹配的外接屏才能接收命令。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import CoreGraphics
+import Foundation
+import IOKit
+import IOKit.graphics
+import IOKit.i2c
+
+// --- 屏幕身份。EDID 的厂商编号用大端，产品编号与序号用小端。 ---
+struct MonitorIdentity: Equatable {
+    let vendor: UInt32
+    let product: UInt32
+    let serial: UInt32
+
+    init(display: CGDirectDisplayID) {
+        vendor = CGDisplayVendorNumber(display)
+        product = CGDisplayModelNumber(display)
+        serial = CGDisplaySerialNumber(display)
+    }
+
+    init?(edid: Data) {
+        self.init(uncheckedEDID: edid)
+        guard edid.prefix(128).reduce(UInt8(0), &+) == 0 else { return nil }
+    }
+
+    // 诊断页需要保留校验失败的原始数据。硬件访问始终使用上方的校验入口。
+    init?(uncheckedEDID edid: Data) {
+        let block = Array(edid.prefix(128))
+        guard block.count == 128, block.starts(with: [0, 255, 255, 255, 255, 255, 255, 0]) else { return nil }
+        vendor = UInt32(block[8]) << 8 | UInt32(block[9])
+        product = UInt32(block[10]) | UInt32(block[11]) << 8
+        serial = block[12...15].reversed().reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+    }
+
+    func check(_ id: CGDirectDisplayID) throws {
+        var count: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else {
+            throw HardwareError.noDevice
+        }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetOnlineDisplayList(count, &ids, &count) == .success else {
+            throw HardwareError.noDevice
+        }
+        let matches = ids.prefix(Int(count)).filter {
+            CGDisplayIsBuiltin($0) == 0 && MonitorIdentity(display: $0) == self
+        }
+        guard matches.contains(id) else { throw HardwareError.noDevice }
+        guard matches.count == 1 else { throw HardwareError.ambiguous }
+    }
+}
+
+private protocol MonitorBus {
+    var edid: Data { get }
+    func exchange(_ request: [UInt8], expectsReply: Bool) throws -> [UInt8]
+}
+
+struct MonitorConnection {
+    private let id: CGDirectDisplayID
+    private let identity: MonitorIdentity
+    private let bus: any MonitorBus
+    var edid: Data { bus.edid }
+
+    init(display: CGDirectDisplayID) throws {
+        id = display
+        identity = MonitorIdentity(display: display)
+        try identity.check(display)
+        #if arch(arm64)
+        bus = try AVBus.match(identity)
+        #else
+        bus = try FramebufferBus(display: display, identity: identity)
+        #endif
+    }
+
+    func read(_ feature: DDCFeature) throws -> DDCReading {
+        let bytes = try bus.exchange(DDC.request(feature), expectsReply: true)
+        return try DDC.decode(bytes, for: feature)
+    }
+
+    func write(_ value: UInt16, to feature: DDCFeature) throws {
+        try identity.check(id)
+        _ = try bus.exchange(DDC.request(feature, value: value), expectsReply: false)
+    }
+}
+
+// --- Apple 芯片。动态解析非公开接口，系统移除符号时仅停用该通道。 ---
+private struct AVBus: MonitorBus {
+    private typealias Create = @convention(c) (CFAllocator?, io_service_t) -> Unmanaged<CFTypeRef>?
+    private typealias CopyEDID = @convention(c) (CFTypeRef, UnsafeMutablePointer<Unmanaged<CFData>?>) -> IOReturn
+    private typealias Transfer = @convention(c) (CFTypeRef, UInt32, UInt32, UnsafeMutableRawPointer, UInt32) -> IOReturn
+    private static let library = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY)
+    let service: CFTypeRef
+    let edid: Data
+
+    static func match(_ identity: MonitorIdentity) throws -> AVBus {
+        guard let library, let constructor = dlsym(library, "IOAVServiceCreateWithService"),
+              let reader = dlsym(library, "IOAVServiceCopyEDID") else { throw HardwareError.unavailable }
+        let open = unsafeBitCast(constructor, to: Create.self)
+        let copy = unsafeBitCast(reader, to: CopyEDID.self)
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("DCPAVServiceProxy"), &iterator)
+                == KERN_SUCCESS else { throw HardwareError.unavailable }
+        defer { IOObjectRelease(iterator) }
+        var match: AVBus?
+        while case let entry = IOIteratorNext(iterator), entry != 0 {
+            defer { IOObjectRelease(entry) }
+            let location = IORegistryEntryCreateCFProperty(entry, "Location" as CFString, nil, 0)
+            guard location?.takeRetainedValue() as? String == "External",
+                  let av = open(nil, entry)?.takeRetainedValue() else { continue }
+            var result: Unmanaged<CFData>?
+            guard copy(av, &result) == KERN_SUCCESS, let result else { continue }
+            let data = result.takeRetainedValue() as Data
+            guard MonitorIdentity(edid: data) == identity else { continue }
+            guard match == nil else { throw HardwareError.ambiguous }
+            match = AVBus(service: av, edid: data)
+        }
+        guard let match else { throw HardwareError.unavailable }
+        return match
+    }
+
+    func exchange(_ request: [UInt8], expectsReply: Bool) throws -> [UInt8] {
+        guard let library = Self.library, let send = dlsym(library, "IOAVServiceWriteI2C"),
+              let receive = dlsym(library, "IOAVServiceReadI2C") else { throw HardwareError.unavailable }
+        let address = UInt32(DDC.target >> 1)
+        let write = unsafeBitCast(send, to: Transfer.self)
+        var packet = request
+        guard write(service, address, UInt32(DDC.host), &packet, UInt32(request.count)) == KERN_SUCCESS else {
+            throw expectsReply ? HardwareError.noReply : HardwareError.writeFailed
+        }
+        // 规范要求发送后留出至少 40 ms 查询时间或 50 ms 写入时间。
+        Thread.sleep(forTimeInterval: 0.055)
+        guard expectsReply else { return [] }
+        let read = unsafeBitCast(receive, to: Transfer.self)
+        var reply = [UInt8](repeating: 0, count: DDC.replySize)
+        guard read(service, address, 0, &reply, UInt32(DDC.replySize)) == KERN_SUCCESS else {
+            throw HardwareError.noReply
+        }
+        return reply
+    }
+}
+
+// --- Intel。只允许在已读到有效答复的同一条总线上写入。 ---
+private final class FramebufferBus: MonitorBus {
+    private let framebuffer: io_service_t
+    private var selected: UInt32?
+    let edid: Data
+
+    init(display: CGDirectDisplayID, identity: MonitorIdentity) throws {
+        typealias Port = @convention(c) (CGDirectDisplayID) -> io_service_t
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGDisplayIOServicePort") else {
+            throw HardwareError.unavailable
+        }
+        framebuffer = unsafeBitCast(symbol, to: Port.self)(display)
+        guard framebuffer != 0,
+              let info = IODisplayCreateInfoDictionary(framebuffer, 0)?.takeRetainedValue() as? [String: Any],
+              let data = info[kIODisplayEDIDKey] as? Data, MonitorIdentity(edid: data) == identity else {
+            throw HardwareError.unavailable
+        }
+        edid = data
+    }
+
+    func exchange(_ request: [UInt8], expectsReply: Bool) throws -> [UInt8] {
+        var count: UInt32 = 0
+        guard IOFBGetI2CInterfaceCount(framebuffer, &count) == KERN_SUCCESS else {
+            throw HardwareError.unavailable
+        }
+        if !expectsReply && selected == nil { throw HardwareError.writeFailed }
+        for index in 0..<count where selected == nil || selected == index {
+            var interface: io_service_t = 0
+            guard IOFBCopyI2CInterfaceForBus(framebuffer, index, &interface) == KERN_SUCCESS else { continue }
+            defer { IOObjectRelease(interface) }
+            var channel: IOI2CConnectRef?
+            guard IOI2CInterfaceOpen(interface, 0, &channel) == KERN_SUCCESS, let channel else { continue }
+            defer { IOI2CInterfaceClose(channel, 0) }
+            if let result = transfer(channel, request, expectsReply) {
+                selected = index
+                return result
+            }
+        }
+        throw expectsReply ? HardwareError.noReply : HardwareError.writeFailed
+    }
+
+    private func transfer(_ channel: IOI2CConnectRef, _ payload: [UInt8], _ query: Bool) -> [UInt8]? {
+        let packet = [DDC.host] + payload
+        var reply = [UInt8](repeating: 0, count: DDC.replySize)
+        var request = IOI2CRequest()
+        request.sendAddress = UInt32(DDC.target)
+        request.sendBytes = UInt32(packet.count)
+        request.sendTransactionType = IOOptionBits(kIOI2CSimpleTransactionType)
+        if query {
+            request.replyAddress = UInt32(DDC.target | 1)
+            request.replyBytes = UInt32(DDC.replySize)
+            request.replyTransactionType = IOOptionBits(kIOI2CDDCciReplyTransactionType)
+            request.minReplyDelay = 55_000_000
+        }
+        let status = packet.withUnsafeBytes { send in
+            reply.withUnsafeMutableBytes { receive in
+                request.sendBuffer = vm_address_t(UInt(bitPattern: send.baseAddress))
+                if query { request.replyBuffer = vm_address_t(UInt(bitPattern: receive.baseAddress)) }
+                return IOI2CSendRequest(channel, 0, &request)
+            }
+        }
+        guard status == KERN_SUCCESS, request.result == KERN_SUCCESS else { return nil }
+        if !query {
+            Thread.sleep(forTimeInterval: 0.055)
+            return []
+        }
+        guard request.replyBytes == DDC.replySize, reply[0] == DDC.target,
+              reply.reduce(UInt8(0x50), ^) == 0 else { return nil }
+        return reply
+    }
+}
