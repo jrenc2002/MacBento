@@ -1,58 +1,326 @@
 /**
- * [INPUT]: 读取 Workspace 的屏幕和模式，复用音量与亮度控制器。
- * [OUTPUT]: QuickMenu 提供菜单栏快捷调整、试用确认、内建屏恢复和主窗口入口。
- * [POS]: 菜单仅装载当前选择的显示器，避免同时探测所有外接屏。
+ * [INPUT]: Workspace 提供活动屏、内建屏恢复和模式试用，AudioController 与 ColorController 发布变化。
+ * [OUTPUT]: QuickMenu 用原生 AppKit 控件展示亮度、缩放、刷新率、收藏与声音。
+ * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import SwiftUI
+import AppKit
+import Combine
 
-struct QuickMenu: View {
-    @EnvironmentObject var workspace: Workspace
-    @State private var selected: CGDirectDisplayID?
+@MainActor
+final class QuickMenu: NSViewController {
+    private let workspace: Workspace
+    private let audio = AudioController.shared
+    private let color = ColorController.shared
+    private let stack = NSStackView()
+    private var subscriptions = Set<AnyCancellable>()
+    private var readTask: Task<Void, Never>?
+    private var screen: DisplayInfo?
+    private var steps: [DisplayMode] = []
+    private var favorites: [DisplayMode] = []
+    private let backlight = MenuLevel("硬件亮度")
+    private let dimmer = MenuLevel("软件亮度")
+    private let output = MenuControls.label("", small: true)
+    private lazy var mute = MenuControls.icon("speaker.wave.2.fill", "静音", self, #selector(toggleMute))
+    private lazy var volume = MenuLevel("输出音量", leading: mute)
+    private let soundIssue = MenuControls.label("", small: true)
+    private let lightIssue = MenuControls.label("", small: true)
+    private lazy var screens = MenuControls.picker("显示器", target: self, action: #selector(selectScreen))
+    private lazy var scales = MenuControls.picker("分辨率", target: self, action: #selector(selectScale))
+    private lazy var rates = MenuControls.picker("刷新率", target: self, action: #selector(selectRate))
+    private lazy var star = MenuControls.icon("star", "收藏当前模式", self, #selector(toggleFavorite))
+    private lazy var saved = MenuControls.picker("收藏的模式", target: self, action: #selector(selectFavorite))
+    private let scale = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
+    private let size = MenuControls.label("", small: true)
+    private lazy var scaleLabels = MenuControls.row(MenuControls.label("文字更大", small: true), size,
+                                                    MenuControls.label("空间更多", small: true))
+    private let trialStatus = MenuControls.label("")
+    private lazy var keep = NSButton(title: "保留", target: self, action: #selector(confirm))
+    private lazy var cancel = NSButton(title: "还原", target: self, action: #selector(revert))
+    private lazy var banner = MenuControls.row(trialStatus, NSView(), cancel, keep)
+    var onSizeChange: ((NSSize) -> Void)?
+    var onSelection: ((String) -> Void)?
+    var onTopologyChange: (() -> Void)?
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            if let panel = workspace.missingPanel {
-                Button {
-                    workspace.page = .screen(panel.target.id)
-                    workspace.openWindow?()
-                } label: {
-                    HStack {
-                        Label(panel.target.name, systemImage: "laptopcomputer")
-                        Spacer()
-                        Text(panel.state.rawValue).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                Divider()
+    init(workspace: Workspace, preferred: String?) {
+        self.workspace = workspace
+        screen = workspace.screens.first { $0.uuid == preferred } ?? workspace.screens.first
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    deinit { readTask?.cancel() }
+
+    override func loadView() {
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 11
+        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        view = stack
+        if let panel = workspace.missingPanel {
+            let button = NSButton(title: panel.target.name + " · " + panel.state.rawValue,
+                                  target: self, action: #selector(recover))
+            button.image = NSImage(systemSymbolName: "laptopcomputer", accessibilityDescription: nil)
+            button.imagePosition = .imageLeading
+            button.isBordered = false
+            button.alignment = .left
+            button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            let arrow = MenuControls.icon("chevron.right", "查看内建屏状态", self, #selector(recover))
+            append(MenuControls.row(button, arrow), MenuControls.separator())
+        }
+        if let screen {
+            buildDisplayRows()
+            show(screen)
+        }
+        audio.refresh()
+        volume.slider.target = self
+        volume.slider.action = #selector(changeVolume)
+        soundIssue.textColor = .systemOrange
+        let open = NSButton(title: "打开控制窗口", target: self, action: #selector(openControls))
+        let restore = NSButton(title: "恢复调光", target: self, action: #selector(resetDimming))
+        let quit = NSButton(title: "退出", target: NSApp, action: #selector(NSApplication.terminate(_:)))
+        quit.keyEquivalent = "q"
+        append(banner, output, volume.row, soundIssue, MenuControls.separator(),
+               MenuControls.row(open, NSView(), restore, quit))
+        updateAudio()
+        updateTrial()
+        observe()
+        fit()
+    }
+
+    private func append(_ rows: NSView...) {
+        for row in rows {
+            stack.addArrangedSubview(row)
+            if let label = row as? NSTextField {
+                label.widthAnchor.constraint(equalToConstant: MenuControls.width).isActive = true
             }
-            if let screen = workspace.screens.first(where: { $0.id == selected }) ?? workspace.screens.first {
-                Picker("显示器", selection: Binding(get: { screen.id }, set: { selected = $0 })) {
-                    ForEach(workspace.screens) { display in Text(display.name).tag(display.id) }
-                }
-                Group {
-                    HardwareBrightness(screen: screen)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("软件亮度").font(.caption).foregroundStyle(.secondary)
-                        Dimmer(screen: screen)
-                    }
-                    Divider()
-                    ScaleControls(screen: screen, compact: true)
-                }.id(screen.id)
-                TrialBanner(trial: workspace.trial)
-                Divider()
+        }
+    }
+
+    private func fit() {
+        let next = stack.fittingSize
+        if next != preferredContentSize {
+            preferredContentSize = next
+            onSizeChange?(next)
+        }
+    }
+
+    private func buildDisplayRows() {
+        for display in workspace.screens {
+            let item = NSMenuItem(title: display.name, action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: display.symbol, accessibilityDescription: nil)
+            item.representedObject = display.uuid
+            screens.menu?.addItem(item)
+        }
+        backlight.slider.target = self
+        backlight.slider.action = #selector(setBacklight)
+        backlight.slider.isContinuous = false
+        dimmer.slider.target = self
+        dimmer.slider.action = #selector(setDimming)
+        lightIssue.textColor = .systemOrange
+        lightIssue.isHidden = true
+        scale.target = self
+        scale.action = #selector(changeScale)
+        scale.isContinuous = false
+        scale.setAccessibilityLabel("显示缩放")
+        scale.widthAnchor.constraint(equalToConstant: MenuControls.width).isActive = true
+        size.alignment = .center
+        size.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        saved.pullsDown = true
+        saved.widthAnchor.constraint(equalToConstant: MenuControls.width).isActive = true
+        append(MenuControls.row(MenuControls.label("显示器"), screens),
+               backlight.row, lightIssue, dimmer.row, MenuControls.separator(),
+               scale, scaleLabels,
+               MenuControls.row(MenuControls.label("分辨率"), scales, star),
+               MenuControls.row(MenuControls.label("刷新率"), rates), saved, MenuControls.separator())
+    }
+
+    // MARK: - 只在选屏或系统模式变化后重建列表。读数与倒计时只更新各自所在行。
+    private func observe() {
+        workspace.$screens.dropFirst().receive(on: RunLoop.main).sink { [weak self] all in
+            guard let self else { return }
+            let next = all.first { $0.uuid == self.screen?.uuid && $0.id == self.screen?.id }
+            let identifiers = self.screens.itemArray.compactMap { $0.representedObject as? String }
+            guard let next, identifiers == all.map(\.uuid) else { self.onTopologyChange?(); return }
+            self.show(next)
+            self.fit()
+        }.store(in: &subscriptions)
+        workspace.$missingPanel.removeDuplicates().dropFirst().sink { [weak self] _ in
+            self?.onTopologyChange?()
+        }.store(in: &subscriptions)
+        workspace.backlightChanges.sink { [weak self] id in
+            if let self, self.screen?.id == id { self.readBrightness() }
+        }.store(in: &subscriptions)
+        workspace.$favorites.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.updateFavorites()
+            self?.fit()
+        }.store(in: &subscriptions)
+        workspace.trial.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.updateTrial()
+            self?.fit()
+        }.store(in: &subscriptions)
+        audio.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.updateAudio()
+            self?.fit()
+        }.store(in: &subscriptions)
+        color.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+            if let self, let screen = self.screen { self.dimmer.display(self.color.brightness(for: screen.id)) }
+        }.store(in: &subscriptions)
+    }
+
+    private func show(_ display: DisplayInfo) {
+        screen = display
+        screens.selectItem(at: screens.indexOfItem(withRepresentedObject: display.uuid))
+        dimmer.display(color.brightness(for: display.id))
+        steps = display.scaleSteps
+        scale.isHidden = steps.count < 2
+        scaleLabels.isHidden = scale.isHidden
+        scale.maxValue = Double(max(1, steps.count - 1))
+        scale.numberOfTickMarks = steps.count
+        scale.allowsTickMarkValuesOnly = steps.count > 1
+        scale.integerValue = steps.firstIndex(of: display.current) ?? 0
+        size.stringValue = display.current.size
+        scale.setAccessibilityValue(display.current.title)
+        func fill(_ picker: NSPopUpButton, _ modes: [DisplayMode], _ title: (DisplayMode) -> String) {
+            picker.removeAllItems()
+            for mode in modes { picker.menu?.addItem(withTitle: title(mode), action: nil, keyEquivalent: "") }
+            picker.selectItem(at: modes.firstIndex(of: display.current) ?? 0)
+            picker.isEnabled = modes.count > 1
+        }
+        fill(scales, display.choices, { $0.title })
+        fill(rates, display.rates, { $0.rate })
+        updateFavorites()
+        readBrightness()
+    }
+
+    private func updateFavorites() {
+        guard let screen else { return }
+        let ids = workspace.favorites[screen.uuid] ?? []
+        let selected = ids.contains(screen.current.id)
+        star.image = NSImage(systemSymbolName: selected ? "star.fill" : "star", accessibilityDescription: nil)
+        star.contentTintColor = selected ? .systemOrange : .secondaryLabelColor
+        star.toolTip = selected ? "取消收藏当前模式" : "收藏当前模式"
+        star.setAccessibilityLabel(star.toolTip)
+        favorites = screen.modes.filter { ids.contains($0.id) }
+        saved.removeAllItems()
+        saved.isHidden = favorites.isEmpty
+        if !favorites.isEmpty {
+            saved.addItem(withTitle: "收藏的模式")
+            for mode in favorites {
+                saved.menu?.addItem(withTitle: mode.title + " · " + mode.rate, action: nil, keyEquivalent: "")
             }
-            AudioQuickControls()
-            Divider()
-            HStack {
-                Button("打开控制窗口") {
-                    workspace.openWindow?()
-                }
-                Spacer()
-                Button("恢复调光") { ColorController.shared.restoreAll() }
-                Button("退出") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        }
+    }
+
+    private func updateAudio() {
+        output.stringValue = audio.outputName
+        let muted = audio.muted == true
+        mute.image = NSImage(systemSymbolName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                             accessibilityDescription: nil)
+        mute.toolTip = muted ? "取消静音" : "静音"
+        mute.setAccessibilityLabel(mute.toolTip)
+        mute.isEnabled = audio.canMute
+        volume.display(audio.volume, writable: audio.canSetVolume, missing: "系统音量不可用")
+        soundIssue.stringValue = audio.errorMessage ?? ""
+        soundIssue.isHidden = audio.errorMessage == nil
+    }
+
+    private func updateTrial() {
+        let trial = workspace.trial
+        banner.isHidden = !trial.pending && trial.error == nil
+        keep.isHidden = !trial.pending
+        cancel.title = trial.pending ? "还原" : "关闭"
+        trialStatus.stringValue = trial.pending ? "\(trial.remaining) 秒后还原" : (trial.error ?? "")
+        trialStatus.toolTip = trial.error
+        trialStatus.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
+
+    private func readBrightness() {
+        guard let screen else { return }
+        readTask?.cancel()
+        backlight.display(nil, missing: "正在读取…")
+        readTask = Task { [weak self] in
+            let level = try? await DisplayHardware.brightness(for: screen.id)
+            guard !Task.isCancelled, let self, self.screen?.uuid == screen.uuid else { return }
+            self.backlight.display(level, missing: "设备未返回亮度")
+            self.fit()
+        }
+    }
+
+    // MARK: - 写入前同时核对快照和设备身份。选屏使用 UUID，避免重复名称混淆。
+    private var target: DisplayInfo? {
+        guard let screen, DisplayCatalog.isOnline(screen.id), DisplayCatalog.identity(screen.id) == screen.uuid,
+              workspace.screens.contains(where: {
+                  $0.uuid == screen.uuid && $0.id == screen.id && $0.current == screen.current
+              }) else { return nil }
+        return screen
+    }
+
+    @objc private func selectScreen() {
+        guard let uuid = screens.selectedItem?.representedObject as? String,
+              let display = workspace.screens.first(where: { $0.uuid == uuid }) else { return }
+        lightIssue.isHidden = true
+        onSelection?(uuid)
+        show(display)
+        fit()
+    }
+
+    @objc private func setBacklight() {
+        guard let display = target else { return }
+        let level = backlight.slider.doubleValue
+        lightIssue.isHidden = true
+        backlight.display(level, writable: false)
+        Task { [weak self, workspace] in
+            do {
+                guard DisplayCatalog.identity(display.id) == display.uuid else { throw HardwareError.noDevice }
+                try await workspace.setLevel(level, feature: .brightness, on: display.id)
+            } catch {
+                guard let self, self.screen?.uuid == display.uuid else { return }
+                self.lightIssue.stringValue = error.localizedDescription
+                self.lightIssue.toolTip = error.localizedDescription
+                self.lightIssue.isHidden = false
+                self.readBrightness()
+                self.fit()
             }
-        }.padding(16).frame(width: 344).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @objc private func setDimming() {
+        if let target { workspace.dim(target, to: dimmer.slider.doubleValue) }
+    }
+
+    @objc private func changeScale() { preview(steps, index: scale.integerValue) }
+    @objc private func selectScale() { preview(screen?.choices ?? [], index: scales.indexOfSelectedItem) }
+    @objc private func selectRate() { preview(screen?.rates ?? [], index: rates.indexOfSelectedItem) }
+    @objc private func selectFavorite() { preview(favorites, index: saved.indexOfSelectedItem - 1) }
+
+    private func preview(_ modes: [DisplayMode], index: Int) {
+        guard let target, modes.indices.contains(index) else { return }
+        workspace.trial.preview(modes[index], on: target)
+        if target.current != modes[index] { show(target) }
+    }
+
+    @objc private func toggleFavorite() {
+        if let target { workspace.toggleFavorite(target) }
+    }
+
+    @objc private func confirm() { workspace.trial.keep() }
+    @objc private func revert() {
+        if workspace.trial.pending { workspace.trial.revert() }
+        else { workspace.trial.error = nil }
+    }
+    @objc private func toggleMute() { audio.toggleMute() }
+    @objc private func changeVolume() { audio.setVolume(volume.slider.doubleValue) }
+    @objc private func resetDimming() { color.restoreAll() }
+    @objc private func recover() {
+        guard let panel = workspace.missingPanel else { return }
+        workspace.page = .screen(panel.target.id)
+        workspace.openWindow?()
+    }
+    @objc private func openControls() {
+        if let target { workspace.page = .screen(target.id) }
+        workspace.openWindow?()
     }
 }

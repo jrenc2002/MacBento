@@ -1,7 +1,7 @@
 /**
  * [INPUT]: DisplayInfo 提供可用模式，Workspace 保存收藏并发起试用。
  * [OUTPUT]: ScaleControls 提供缩放滑块、缩略图、精确选择和收藏。Dimmer 提供分组软件调光。
- * [POS]: 菜单和详情页复用同一套模式选择及回退逻辑。
+ * [POS]: 详情页与菜单共享模式列表和试用计时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -26,7 +26,6 @@ struct Dimmer: View {
 struct ScaleControls: View {
     @EnvironmentObject var workspace: Workspace
     let screen: DisplayInfo
-    var compact = false
 
     var body: some View {
         let favorites = workspace.favorites[screen.uuid] ?? []
@@ -36,10 +35,10 @@ struct ScaleControls: View {
         let steps = screen.scaleSteps
         if steps.count > 1 {
             VStack(spacing: 8) {
-                if !compact { ScaleStrip(modes: steps, selection: selection) }
+                ScaleStrip(modes: steps, selection: selection)
                 ScaleSlider(modes: steps, selection: selection)
                     .id(screen.current.id)
-            }.padding(.vertical, compact ? 0 : 5)
+            }.padding(.vertical, 5)
         }
         HStack {
             Picker("分辨率", selection: selection) {

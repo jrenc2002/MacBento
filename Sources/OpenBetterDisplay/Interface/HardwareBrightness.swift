@@ -1,7 +1,7 @@
 /**
  * [INPUT]: DisplayHardware 异步读取硬件亮度，Workspace 分发组写入和快捷键变更，DisplayInfo 提供目标身份。
  * [OUTPUT]: HardwareBrightness 先显示读取状态，再按能力显示滑块，拖动结束后才写入硬件。
- * [POS]: 概览与菜单共用轻量读数。读写失败不影响独立的软件调光。
+ * [POS]: 概览使用单项亮度读数。读写失败不影响独立的软件调光。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI

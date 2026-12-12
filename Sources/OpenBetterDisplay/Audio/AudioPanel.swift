@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 观察 AudioController.shared 的默认输出、读数与写入能力
- * [OUTPUT]: 提供 AudioPanel 声音详情页与 AudioQuickControls 菜单行
- * [POS]: 在两个入口复用音量控件，区分系统音频与外接显示器的独立硬件音量
+ * [OUTPUT]: 提供 AudioPanel 声音详情页与系统音量滑块
+ * [POS]: 与菜单共享读数，区分系统音频与外接显示器的独立硬件音量
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -66,36 +66,6 @@ struct AudioPanel: View {
         }
         .formStyle(.grouped)
         .onAppear { audio.refresh() }
-    }
-}
-
-@MainActor
-struct AudioQuickControls: View {
-    @ObservedObject private var audio = AudioController.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(audio.outputName).lineLimit(1).font(.caption).foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                let muted = audio.muted == true
-                Button(action: audio.toggleMute) {
-                    Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .frame(width: 20)
-                }
-                .buttonStyle(.plain)
-                .disabled(!audio.canMute)
-                .help(muted ? "取消静音" : "静音")
-                .accessibilityLabel(muted ? "取消静音" : "静音")
-                if let volume = audio.volume {
-                    OutputSlider(level: volume)
-                } else {
-                    Text("系统音量不可用").foregroundStyle(.secondary)
-                }
-            }
-            if let error = audio.errorMessage {
-                Text(error).font(.caption).foregroundStyle(.orange)
-            }
-        }.onAppear { audio.refresh() }
     }
 }
 

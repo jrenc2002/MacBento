@@ -1,16 +1,17 @@
 /**
  * [INPUT]: NSStatusItem 区分左键、右键和按住 Control 的点击。
  * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键显示原生操作菜单。
- * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放 SwiftUI 视图，状态留给 Workspace。
+ * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import SwiftUI
+import AppKit
 
 @MainActor
 final class StatusMenu: NSObject, NSPopoverDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let workspace: Workspace
     private var popover: NSPopover?
+    private var preferred: String?
 
     init(workspace: Workspace) {
         self.workspace = workspace
@@ -44,10 +45,13 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         panel.behavior = .transient
         panel.animates = false
         panel.delegate = self
-        let content = NSHostingController(rootView: QuickMenu().environmentObject(workspace))
-        content.sizingOptions = [.preferredContentSize]
+        let content = QuickMenu(workspace: workspace, preferred: preferred)
+        content.onSelection = { [weak self] in self?.preferred = $0 }
+        content.onTopologyChange = { [weak self] in self?.close() }
         panel.contentViewController = content
-        panel.contentSize = content.view.fittingSize
+        _ = content.view
+        panel.contentSize = content.preferredContentSize
+        content.onSizeChange = { [weak panel] in panel?.contentSize = $0 }
         popover = panel
         panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         panel.contentViewController?.view.window?.makeKey()
