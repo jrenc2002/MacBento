@@ -89,6 +89,12 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 
 ### 快速操作 / Quick actions
 
+**文字对比度 / Text contrast**
+
+在“屏幕取色”展开“文字对比度”。选择前景或背景，手填颜色、点击取色或选用最近颜色。交换两色可预览不同组合。普通和大文本的 AA、AAA 判定使用未经舍入的原始比值。仅比较不透明的 sRGB 色值。
+
+Expand 文字对比度 (Text Contrast) in the color picker. Choose foreground or background, then type, sample or reuse a color. Swap the pair to preview both combinations. The [WCAG 2.2 check](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) compares opaque sRGB colors and uses the unrounded ratio for AA and AAA at both text sizes.
+
 **苹果快捷指令 / Apple Shortcuts**
 
 打开“快捷键与启动”，点击“打开快捷指令”。新建指令，在动作搜索中输入 `MacBento`。苹果快捷指令负责组合动作和触发时间，无需在 MacBento 中另开定时器。

@@ -1,15 +1,23 @@
 /**
  * [INPUT]: 用户主动提交文本、点击取色或选中最近颜色。NSColorSampler 返回颜色或取消。
- * [OUTPUT]: PixelPanel 显示 sRGB 色块与三种可复制文本。仅在点击复制时写入系统剪贴板。
- * [POS]: Pixel 的系统边界。将取样转换为 sRGB 后交给 PixelColor，复用 PixelPalette 保留会话记录。
+ * [OUTPUT]: PixelPanel 显示 sRGB 色块与三种可复制文本。展开后对照前景和背景的文字对比度。
+ * [POS]: Pixel 的系统边界。三个入口共用选色逻辑。PixelPalette 保留会话记录，PixelContrast 只在本页生效。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 import SwiftUI
 
+private extension PixelColor {
+    var paint: Color {
+        Color(.sRGB, red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
+    }
+}
+
 @MainActor
 struct PixelPanel: View {
     @ObservedObject private var palette = PixelPalette.shared
+    @State private var checking = false
+    @State private var contrast = PixelContrast(recent: PixelPalette.shared.colors)
     @State private var input = ""
     @State private var sampling = false
     @State private var error: String?
@@ -24,7 +32,8 @@ struct PixelPanel: View {
                         Text("点击屏幕上的像素选色，按 Esc 取消。").foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("取色…", systemImage: "eyedropper") { sample() }
+                    Button(checking ? "取\(contrast.target.rawValue)色…" : "取色…",
+                           systemImage: "eyedropper") { sample() }
                         .buttonStyle(.borderedProminent)
                         .disabled(sampling)
                 }
@@ -34,10 +43,16 @@ struct PixelPanel: View {
                         .textFieldStyle(.roundedBorder)
                         .onSubmit(convert)
                         .onChange(of: input) { error = nil }
-                    Button("转换", action: convert).disabled(input.isEmpty)
+                    Button(checking ? "设为\(contrast.target.rawValue)" : "转换", action: convert)
+                        .disabled(input.isEmpty)
                 }
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+            }
+            Section {
+                DisclosureGroup("文字对比度 · WCAG 2.2", isExpanded: $checking) {
+                    if checking { contrastCheck }
                 }
             }
             Section("sRGB · 每个通道 8 位") {
@@ -78,6 +93,7 @@ struct PixelPanel: View {
                         Spacer()
                         Button("全部清除") {
                             palette.clear()
+                            contrast = PixelContrast()
                             input = ""
                             copied = nil
                             error = nil
@@ -93,10 +109,73 @@ struct PixelPanel: View {
 
     private func swatch(_ color: PixelColor) -> some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        return shape.fill(Color(.sRGB, red: Double(color.red) / 255, green: Double(color.green) / 255,
-                                blue: Double(color.blue) / 255))
+        return shape.fill(color.paint)
             .overlay(shape.strokeBorder(.primary.opacity(0.13)))
             .accessibilityHidden(true)
+    }
+
+    // MARK: - 两个位置共享取色、手填和最近颜色。交换只改变预览，不改动取色记录。
+    private var contrastCheck: some View {
+        let ratio = contrast.ratio
+        let displayed = (ratio * 100).rounded(.down) / 100
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(palette.colors.isEmpty
+                 ? "当前为黑白示例。先选前景或背景，再取色或输入色值。"
+                 : "先选前景或背景，再取色、输入色值或点选最近颜色。")
+                .foregroundStyle(.secondary)
+            HStack {
+                Picker("写入位置", selection: $contrast.target) {
+                    Text("前景 \(contrast.foreground.hex)").tag(PixelContrast.Target.foreground)
+                    Text("背景 \(contrast.background.hex)").tag(PixelContrast.Target.background)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Button("交换", systemImage: "arrow.left.arrow.right") { contrast.swapColors() }
+                    .help("交换前景和背景")
+            }
+            HStack(spacing: 20) {
+                VStack(spacing: 4) {
+                    Text("山海之间 · Aa").font(.system(size: 20, weight: .bold))
+                    Text("普通文本 0123456789").font(.system(size: 13))
+                }
+                .foregroundStyle(contrast.foreground.paint)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(contrast.background.paint, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.primary.opacity(0.13)))
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("对比度").foregroundStyle(.secondary)
+                    Text("\(displayed, format: .number.precision(.fractionLength(2))) ∶ 1")
+                        .font(.title2.weight(.semibold)).monospacedDigit()
+                }
+            }
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
+                GridRow {
+                    Text("普通文本")
+                    verdict(.regularAA, ratio: ratio)
+                    verdict(.regularAAA, ratio: ratio)
+                }
+                GridRow {
+                    Text("大文本")
+                    verdict(.largeAA, ratio: ratio)
+                    verdict(.largeAAA, ratio: ratio)
+                }
+            }
+            Text("大文本为至少 18 pt，或至少 14 pt 的粗体。中文按等效字号判断。\n显示值向下保留两位小数。判定使用原始比值。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }.padding(.vertical, 6)
+    }
+
+    private func verdict(_ rule: TextContrastRule, ratio: Double) -> some View {
+        let passes = rule.passes(ratio)
+        let level = rule == .regularAA || rule == .largeAA ? "AA" : "AAA"
+        return HStack(spacing: 4) {
+            Image(systemName: passes ? "checkmark.circle.fill" : "xmark.circle")
+                .foregroundStyle(passes ? Color.green : Color.secondary)
+                .accessibilityHidden(true)
+            Text("\(level) ≥ \(rule.minimum, format: .number) ∶ 1")
+            Text(passes ? "通过" : "未通过").fontWeight(.medium)
+        }.accessibilityElement(children: .combine)
     }
 
     private func valueRow(_ label: String, _ text: String) -> some View {
@@ -120,6 +199,8 @@ struct PixelPanel: View {
 
     private func select(_ color: PixelColor) {
         palette.select(color)
+        if checking { contrast.select(color) }
+        else { contrast = PixelContrast(recent: palette.colors) }
         input = color.hex
         copied = nil
         error = nil
