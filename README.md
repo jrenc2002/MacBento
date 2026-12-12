@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.15.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.16.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
