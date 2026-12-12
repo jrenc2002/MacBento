@@ -73,6 +73,51 @@ MACBENTO_APP=dist/0.10.0/MacBento.app MACBENTO_BASELINE=dist/0.9.1/MacBento.app 
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
 
+## MacBento 0.10.0 包体积与开销 / Package size and runtime costs
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.10.0 (`f410a31`) · MacBento 0.9.1 (`ba0419c`) · BetterDisplay 5.3.3
+
+**通用压缩包 / Universal ZIP**
+
+两版均包含 Apple 芯片和 Intel 可执行文件。0.9.1 的 ZIP 为 6,293,545 字节。0.10.0 为 4,583,096 字节，减少 27.18%。两版均通过摘要与双架构签名校验。该差值包括代码变化及精简发布副本符号的效果，不代表内存节省。
+
+Both archives contain Apple silicon and Intel executables. The ZIP shrank 27.18% from 6,293,545 bytes to 4,583,096 bytes. Both passed checksum and signature checks for both architectures. This difference includes code changes and distribution symbol stripping. It does not measure memory savings.
+
+**主屏查询 / Primary display query**
+
+合盖，仅内屏在线且保持唤醒。所有调用都返回 1710 × 1107。A 组对照旧版，B 组对照 BetterDisplay。两组均用 `--main-display`。每款每轮计时 20 次。表中列出三轮各自的中位数与 P95，单位为毫秒。整机负载随时间变化，仅比较同一组。
+
+The lid was closed and only the built-in panel was online and awake. Every call returned 1710 × 1107. Pair A used a previous build and pair B used BetterDisplay. Both used `--main-display` with 20 timed calls per program per round. Each cell reports the median and 95th percentile in milliseconds. System load varied. Compare within each pair only.
+
+| 组 / Pair | 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---|---:|---:|---:|
+| A | MacBento 0.10.0 | 47.45 / 53.17 | 42.00 / 50.21 | 43.08 / 49.26 |
+| A | MacBento 0.9.1 | 67.86 / 85.23 | 64.25 / 77.90 | 64.40 / 73.81 |
+| B | MacBento 0.10.0 | 53.23 / 128.05 | 58.80 / 85.20 | 49.21 / 57.74 |
+| B | BetterDisplay 5.3.3 | 162.59 / 263.53 | 166.64 / 200.44 | 149.49 / 167.04 |
+
+A 组三轮中位数的中位数为 43.08 和 64.40 毫秒。B 组为 53.23 和 162.59 毫秒。B 组开始时，BetterDisplay 有一个可见普通窗口。在随后三轮资源采样的各个边界，该窗口仍可见。两款应用窗口状态不同，排除这组空闲对比。
+
+The medians of the round medians were 43.08 and 64.40 ms for A, then 53.23 and 162.59 ms for B. BetterDisplay had one visible standard window at the start of B and at each boundary of three subsequent resource samples. Window visibility differed, so the idle comparison with BetterDisplay was excluded.
+
+**菜单栏空闲 / Idle menu bar**
+
+每版使用独立应用标识和临时签名。只启动菜单栏，关闭模拟合盖，不打开工具。等待 30 秒后同步采样三轮。每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数和范围。
+
+Each build used a separate bundle ID and ad hoc signature. Both launched in menu-only mode with hinge monitoring off and no tools open. After a 30-second wait, the processes were sampled simultaneously at 1 Hz for three 20-second rounds. Both had zero standard windows at all boundaries. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.10.0 | MacBento 0.9.1 |
+|---|---:|---:|
+| CPU (%) | 0.026 (0.025–0.049) | 0.027 (0.026–0.046) |
+| 系统记账内存 / Physical footprint (MiB) | 13.332 (13.242–13.423) | 13.981 (13.925–14.001) |
+| 驻留内存 / RSS (MiB) | 47.238 (38.301–59.266) | 47.419 (38.283–61.344) |
+| 中断唤醒 / Interrupt wakeups per second | 0.150 (0.100–0.250) | 0.150 (0.100–0.200) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+另取已启用模拟合盖、未勾选无外屏睡眠的 0.10.0 会话。以同样间隔采样三轮，起止均无普通窗口。CPU 为 0.130 (0.063–0.139)%，记账内存为 14.267 (14.267–14.275) MiB，驻留内存为 18.763 (18.641–18.778) MiB，中断唤醒为每秒 1.500 (1.349–1.599) 次。两次测量的偏好和运行时长不同，不能相减得出铰链监测的开销。
+
+A separate 0.10.0 session had hinge monitoring enabled and display sleep without a monitor unchecked. It used the same sampling intervals and had no standard window at any boundary. CPU was 0.130 (0.063–0.139)%, physical footprint 14.267 (14.267–14.275) MiB, RSS 18.763 (18.641–18.778) MiB and interrupt wakeups 1.500 (1.349–1.599) per second. Preferences and session ages differed. Subtracting these samples would not isolate the cost of hinge monitoring.
+
 ## 活动监控开关测试 / Activity visibility test
 
 `activity.swift` 仅编入正式采样代码。它模拟页面显示与隐藏，读取实际整机和进程计数。只输出进程数和基准进程自身的记账内存。它不启动应用，不显示窗口，也不测排序或绘制开销。
