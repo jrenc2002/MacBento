@@ -1,6 +1,6 @@
 /**
- * [INPUT]: AppKit 修饰键、Carbon 键码、模拟的系统快捷键记录。
- * [OUTPUT]: 验证按键归一化、冲突判定和保存后的动作映射。
+ * [INPUT]: 模拟桌面、背光读写、Carbon 键码与系统快捷键记录。
+ * [OUTPUT]: 验证内建屏目标、背光连按合并、按键冲突与持久化。
  * [POS]: 隔离验证快捷键规则，测试期间不注册全局事件或修改登录项。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,65 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class ShortcutTests: XCTestCase {
+    private func screen(_ id: CGDirectDisplayID, builtIn: Bool) -> DisplayInfo {
+        let mode = DisplayMode(width: 1440, height: 900, pixelWidth: 2880, pixelHeight: 1800, milliHz: 60_000)
+        return DisplayInfo(id: id, uuid: "fixture-\(id)", name: "Test", builtIn: builtIn, primary: !builtIn,
+                           current: mode, modes: [mode])
+    }
+
+    @MainActor
+    func testDedicatedPanelHotkeysNeverFallBackToExternalDisplays() {
+        let other = screen(3, builtIn: false)
+        let displays = [other, screen(1, builtIn: true)]
+        XCTAssertEqual(BacklightKeys.target(.panelDown, screens: displays, pointer: 3)?.id, 1)
+        XCTAssertEqual(BacklightKeys.target(.backlightUp, screens: displays, pointer: 3)?.id, 3)
+        XCTAssertNil(BacklightKeys.target(.backlightUp, screens: displays, pointer: nil))
+        XCTAssertNil(BacklightKeys.target(.panelUp, screens: [other], pointer: 3))
+        XCTAssertNil(BacklightKeys.target(.dimmer, screens: displays, pointer: 3))
+    }
+
+    @MainActor
+    func testBacklightBurstCoalescesAndPreservesDirectionAtMaximum() async throws {
+        let keys = BacklightKeys()
+        let panel = screen(1, builtIn: true)
+        var writes = [Double]()
+        func enqueue(_ up: Bool) async throws {
+            let next = try await keys.adjust(panel, up: up, read: {
+                XCTFail("重复读取背光")
+                return 0
+            }, write: { _ in XCTFail("并发写入背光") })
+            XCTAssertNil(next)
+        }
+        let result = try await keys.adjust(panel, up: true) {
+            try await enqueue(true)
+            try await enqueue(false)
+            return 0.99
+        } write: { value in
+            writes.append(value)
+            if writes.count == 1 {
+                try await enqueue(false)
+                try await enqueue(false)
+            }
+        }
+        XCTAssertEqual(writes, [0.9375, 0.8125])
+        XCTAssertEqual(result, 0.8125)
+    }
+
+    @MainActor
+    func testReadFailureClearsQueuedChanges() async throws {
+        let panel = screen(1, builtIn: true)
+        let keys = BacklightKeys()
+        do {
+            _ = try await keys.adjust(panel, up: true, read: { throw HardwareError.noDevice },
+                                     write: { _ in XCTFail("读取失败后不应写入") })
+            XCTFail("应报告设备离线")
+        } catch let error as HardwareError {
+            XCTAssertEqual(error, .noDevice)
+        }
+        let result = try await keys.adjust(panel, up: false, read: { 0.02 }, write: { XCTAssertEqual($0, 0) })
+        XCTAssertEqual(result, 0)
+    }
+
     func testTypingKeysRequireModifier() {
         for flags: NSEvent.ModifierFlags in [[], .shift, [.capsLock, .numericPad]] {
             XCTAssertFalse(ShortcutKey(code: 0, flags: flags, characters: "a").valid)

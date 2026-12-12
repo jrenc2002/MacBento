@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 发送屏幕变化，VirtualStore 按实体屏在线状态选择连接，快捷键、菜单和窗口请求切换显示设置。
- * [OUTPUT]: Workspace 分开保管活动桌面与未显示的内建屏，统一分派导航和快捷动作。
+ * [OUTPUT]: Workspace 分开保管活动桌面与未显示的内建屏，分派快捷动作并通知面板重读硬件亮度。
  * [POS]: 应用级状态只保留一个实例。启动布局保护时避开模式与高级选项试用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,6 +26,8 @@ final class Workspace: ObservableObject {
         }
     }
     let trial = ModeTrial()
+    let backlightChanges = PassthroughSubject<CGDirectDisplayID, Never>()
+    private let backlightKeys = BacklightKeys()
     private var changes: AnyCancellable?
     private var started = false
     var openWindow: (() -> Void)?
@@ -78,6 +80,42 @@ final class Workspace: ObservableObject {
         ColorController.shared.restoreAll()
     }
 
+    private var pointerScreen: CGDirectDisplayID? {
+        let point = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(point) }
+        return screen?.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
+    }
+
+    private func changeBacklight(_ action: ShortcutAction) {
+        let feedback = ShortcutController.shared
+        guard let display = BacklightKeys.target(action, screens: screens, pointer: pointerScreen) else {
+            if (action == .panelUp || action == .panelDown), let missingPanel {
+                page = .screen(missingPanel.target.id)
+                openWindow?()
+            }
+            feedback.showFeedback(symbol: "display", title: "目标屏幕不可用", value: nil)
+            return
+        }
+        Task {
+            do {
+                let up = action == .backlightUp || action == .panelUp
+                let level = try await backlightKeys.adjust(display, up: up) {
+                    try await DisplayHardware.brightness(for: display.id)
+                } write: { next in
+                    guard screens.contains(where: { $0.id == display.id && $0.uuid == display.uuid }) else {
+                        throw HardwareError.noDevice
+                    }
+                    try await setLevel(next, feature: .brightness, on: display.id)
+                }
+                if let level {
+                    feedback.showFeedback(symbol: "sun.max.fill", title: display.name, value: level)
+                }
+            } catch {
+                feedback.showFeedback(symbol: "exclamationmark.triangle", title: error.localizedDescription, value: nil)
+            }
+        }
+    }
+
     func perform(_ action: ShortcutAction) {
         let shortcuts = ShortcutController.shared
         switch action {
@@ -91,9 +129,10 @@ final class Workspace: ObservableObject {
             else { audio.adjustVolume(by: action == .volumeUp ? 0.0625 : -0.0625) }
             shortcuts.showFeedback(symbol: audio.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill",
                                    title: audio.errorMessage ?? audio.outputName, value: audio.volume)
+        case .panelUp, .panelDown, .backlightUp, .backlightDown:
+            changeBacklight(action)
         case .brighter, .dimmer, .largerText, .moreSpace:
-            let pointer = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
-            let id = pointer?.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
+            let id = pointerScreen
             guard let display = screens.first(where: { $0.id == id }) ?? screens.first else { return }
             if action == .brighter || action == .dimmer {
                 let old = ColorController.shared.brightness(for: display.id)

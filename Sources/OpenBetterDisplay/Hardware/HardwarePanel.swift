@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 从父视图接收 CGDirectDisplayID 和 Workspace 分组控制，从 DisplayHardware 读取真实硬件能力。
+ * [INPUT]: 从父视图接收 CGDirectDisplayID 和 Workspace 分组控制与背光变化通知，从 DisplayHardware 读取真实硬件能力。
  * [OUTPUT]: 提供硬件表单，按真实读数展示 Apple 自动亮度、物理亮度、环境光和 DDC 控制。
  * [POS]: Hardware 的用户入口。按屏幕隔离草稿，合并连续拖动，写入后重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -57,6 +57,9 @@ private struct HardwareForm: View {
         }
         .formStyle(.grouped)
         .task { await reload() }
+        .onReceive(workspace.backlightChanges) { display in
+            if display == id && !busy { Task { await reload() } }
+        }
         .alert("切换显示器输入源？", isPresented: Binding(
             get: { input != nil }, set: { if !$0 { input = nil } }
         ), presenting: input) { target in

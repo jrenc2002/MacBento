@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 列出应用动作，ShortcutKey 将录入结果转换为系统热键。
+ * [OUTPUT]: ShortcutAction 区分软件调光、指针屏背光与内建屏背光，ShortcutKey 将录入结果转换为系统热键。
  * [POS]: Shortcuts 的值类型边界。物理组合决定冲突，界面文字只用于显示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,10 +10,16 @@ import Carbon.HIToolbox
 enum ShortcutAction: String, CaseIterable, Codable {
     case brighter, dimmer, volumeUp, volumeDown, mute, largerText, moreSpace, restore, showWindow
 
+    case backlightUp, backlightDown, panelUp, panelDown
+
     var title: String {
         switch self {
-        case .brighter: "提高亮度"
-        case .dimmer: "降低亮度"
+        case .backlightUp: "提高指针所在屏幕的硬件亮度"
+        case .backlightDown: "降低指针所在屏幕的硬件亮度"
+        case .panelUp: "提高内建屏硬件亮度"
+        case .panelDown: "降低内建屏硬件亮度"
+        case .brighter: "提高软件亮度"
+        case .dimmer: "降低软件亮度"
         case .volumeUp: "提高音量"
         case .volumeDown: "降低音量"
         case .mute: "静音或取消静音"

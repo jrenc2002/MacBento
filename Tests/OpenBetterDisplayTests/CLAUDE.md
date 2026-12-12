@@ -19,7 +19,7 @@
 
 - DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。
 
-- ShortcutTests.swift 验证按键组合与冲突规则。
+- ShortcutTests.swift 验证内建屏选取、背光连按、按键组合与冲突规则。
 
 - AdvancedTests.swift 检查内建屏恢复条件、断开保护、确认时限、信号时序和候选色彩格式。
 

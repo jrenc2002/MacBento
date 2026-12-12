@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 给出当前屏、分组和模式试用器。硬件操作复用 DisplayHardware 的串行队列。
- * [OUTPUT]: 先写来源屏，再同步在线目标。硬件失败按屏收集，临时色彩只传递本次修改的通道。
+ * [OUTPUT]: 先写来源屏，再同步在线目标。逐屏通知背光变化。硬件失败按屏收集，临时色彩只传递本次修改的通道。
  * [POS]: 限于本应用界面和亮度快捷键。脚本、系统与其他应用的写入不会触发连锁操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -47,6 +47,7 @@ extension Workspace {
             do {
                 guard DisplayCatalog.identity(display.id) == display.uuid else { throw HardwareError.noDevice }
                 try await DisplayHardware.setLevel(level, feature: feature, for: display.id)
+                if feature == .brightness { backlightChanges.send(display.id) }
             } catch {
                 if display.id == id { throw error }
                 failures.append("\(display.name) · \(error.localizedDescription)")
