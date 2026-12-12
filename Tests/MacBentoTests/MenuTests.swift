@@ -68,13 +68,15 @@ final class MenuTests: XCTestCase {
         func found(_ text: String) -> [Page] {
             groups.compactMap { $0.matching(text) }.flatMap(\.entries).map(\.id)
         }
-        XCTAssertEqual(found(""), [.tiling, .launcher, .battery, .capture, .textScan, .pixel,
-                                   .layout, .groups, .virtual, .stream, .activity, .audio, .network, .shortcuts])
+        XCTAssertEqual(found(""), [.tiling, .launcher, .capture, .textScan, .pixel, .qrCode,
+                                   .layout, .groups, .virtual, .stream, .battery, .activity, .audio, .network, .shortcuts])
         XCTAssertEqual(found("活动监视器 内存"), [.activity])
         XCTAssertEqual(found("CPU 进程"), [.activity])
         XCTAssertEqual(found("截屏"), [.capture])
         XCTAssertEqual(found("录屏"), [.capture])
         XCTAssertEqual(found("图片 OCR"), [.textScan])
+        XCTAssertEqual(found("二维码 PNG"), [.qrCode])
+        XCTAssertEqual(found("QR 识别"), [.qrCode])
         XCTAssertEqual(found("电量 监控"), [.battery])
         XCTAssertEqual(ShortcutAction.allCases.compactMap(\.captureAction), CaptureAction.allCases)
         XCTAssertTrue(ShortcutAction.allCases.allSatisfy { $0.title != $0.rawValue })

@@ -19,7 +19,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case tileMaximize, tileCenter, tilePrevious, tileNext, tileRestore
     case openBattery, openCapture, openTextScan
     case captureScreen, captureArea, captureWindow, recordScreen, recordArea, captureToolbar
-    case openActivity
+    case openActivity, openQRCode
 
     var windowTile: WindowTile? { WindowTile(rawValue: rawValue) }
     var captureAction: CaptureAction? { CaptureAction(rawValue: rawValue) }
@@ -52,6 +52,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .openActivity: "打开活动监控"
         case .openCapture: "打开截屏与录屏"
         case .openTextScan: "打开图片转文字"
+        case .openQRCode: "打开二维码"
         default:
             if let windowTile { "分屏 · " + windowTile.title }
             else if let captureAction { (captureAction.recording ? "录屏 · " : "截屏 · ") + captureAction.title }

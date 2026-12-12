@@ -60,6 +60,7 @@ struct ControlWindow: View {
         case .activity: ActivityPanel().navigationTitle("活动监控")
         case .capture: CapturePanel().navigationTitle("截屏与录屏")
         case .textScan: TextScanPanel().navigationTitle("图片转文字")
+        case .qrCode: QRCodePanel().navigationTitle("二维码")
         case .screen(let id):
             if let screen = workspace.screens.first(where: { $0.id == id }) {
                 DisplayDetail(screen: screen).id(screen.uuid).navigationTitle(screen.name)

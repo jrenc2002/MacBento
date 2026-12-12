@@ -10,6 +10,7 @@
 - ProcessMeterTests.swift 验证多核百分比、进程编号复用、缺测和消失后的记录释放。
 - SystemMeterTests.swift 验证 CPU 回绕、内存页口径、多网卡速率、接口筛选和重置。
 - ActivitySessionTests.swift 用内存采样器验证按需启动、暂停、隐藏释放、历史长度与进程排序。
+- QRCodeTests.swift 用内存图片验证整格黑白像素、白边、容量、中文与网址往返、多码识别和取消。
 - TextScanTests.swift 使用内存合成图验证方向、下采样、中英文识别、无效输入及取消。
 - CaptureTests.swift 验证格式、主屏指针、窗口阴影、无声录屏时限与系统工具栏隔离。覆盖调光遮罩恢复、取消、选区和同名保护。
 

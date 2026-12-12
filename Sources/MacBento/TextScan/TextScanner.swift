@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 本地文件地址或用户主动粘贴的图片字节。Image I/O 提供方向和尺寸。
- * [OUTPUT]: TextScanner 在后台识别中英文。返回逐行文本，失败时区分图片无效、过大和无文字。
- * [POS]: TextScan 的识别边界。串行解码首帧并取消过期的 Vision 请求，不持有图片或识别结果。
+ * [OUTPUT]: TextScanner 在后台识别中英文。文字和二维码共用 Vision 的请求执行与取消。
+ * [POS]: TextScan 的识别边界。串行解码首帧，向调用方返回结果，不缓存图片或文字。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -60,13 +60,18 @@ enum TextScanSource: Sendable {
 actor TextScanner {
     func recognize(_ source: TextScanSource) async throws -> String {
         try Task.checkCancellation()
-        let image = try autoreleasepool { try source.decodedImage() }
-        try Task.checkCancellation()
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.automaticallyDetectsLanguage = true
         request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
-        return try await withTaskCancellationHandler {
+        try await perform(request, on: source)
+        return try Self.lines(from: request.results?.compactMap { $0.topCandidates(1).first?.string } ?? [])
+    }
+
+    func perform(_ request: VNImageBasedRequest, on source: TextScanSource) async throws {
+        try Task.checkCancellation()
+        let image = try autoreleasepool { try source.decodedImage() }
+        try await withTaskCancellationHandler {
             try Task.checkCancellation()
             do {
                 try autoreleasepool {
@@ -78,7 +83,6 @@ actor TextScanner {
                 throw TextScanError.recognition
             }
             try Task.checkCancellation()
-            return try Self.lines(from: request.results?.compactMap { $0.topCandidates(1).first?.string } ?? [])
         } onCancel: {
             request.cancel()
         }

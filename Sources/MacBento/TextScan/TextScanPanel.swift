@@ -1,18 +1,16 @@
 /**
- * [INPUT]: 文件选择器、显式粘贴操作和 TextScanner 的中英文识别结果。
+ * [INPUT]: ScanImagePicker 提供图片来源，TextScanner 返回中英文识别结果。
  * [OUTPUT]: TextScanPanel 显示可编辑的文字。复制、清空和取消均由用户触发。
  * [POS]: TextScan 的交互边界。离开页面时取消请求并清空，失败时保留上次文字。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 @MainActor
 struct TextScanPanel: View {
     @State private var scanner = TextScanner()
     @State private var task: Task<Void, Never>?
-    @State private var choosing = false
     @State private var hasResult = false
     @State private var text = ""
     @State private var error: String?
@@ -28,7 +26,7 @@ struct TextScanPanel: View {
                 }
                 Spacer()
                 if task == nil {
-                    sourceButtons
+                    ScanImagePicker(error: $error, start: start)
                 } else {
                     ProgressView().controlSize(.small)
                     Text("正在识别…").foregroundStyle(.secondary)
@@ -73,46 +71,6 @@ struct TextScanPanel: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .onChange(of: text) { copied = false }
         .onDisappear { clear() }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.image]) { result in
-            switch result {
-            case .success(let url): start(.file(url))
-            case .failure(let failure):
-                if (failure as? CocoaError)?.code != .userCancelled { error = TextScanError.invalidImage.rawValue }
-            }
-        }
-    }
-
-    @ViewBuilder private var sourceButtons: some View {
-        let paste = Button("粘贴图片", systemImage: "doc.on.clipboard") { pasteImage() }
-        let choose = Button("选择图片…", systemImage: "photo") { choosing = true }
-        #if compiler(>=6.2)
-        if #available(macOS 26, *) {
-            GlassEffectContainer(spacing: 10) {
-                HStack(spacing: 10) {
-                    paste.buttonStyle(.glass)
-                    choose.buttonStyle(.glassProminent)
-                }
-            }
-        } else {
-            paste
-            choose.buttonStyle(.borderedProminent)
-        }
-        #else
-        paste
-        choose.buttonStyle(.borderedProminent)
-        #endif
-    }
-
-    // MARK: - 只接受图片字节。剪贴板中的地址不会触发文件读取或网络请求。
-    private func pasteImage() {
-        let board = NSPasteboard.general
-        let formats: [NSPasteboard.PasteboardType] = [.png, .init(UTType.jpeg.identifier),
-                                                       .init(UTType.heic.identifier), .tiff]
-        guard let type = board.availableType(from: formats), let data = board.data(forType: type) else {
-            error = "剪贴板中没有可用的图片。文件请用“选择图片”打开。"
-            return
-        }
-        start(.bytes(data))
     }
 
     private func copyText() {

@@ -10,7 +10,7 @@ import Combine
 enum Page: Hashable {
     case tools, screen(CGDirectDisplayID)
     case layout, groups, virtual, stream, audio, shortcuts, network
-    case tiling, launcher, pixel, battery, capture, textScan, activity
+    case tiling, launcher, pixel, battery, capture, textScan, qrCode, activity
 }
 
 @MainActor
@@ -249,6 +249,7 @@ final class Workspace: ObservableObject {
         case .openBattery: show(.battery)
         case .openActivity: show(.activity)
         case .openTextScan: show(.textScan)
+        case .openQRCode: show(.qrCode)
         case .openCapture: show(.capture)
         case .restore:
             restore()

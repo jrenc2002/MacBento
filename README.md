@@ -5,9 +5,9 @@
 
 **macOS 14+ · SwiftUI + AppKit · MIT · 0.10.0 preview**
 
-MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字或在屏幕上取色。界面为简体中文。
+MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
-MacBento brings everyday Mac utilities together in one native app. Tile windows, capture screenshots, record video and check your battery from the menu bar. Adjust displays, launch apps, recognize text or pick colors. The interface is in Simplified Chinese.
+MacBento brings everyday Mac utilities together in one native app. Tile windows, capture screenshots, record video and check your battery from the menu bar. Adjust displays, launch apps, recognize text, create or scan QR codes and pick colors. The interface is in Simplified Chinese.
 
 在 macOS 26 及以上，首页搜索框和常用工具使用[液态玻璃](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)。较早系统沿用原生材质。若要从源码构建玻璃效果，请用 Xcode 26 及以上版本和配套 SDK。
 
@@ -59,6 +59,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
 | 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU 或内存排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU or memory. |
 | 截屏与录屏 / Capture | 截取主屏、窗口或选区。无声录制主屏或选区。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture the main screen, a window or a selection. Record silent video of the main screen or a region. Click Stop in the menu bar or repeat the same shortcut. |
+| 二维码 / QR codes | 在本机把文字或网址生成二维码，复制图片或导出 PNG。选图或粘贴图片可识别多个二维码。只显示文字，不自动打开链接。离页即清空。 | Create QR codes locally from text or a URL. Copy the image or export PNG. Choose or paste an image to read multiple codes as text. Links stay closed. Leaving clears the page. |
 | 图片转文字 / Text recognition | 选图或点击粘贴图片。在本机识别中英文，支持编辑和复制。离开页面后清空。 | Choose or explicitly paste an image. Recognize, edit and copy Chinese and English text locally. Results clear when leaving the page. |
 | 所有工具 / All tools | 按名称或用途搜索。只有一个结果时按回车打开。右键菜单栏图标可返回首页。 | Search by name or use. Press Return to open a single match. Right-click the menu bar icon to return home. |
 | 菜单栏 / Menu bar | 点击图标调节亮度、音量和缩放。右键打开工具。可选仅在菜单栏启动。 | Click for brightness, volume and scaling. Right-click for tools. Menu-bar-only startup is optional. |

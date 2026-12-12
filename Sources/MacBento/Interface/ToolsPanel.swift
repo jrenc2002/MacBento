@@ -34,14 +34,14 @@ struct ToolGroup: Identifiable {
                       "window tile snap halves thirds 分屏 左右 上下 四角 三等分 居中"),
             ToolEntry(.launcher, "快速启动", "找应用、收藏和打开", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母"),
-            ToolEntry(.battery, "电池状态", "电量、估时与循环次数", "battery.75percent", .green,
-                      "power battery 电源 健康 充电 低电量 热状态 监控"),
             ToolEntry(.capture, "截屏与录屏", "主屏、窗口和选区", "camera.viewfinder", .orange,
                       "capture screenshot recording 截图 录制 录像 倒计时 剪贴板"),
             ToolEntry(.textScan, "图片转文字", "识别中英文", "text.viewfinder", .teal,
                       "OCR 图片识别 截图 文字 中英文 剪贴板 text recognition"),
             ToolEntry(.pixel, "屏幕取色", "采集与转换色值", "eyedropper", .pink,
-                      "HEX RGB HSL 颜色 转换 color picker 吸管")
+                      "HEX RGB HSL 颜色 转换 color picker 吸管"),
+            ToolEntry(.qrCode, "二维码", "生成或从图片识别", "qrcode", .indigo,
+                      "二维码 扫码 识别 生成 图片 链接 网址 剪贴板 qr code png")
         ]),
         ToolGroup(id: "工作区", entries: [
             ToolEntry(.layout, "排列与镜像", "调整位置、主屏和镜像", "rectangle.3.group", .indigo,
@@ -54,6 +54,8 @@ struct ToolGroup: Identifiable {
                       "pip stream 窗口 画面")
         ]),
         ToolGroup(id: "控制", entries: [
+            ToolEntry(.battery, "电池状态", "电量、估时与循环次数", "battery.75percent", .green,
+                      "power battery 电源 健康 充电 低电量 热状态 监控"),
             ToolEntry(.activity, "活动监控", "进程、内存和网速", "waveform.path.ecg", .mint,
                       "活动监视器 监控器 系统性能 CPU 内存 进程 磁盘 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,
