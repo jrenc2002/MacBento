@@ -1,6 +1,6 @@
 /**
  * [INPUT]: BatteryAlerts 共享电源快照和提醒偏好。ProcessInfo 提供系统状态。BatteryDetail 只在打开页面或手动刷新时读取。
- * [OUTPUT]: BatteryPanel 嵌入电量提醒和防休眠设置。分开系统健康状况和带时间的驱动读数。
+ * [OUTPUT]: BatteryPanel 嵌入电量提醒和防休眠设置。阈值与步进按钮分列。分开系统健康状况和带时间的驱动读数。
  * [POS]: Power 原生详情页。离开后释放详情。已开启的提醒继续使用同一事件源，页面不再单独订阅。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -189,14 +189,16 @@ struct BatteryAlertControls: View {
 
     private func alert(_ kind: BatteryAlert, _ title: String, _ symbol: String) -> some View {
         HStack(spacing: 16) {
-            Label(title, systemImage: symbol)
+            Label(title, systemImage: symbol).fixedSize()
             Spacer()
-            Stepper(value: Binding(get: { alerts.threshold(kind) },
-                                   set: { alerts.setThreshold($0, for: kind) }), in: kind.limits) {
-                Text("\(alerts.threshold(kind))%").monospacedDigit()
-            }
-            .fixedSize()
-            .accessibilityLabel(title + "的电量")
+            // 表单中的步进器会为内嵌标签预留整行。百分数独立排版，朗读仍由步进器负责。
+            let percent = "\(alerts.threshold(kind))%"
+            Text(percent).monospacedDigit().accessibilityHidden(true)
+            Stepper(title, value: Binding(get: { alerts.threshold(kind) },
+                                          set: { alerts.setThreshold($0, for: kind) }), in: kind.limits)
+                .labelsHidden().fixedSize()
+                .accessibilityLabel(title + "的电量")
+                .accessibilityValue(percent)
             Toggle(title + "时提醒", isOn: Binding(get: { alerts.enabled.contains(kind) }, set: { value in
                 Task { await alerts.setEnabled(value, for: kind) }
             }))

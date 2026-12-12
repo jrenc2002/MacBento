@@ -7,7 +7,7 @@
 - AwakeControls.swift 电池页可结束本次或清除全部偏好。显示器高级页只改该屏规则。右键临时请求不更改偏好。
 - BatteryAlertIO.swift 用 IOPS 提供可取消的电源事件。分开通知授权和投递。仅单独开启提醒时申请权限，前台允许系统横幅。
 - BatteryAlerts.swift 页面和已开启的提醒共用事件源与快照。分开判断电池供电降至低点、接通电源充到目标。首次有效读数和改值只取基线。退出不改偏好。
-- BatteryPanel.swift 嵌入电量提醒和防休眠设置。离开后释放驱动详情，未开提醒时释放电源事件源。仅打开页面或点击“刷新”时读取容量和功率。
+- BatteryPanel.swift 分列电量提醒的标题、阈值与步进按钮。嵌入防休眠设置。离开后释放驱动详情，未开提醒时释放电源事件源。仅打开页面或点击“刷新”时读取容量和功率。
 
 [IOKit 电源请求](https://developer.apple.com/documentation/iokit/iopmlib_h/iopmassertiontypes)只限制空闲休眠。分别请求仅保持系统运行或同时保持屏幕唤醒。模拟合盖不读取这些规则。
 

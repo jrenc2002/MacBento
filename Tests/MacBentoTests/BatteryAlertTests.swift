@@ -1,10 +1,11 @@
 /**
  * [INPUT]: 合成电源描述、独立偏好域以及可撤销的模拟电源订阅、通知权限与投递结果。
- * [OUTPUT]: 验证页面与提醒共用事件源，越线方向、初读、重启、抖动、缺测、拒绝与过期投递。
+ * [OUTPUT]: 验证两行阈值控件高度、页面与提醒共用事件源，越线方向、初读、重启、抖动、缺测、拒绝与过期投递。
  * [POS]: Power 离线测试。不会注册 IOPS、请求通知权限、发送系统通知或更改真实供电状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Combine
+import SwiftUI
 import IOKit.ps
 import XCTest
 @testable import MacBento
@@ -58,6 +59,35 @@ final class BatteryAlertTests: XCTestCase {
         }
 
         func clean() { defaults.removePersistentDomain(forName: suite) }
+    }
+
+    @MainActor func testThresholdSteppersFitTwoCompactRows() async throws {
+        _ = NSApplication.shared
+        let box = CGRect(x: 0, y: 0, width: 540, height: 360)
+        let probe = Probe()
+        defer { probe.clean() }
+        let alerts = probe.session()
+        let root = Form { BatteryAlertControls(alerts: alerts) }
+            .formStyle(.grouped).frame(width: box.width, height: box.height)
+        let view = NSHostingView(rootView: root)
+        let window = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = view
+        view.frame = box
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        view.layoutSubtreeIfNeeded()
+        func rows(_ child: NSView) -> [CGFloat] {
+            if child is NSStepper { return [view.convert(child.bounds, from: child).midY] }
+            return child.subviews.flatMap(rows)
+        }
+        let positions = rows(view)
+        XCTAssertEqual(positions.count, 2)
+        if positions.count == 2 {
+            XCTAssertLessThan(abs(positions[1] - positions[0]), 72, "标题被挤压后逐字换行")
+        }
+        XCTAssertFalse(window.isVisible)
     }
 
     @MainActor func testOffByDefaultAndOneSubscriptionForPanelAndBothReminders() async {
