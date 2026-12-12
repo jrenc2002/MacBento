@@ -65,13 +65,54 @@ Run from the repository root. The default reference is a running BetterDisplay w
 
 ```sh
 swift Benchmarks/resolution.swift
-MACBENTO_APP=dist/0.11.0/MacBento.app swift Benchmarks/resolution.swift --main-display
-MACBENTO_APP=dist/0.11.0/MacBento.app MACBENTO_BASELINE=dist/0.10.0/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.11.1/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.11.1/MacBento.app MACBENTO_BASELINE=dist/0.11.0/MacBento.app swift Benchmarks/resolution.swift --main-display
 ```
 
 默认两边均执行 `get -resolution`。指定主屏时，两边均执行 `get -displayWithMainStatus -resolution`。两种查询分开比较。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统逻辑尺寸一致。若前后屏幕数、主屏编号或主屏分辨率不同，本轮作废。
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
+
+## MacBento 0.11.1 按需加载工作区 / On-demand workspace
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.11.1 (`75987c8`) · MacBento 0.11.0 (`5ba09c4`) · BetterDisplay 5.3.3
+
+**合盖时菜单栏空闲 / Menu bar idle with lid closed**
+
+模拟合盖是唯一后台功能。只有内屏在线，铰链为 0°，睡眠未勾选，屏幕保持唤醒。两版各用独立标识和临时签名。启动参数均为 `-MenuBarOnly YES -simulateClosedLid YES -sleepDisplayOnLidClose NO`。首次打开工具前，0.11.1 只启动合盖控制器。0.11.0 同时加载工作区。
+
+Simulated lid closure was the sole background feature. The only online display was the awake internal panel. The hinge read 0° and sleep was unchecked. Both apps used the flags above, separate bundle IDs and ad hoc signatures. Before the first interaction, 0.11.1 starts only the lid controller. Version 0.11.0 also loads the workspace.
+
+等待 30 秒后同步采样三轮。每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数与范围。
+
+After 30 seconds, we sampled both processes at 1 Hz for three 20-second rounds. Both had zero standard windows at all boundaries. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.11.1 | MacBento 0.11.0 |
+|---|---:|---:|
+| CPU (%) | 0.039 (0.000–0.062) | 0.044 (0.000–0.082) |
+| 系统记账内存 / Physical footprint (MiB) | 13.470 (13.407–13.517) | 14.312 (14.251–14.347) |
+| 驻留内存 / RSS (MiB) | 60.875 (60.223–60.962) | 61.269 (60.176–61.547) |
+| 中断唤醒 / Interrupt wakeups per second | 0.150 (0.000–0.300) | 0.200 (0.000–0.500) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+新版三轮的系统记账内存均较低，中位数少 0.842 MiB，约 5.9%。驻留内存中位数少 0.394 MiB，但第三轮高 0.699 MiB。两个版本第三轮的 CPU 和中断唤醒读数都为零。样本较短，不能推断持续零开销或工具打开后的占用。
+
+The new build had lower physical footprint in all three rounds. The median fell by 0.842 MiB, about 5.9%. Median RSS fell by 0.394 MiB, but was 0.699 MiB higher in round three. Both builds reported zero CPU and interrupt wakeups in that round. This short sample cannot establish sustained zero overhead or memory use after opening a tool.
+
+**主屏查询 / Primary display query**
+
+同一桌面，使用 `--main-display`。每款每轮测 20 次，均返回 1710 × 1107。表中列出中位数与第 95 百分位数，单位为毫秒。三轮中位数的中位数分别为 29.09 和 84.74 毫秒。查询前后 BetterDisplay 有一个可见普通窗口，排除空闲资源对比。
+
+On the same desktop, all 20 timed calls per program per round with `--main-display` returned 1710 × 1107. Cells show the median and 95th percentile in milliseconds. The medians of the round medians were 29.09 and 84.74 ms. BetterDisplay had one visible standard window before and after the queries, so we excluded the idle comparison.
+
+| 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---:|---:|---:|
+| MacBento 0.11.1 | 34.08 / 54.18 | 29.09 / 37.44 | 28.58 / 34.83 |
+| BetterDisplay 5.3.3 | 93.79 / 204.71 | 84.74 / 102.27 | 84.22 / 94.78 |
+
+通用压缩包为 4,750,351 字节，增加 44 字节。以上两组数据仅适用于各自场景。系统负载不同，不跨组计算差值。
+
+The universal ZIP was 4,750,351 bytes, up 44 bytes. Results apply only to each workload. System load varied, so we do not subtract numbers from separate sessions.
 
 ## MacBento 0.11.0 合盖与主屏查询 / Lid monitoring and primary display queries
 
