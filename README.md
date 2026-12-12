@@ -45,6 +45,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 菜单栏 / Menu bar | 点击图标调节亮度、音量和缩放。右键打开工具。可选仅在菜单栏启动。 | Click for brightness, volume and scaling. Right-click for tools. Menu-bar-only startup is optional. |
 | 内建显示屏 / Built-in display | 开盖后选择已断开的内建屏，点击“重新连接”。镜像时可从这里进入排列设置。 | With the lid open, select the disconnected built-in panel and choose 重新连接 (Reconnect). Mirrored panels link to Layout. |
 | 概览 / Overview | 滑块按同一宽高比缩放。下拉菜单保留全部系统模式。选定刷新率后可收藏。未确认的变更在 15 秒后还原。 | The slider keeps the aspect ratio. The picker lists all available modes. Star a mode and refresh rate together. Unconfirmed changes revert after 15 seconds. |
+| 灵活缩放 / Flexible scaling | 按比例或手动添加尺寸。对照 HiDPI 渲染尺寸与可用模式。草稿按型号保存。 | Generate sizes by aspect ratio or specify them individually. Compare HiDPI rendering sizes with available modes. Drafts are saved by model. |
 | 硬件 / Hardware | 控制苹果背光和自动亮度，查看可用的尼特和环境光读数。兼容 DDC/CI 的屏幕可调亮度、对比度、音量、静音、输入源、RGB 增益和黑电平。 | Adjust Apple backlights and automatic brightness. Inspect measured nits and ambient light where available. Compatible DDC/CI monitors expose brightness, contrast, audio, inputs, RGB gains and black levels. |
 | 色彩 / Color | 调节系统夜览、定时和原彩显示。按屏调整亮度、相对色温、伽马、对比度和 RGB 增益。可用色相、饱和度和三维色表生成 ICC 色彩配置，试用 15 秒。 | Control Night Shift, schedules and True Tone. Adjust per-display dimming, warmth, gamma, contrast and RGB gains. Generate an ICC profile from hue, saturation and a 3D LUT and preview it for 15 seconds. |
 | 高级 / Advanced | 按设备能力控制 HDR、旋转、参考模式和临时断开。保留最后一台实体屏。信号页区分当前时序和候选色彩格式。 | Control HDR, rotation, reference modes and temporary disconnection where supported. The last physical screen stays connected. Signal diagnostics separate current timing from candidate formats. |
@@ -58,6 +59,16 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 快捷键与启动 / Shortcuts | 为内建屏或指针所在屏幕设置硬件亮度快捷键。软件调光可单独设置。 | Assign hardware brightness keys to the built-in display or the display under the pointer. Bind software dimming separately. |
 
 ### 快速操作 / Quick actions
+
+**灵活缩放 / Flexible scaling**
+
+1. 在侧栏选择独立显示的内建屏或直连实体屏。打开“灵活缩放”。按未旋转的面板比例生成最多 256 个桌面尺寸。可自定范围、步长和显示名称。面板宽高只用于计算尺寸。
+2. 先预览。最右列列出系统现有模式。导出只生成 XML 文件。编辑草稿不会切换分辨率。系统决定接受哪些请求。
+3. “应用”和“移除配置”需要确认及管理员授权。它们会影响厂商和产品编号相同的所有屏幕。重启 Mac 后在“概览”核对结果。本工具只替换或移除自身写入且校验通过的文件。配置会保留到主动移除。卸载应用前请先移除配置。
+
+1. Select an independent built-in panel or a directly connected physical display. Open 灵活缩放 (Flexible Scaling). Generate up to 256 desktop sizes using the unrotated aspect ratio. Customize bounds, step and display name. Panel dimensions only guide the calculation.
+2. Preview first. The last column shows modes currently available in macOS. Export writes an XML file. Editing a draft leaves the active resolution unchanged. macOS decides which requests to accept.
+3. Apply and Remove require confirmation and administrator authorization. Changes affect every display with the same vendor and product IDs. Restart the Mac and check Overview. MacBento only replaces or removes its own verified files. Remove the persistent configuration before uninstalling the app.
 
 **0.5.0 新增 / New in 0.5.0**
 
@@ -114,6 +125,7 @@ app=dist/MacBento.app/Contents/MacOS/MacBento
 "$app" --help
 "$app" --cli list
 "$app" --cli lid
+"$app" --cli scaling main
 "$app" get -lidAngle -lidClosed
 "$app" get -resolution -hiDPI -refreshRate
 "$app" get -displayWithMouse -name -connected
@@ -142,12 +154,14 @@ This command immediately switches the specified display. Omit individual mode op
 - 仅连接手动指定的私网地址。Yamaha 与 Philips 使用明文 HTTP。LG 与三星默认验证加密连接，旧设备可手动选择明文。配对凭据保存在系统钥匙串。仅在可信局域网内使用。
 - ICC 生成只支持矩阵型 RGB 配置。绕过 ColorSync 的应用和部分 HDR 画面不会应用这类调整。
 - 部分硬件和虚拟屏功能依赖非公开系统接口。系统升级、转接器和显示器固件会影响可用性。
-- 尚缺实体屏任意连续 HiDPI 缩放、系统级覆盖安装、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC、完整电视协议、软件音频增强、复杂自动化与多语言界面等功能。
+- 缩放配置的安装、更新和移除已在临时目录中测试。管理员授权、写入系统目录和重启后实体屏新增模式尚未实测。
+- 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC、完整电视协议、软件音频增强、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
 - Only manually entered private addresses are used. Yamaha and Philips use plain HTTP. LG and Samsung default to verified encrypted connections, with an optional plaintext mode for legacy devices. Pairing credentials use Keychain. Use a trusted LAN.
 - ICC generation requires a matrix RGB profile. Apps bypassing ColorSync and some HDR content skip these adjustments.
 - Some hardware and virtual display features depend on private system APIs. Compatibility varies by OS, adapter and monitor firmware.
-- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, system override installation, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC, broader TV protocols, software audio effects, advanced automation and localization.
+- Scaling installation, updates and removal were tested in a temporary directory. Administrator authorization, writes to the system directory and new physical display modes after a restart remain unverified.
+- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC, broader TV protocols, software audio effects, advanced automation and localization.
 
 ## 实机测试 / Live test
 

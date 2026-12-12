@@ -53,7 +53,7 @@ struct ToolGroup: Identifiable {
         let lid = "内建屏 合盖 铰链 屏盖 开盖 lid hinge"
         var displays = screens.map { screen in
             ToolEntry(.screen(screen.id), screen.name, screen.current.title + " · " + screen.current.rate,
-                      screen.symbol, .blue, "显示器 亮度 缩放 色彩 刷新率 分辨率 诊断 display brightness hdr edid icc "
+                      screen.symbol, .blue, "显示器 亮度 灵活缩放 色彩 刷新率 分辨率 诊断 display brightness hdr edid icc hidpi scaling "
                       + (screen.builtIn ? lid : "外接屏"))
         }
         if let panel {

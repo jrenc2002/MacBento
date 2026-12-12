@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供屏幕与选择，ToolGroup 给侧栏和工具首页提供同一份目录。
- * [OUTPUT]: ControlWindow 以系统分栏布局组织单屏控制和跨屏工具。
+ * [OUTPUT]: ControlWindow 以系统分栏布局组织单屏控制和跨屏工具。分开现有模式与灵活缩放配置。
  * [POS]: 详情视图随设备身份重建，防止在切屏时沿用上一台设备的滑块状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -72,7 +72,7 @@ struct ControlWindow: View {
 }
 
 private enum DetailTab: String, CaseIterable {
-    case overview = "概览", hardware = "硬件", color = "色彩", advanced = "高级", report = "诊断"
+    case overview = "概览", scaling = "灵活缩放", hardware = "硬件", color = "色彩", advanced = "高级", report = "诊断"
 }
 
 private struct DisplayDetail: View {
@@ -85,9 +85,10 @@ private struct DisplayDetail: View {
             Picker("显示器选项", selection: $tab) {
                 ForEach(DetailTab.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
             }
-            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 440).padding(.top, 12)
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 520).padding(.top, 12)
             switch tab {
             case .overview: overview
+            case .scaling: ScalingPanel(display: screen)
             case .hardware: HardwarePanel(displayID: screen.id)
             case .color: ColorPanel(displayID: screen.id)
             case .advanced: AdvancedPanel(displayID: screen.id)
