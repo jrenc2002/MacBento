@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分媒体键、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -67,7 +67,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
                       "network remote tv 电视 遥控"),
             ToolEntry(.shortcuts, "快捷键与启动", "菜单栏、按键和登录项", "command", .blue,
-                      "hotkey shortcuts startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化")
+                      "hotkey shortcuts media keys 键盘 顶排 媒体键 亮度键 静音键 startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化")
         ])
     ]
 

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证媒体键、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -126,6 +126,10 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(ShortcutAction.allCases.compactMap(\.windowTile), WindowTile.allCases)
         XCTAssertEqual(found("HiDPI 虚拟"), [.virtual])
         XCTAssertEqual(found("菜单栏 启动"), [.shortcuts])
+        XCTAssertEqual(found("双窗分屏"), [.tiling])
+        XCTAssertEqual(found("电量提醒"), [.battery])
+        XCTAssertEqual(found("顶排 媒体键"), [.shortcuts])
+        XCTAssertEqual(found("亮度键"), [.shortcuts])
         XCTAssertEqual(found("音量"), [.audio])
         XCTAssertEqual(found("声音 均衡器"), [.audio])
         XCTAssertEqual(found("audio eq"), [.audio])

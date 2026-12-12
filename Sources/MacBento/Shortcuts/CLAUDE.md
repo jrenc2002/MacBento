@@ -13,9 +13,13 @@
 - ShortcutController.swift 启动判断兼容旧版空集合。主线程注册全局快捷键，拒绝重复绑定。只向连续选档动作派发松键。仅在录入时监听本地按键。Esc 取消，删除键清除，Tab 返回系统导航。清空最后一项时移除绑定偏好。
 - FeedbackOptions.swift 独立选择提示屏幕、位置、进度条样式和百分比。受调节屏幕缺失时，退回指针屏。
 - ShortcutFeedback.swift 在所选屏幕的可见区域显示玻璃浮窗。连按时复用，隐藏时释放视图与任务。
-- ShortcutsPanel.swift 嵌入菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口。说明选档时机，选择亮度目标和步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
+- MediaKeySequence.swift 识别五个顶排媒体键。保存亮度通道和声音选择。同一次长按沿用首次动作，静音不连发。
+- MediaKeys.swift 授权后仅订阅系统定义事件。所选按键交给工作区，其余原样转发。中断和关闭时释放事件源并作废待执行动作。
+- MediaKeySection.swift 在快捷键页选择亮度通道和声音接管。显示授权、接收与中断状态。只有点按请求授权才出现系统授权提示。
+- ShortcutsPanel.swift 嵌入顶排按键、菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口。说明选档时机，选择亮度目标和步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
 
 [亮度快捷键目标](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/target-displays/)不影响显示模式键。默认沿用鼠标指针。
-[自定义快捷键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/shortcuts/)的录入规则适用于键盘事件。MacBento 不接管系统媒体键，同一组合只绑定一个动作。
+[自定义快捷键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/shortcuts/)的录入规则适用于键盘事件。同一组合只绑定一个动作。
+[顶排媒体键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/native-keyboard-control/)单独选择。使用[会话事件源](https://developer.apple.com/documentation/coregraphics/cgevent/tapcreate%28tap%3Aplace%3Aoptions%3Aeventsofinterest%3Acallback%3Auserinfo%3A%29)筛选系统控制键。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

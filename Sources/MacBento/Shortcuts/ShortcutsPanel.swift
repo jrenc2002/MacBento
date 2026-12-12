@@ -1,5 +1,5 @@
 /**
- * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 提供选屏规则。从应用资源核实系统动作清单。
+ * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 提供选屏规则。MediaKeys 提供顶排按键状态。从应用资源核实系统动作清单。
  * [OUTPUT]: ShortcutsPanel 提供苹果快捷指令入口、菜单布局、全局按键、连续选档说明、调节步长与启动选项。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -53,6 +53,7 @@ struct ShortcutsPanel: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            MediaKeySection(keys: .shared)
             AdjustmentStepsSection()
             Section("亮度快捷键") {
                 Picker("调节目标", selection: $target) {

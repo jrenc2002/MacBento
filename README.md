@@ -202,9 +202,9 @@ Battery reads remaining, full and design capacity when opened or refreshed manua
 
 **按需启动与活动监控 / On-demand launch and Activity**
 
-在“快捷键与启动”启用“启动时只显示菜单栏图标”。启用模式保护、布局保护、自动连接虚拟屏或全局快捷键时，应用在启动时加载桌面和窗口菜单。只启用模拟合盖时，应用先独立运行合盖控制器。首次打开工具时才加载显示模式和窗口菜单，保留已有的合盖状态与待恢复屏幕。只保留手动连接的虚拟屏，或删除最后一个快捷键，都不会触发后台启动。
+在“快捷键与启动”启用“启动时只显示菜单栏图标”。启用模式保护、布局保护、自动连接虚拟屏、顶排媒体键或全局快捷键时，应用在启动时加载桌面和窗口菜单。只启用模拟合盖时，应用先独立运行合盖控制器。首次打开工具时才加载显示模式和窗口菜单，保留已有的合盖状态与待恢复屏幕。只保留手动连接的虚拟屏，或删除最后一个快捷键，都不会触发后台启动。
 
-Enable menu-bar-only launch under Shortcuts. Mode protection, layout protection, automatic virtual display connections and global shortcuts load the workspace at startup. If only simulated lid closure is enabled, its controller runs independently. Opening tools loads display modes and window menus while keeping the same controller and pending restorations. Manual-only virtual displays and empty shortcut lists do not trigger background startup.
+Enable menu-bar-only launch under Shortcuts. Mode protection, layout protection, automatic virtual display connections, native media keys and global shortcuts load the workspace at startup. If only simulated lid closure is enabled, its controller runs independently. Opening tools loads display modes and window menus while keeping the same controller and pending restorations. Manual-only virtual displays and empty shortcut lists do not trigger background startup.
 
 打开“活动监控”才创建采样器。默认每 5 秒更新，可改为 2 或 10 秒。暂停时仅保留画面。切页、最小化、窗口完全被遮住或关闭时，取消采样并清空快照。只保留上一轮差分计数、一份进程列表和每条趋势最近的 30 个点。不会写入磁盘或结束其他进程。
 
@@ -321,6 +321,16 @@ Select a display and open Overview. When the hardware reports brightness, you ca
 Above the crossover, the slider controls the backlight. Below it, the backlight stays at its floor and software dimming takes over. The initial crossover is 25% on Apple displays and 50% on others. Expand the range controls to change the crossover and the hardware floor. The floor starts at 10%. Some panels turn off at zero.
 
 Changing the toggle or range leaves the image untouched. The combined slider adjusts only the selected display, without group synchronization. MacBento confirms the backlight before applying software dimming. Quitting removes software dimming and leaves the hardware level in place. XDR brightness expansion remains unavailable.
+
+**键盘顶排媒体键 / Native media keys**
+
+在“快捷键与启动 → 键盘顶排媒体键”选择硬件背光、软件调光或组合亮度。音量和静音单独启用。两项默认由 macOS 接收。开启需要辅助功能权限。看到“正在接收所选媒体键”后再试用。若已有其他工具接管同一按键，请只启用一款。
+
+调节目标、步长和屏幕提示沿用自定快捷键。按住 ⇧⌥ 微调亮度和音量。其他组合键交给系统。静音长按只切换一次。若目标不支持所选方式，请改用其他通道或交还系统。关闭两项后立即释放事件源。
+
+In Shortcuts and Launch, choose hardware, software or combined brightness under 键盘顶排媒体键. Volume and mute have a separate switch. Both default to macOS. Handling these keys requires Accessibility permission. Check the listening status before use. Avoid assigning the same keys to multiple apps.
+
+Media keys use the same targets, steps and feedback as custom shortcuts. Hold Shift and Option together for fine brightness or volume adjustments. Other modifiers pass through. Holding mute toggles it once. If a target lacks the selected control, switch methods or return control to macOS. Disabling both options releases the event source.
 
 **亮度与音量快捷键 / Brightness and volume shortcuts**
 
@@ -563,6 +573,7 @@ This command immediately switches the specified display. Omit individual mode op
 - 部分硬件和虚拟屏功能依赖非公开系统接口。系统升级、转接器和显示器固件会影响可用性。
 - 缩放配置的安装、更新和移除已在临时目录中测试。管理员授权、写入系统目录和重启后实体屏新增模式尚未实测。
 - 软件音效已用合成音频测试。权限弹窗、实际回放、设备兼容性与端到端延迟尚未实测。没有将音效与显示器的 DDC 音量联动。
+- 顶排媒体键已用合成系统事件验证。未在授权后的真实键盘上验证拦截和连按。电量提醒使用模拟权限和通知，未实发。
 - 分屏用合成窗口验证，截屏和录屏已验证参数、选区和模拟授权。用合成影片核验音轨。未测试真实麦克风与权限弹窗。未移动其他应用的窗口，未采集真实桌面。图片识别用内存中的中英文测试图验证。
 - 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC 电源联动、完整电视协议、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
@@ -571,6 +582,7 @@ This command immediately switches the specified display. Omit individual mode op
 - Some hardware and virtual display features depend on private system APIs. Compatibility varies by OS, adapter and monitor firmware.
 - Scaling installation, updates and removal were tested in a temporary directory. Administrator authorization, writes to the system directory and new physical display modes after a restart remain unverified.
 - Audio tests use synthetic samples. The permission prompt, real playback, hardware compatibility and end-to-end latency remain unverified. Display DDC volume is separate from the software audio path.
+- Media keys use synthetic system events in tests. Real keyboard interception and repeats after authorization remain unverified. Battery alerts use simulated authorization and delivery in tests.
 - Tiling tests use simulated windows. Capture tests cover arguments, region geometry, simulated permission and synthetic movies with and without audio. Microphone capture and live permission prompts remain unverified. Moving other apps’ windows and recording a real desktop remain unverified. Text recognition was tested on a synthetic Chinese and English image.
 - Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC power automation, broader TV protocols, advanced automation and localization.
 
