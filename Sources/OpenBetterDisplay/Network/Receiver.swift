@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 Foundation 的 HTTP 传输与解码。用户提供协议和局域网 IPv4 地址。
- * [OUTPUT]: Receiver 读取电视或接收机的可用控制项，按设备范围生成调节请求。
- * [POS]: Network 唯一网络边界。禁止请求重定向，防止明文指令转发至其他主机。
+ * [OUTPUT]: Receiver 为全部设备校验内网地址，为 Yamaha 和 Philips 生成 HTTP 请求。
+ * [POS]: Network 的设备入口。与电视遥控共用拒绝重定向的临时会话。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -10,6 +10,10 @@ struct Receiver {
     enum Kind: String, CaseIterable {
         case musicCast = "Yamaha MusicCast"
         case jointSpace = "Philips JointSpace"
+        case webOS = "LG webOS"
+        case tizen = "Samsung Tizen"
+
+        var remote: Bool { self == .webOS || self == .tizen }
     }
 
     enum Change {
@@ -134,6 +138,7 @@ struct Receiver {
     // MARK: - 生成设备命令
 
     private func request(_ command: String, query: [URLQueryItem]? = nil, body: Data? = nil) throws -> URLRequest {
+        guard !kind.remote else { throw Failure.incompatible }
         var url = URLComponents()
         url.scheme = "http"
         url.host = host
@@ -176,12 +181,17 @@ struct Receiver {
 
     // MARK: - 一次用户操作只访问一台设备
 
-    func refresh(after change: Change? = nil, state: State? = nil) async throws -> State {
+    func session() -> URLSession {
         let settings = URLSessionConfiguration.ephemeral
         settings.urlCredentialStorage = nil
         settings.httpCookieStorage = nil
-        settings.timeoutIntervalForResource = 8
-        let session = URLSession(configuration: settings, delegate: NoRedirect(), delegateQueue: nil)
+        settings.urlCache = nil
+        if !kind.remote { settings.timeoutIntervalForResource = 8 }
+        return URLSession(configuration: settings, delegate: NoRedirect(), delegateQueue: nil)
+    }
+
+    func refresh(after change: Change? = nil, state: State? = nil) async throws -> State {
+        let session = session()
         defer { session.finishTasksAndInvalidate() }
         func send(_ command: URLRequest) async throws -> Data {
             let (data, response) = try await session.data(for: command)

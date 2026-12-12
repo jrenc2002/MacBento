@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 使用接收机和电视的离线响应样例。
- * [OUTPUT]: 验证地址边界、主区能力、设备拒绝和写入命令，不发出网络请求。
- * [POS]: 保护 Network 的协议边界，避免将电视和接收机的音量范围混用。
+ * [INPUT]: 使用接收机和电视的离线响应、配对事件与遥控报文。
+ * [OUTPUT]: 验证地址边界、主区能力、端口隔离和遥控命令，不发出网络请求。
+ * [POS]: 保护 Network 协议边界，避免将声音范围或配对凭据用于其他设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
@@ -59,5 +59,59 @@ final class NetworkTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([String: Int].self, from: body), ["current": 31])
         XCTAssertThrowsError(try receiver.writeRequest(.volume(2), state: state))
         XCTAssertThrowsError(try receiver.decode(Data(#"{"current":4,"min":20,"max":0,"muted":true}"#.utf8)))
+    }
+
+    func testTelevisionPortsAndPairingIsolation() throws {
+        for (kind, port) in [(Receiver.Kind.webOS, 3001), (.tizen, 8002)] {
+            let device = try Receiver(host: "10.0.0.8", kind: kind)
+            let encrypted = try TVProtocol(device: device, secure: true)
+            let legacy = try TVProtocol(device: device, secure: false)
+            XCTAssertNotEqual(encrypted.account, legacy.account)
+            XCTAssertEqual(try encrypted.address(token: nil).scheme, "wss")
+            XCTAssertEqual(try encrypted.address(token: nil).port, port)
+            XCTAssertEqual(try legacy.address(token: nil).scheme, "ws")
+            XCTAssertEqual(try legacy.address(token: nil).port, port - 1)
+        }
+        let device = try Receiver(host: "10.0.0.8", kind: .jointSpace)
+        XCTAssertThrowsError(try TVProtocol(device: device, secure: true))
+    }
+
+    func testSamsungPairingAndRemoteKey() throws {
+        let tv = try TVProtocol(device: Receiver(host: "10.0.0.8", kind: .tizen), secure: true)
+        let url = try tv.address(token: "pair&test=1")
+        let items = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items.first(where: { $0.name == "token" })?.value, "pair&test=1")
+        XCTAssertNil(try tv.registration(token: nil))
+        let paired = Data(#"{"event":"ms.channel.connect","data":{"token":"paired"}}"#.utf8)
+        XCTAssertEqual(try tv.event(paired), .paired("paired"))
+        XCTAssertEqual(try tv.event(Data(#"{"event":"ms.channel.unauthorized"}"#.utf8)), .rejected)
+        XCTAssertTrue(try tv.frame(.louder).contains("KEY_VOLUP"))
+        XCTAssertThrowsError(try tv.frame(.input("HDMI_1")))
+    }
+
+    func testWebOSPairingAndPlayback() throws {
+        let tv = try TVProtocol(device: Receiver(host: "10.0.0.8", kind: .webOS), secure: true)
+        XCTAssertNil(try tv.address(token: "paired").query)
+        let registration = try XCTUnwrap(tv.registration(token: "paired"))
+        XCTAssertTrue(registration.contains("client-key"))
+        XCTAssertTrue(registration.contains("paired"))
+        let paired = Data(#"{"type":"registered","payload":{"client-key":"paired"}}"#.utf8)
+        XCTAssertEqual(try tv.event(paired), .paired("paired"))
+        let response = Data(#"{"type":"response","payload":{"volumeStatus":{"volume":27,"muteStatus":true}}}"#.utf8)
+        XCTAssertEqual(try tv.event(response), .volume(27, true))
+        let legacy = Data(#"{"type":"response","payload":{"volume":21,"muted":false}}"#.utf8)
+        XCTAssertEqual(try tv.event(legacy), .volume(21, false))
+        let inputs = Data(#"{"type":"response","payload":{"devices":[{"id":"HDMI_1","label":"Mac"}]}}"#.utf8)
+        XCTAssertEqual(try tv.event(inputs), .inputs(["HDMI_1": "Mac"]))
+        XCTAssertTrue(try tv.frame(.input("HDMI_1")).contains("HDMI_1"))
+        XCTAssertEqual(try tv.event(Data(#"{"type":"error","id":"pair"}"#.utf8)), .rejected)
+    }
+
+    func testCertificateErrorHidesAddressAndToken() {
+        let error = NSError(domain: NSURLErrorDomain, code: NSURLErrorServerCertificateUntrusted,
+                            userInfo: [NSLocalizedDescriptionKey: "request with token=secret"])
+        XCTAssertTrue(TVRemote.explain(error).contains("证书"))
+        XCTAssertFalse(TVRemote.explain(error).contains("secret"))
     }
 }

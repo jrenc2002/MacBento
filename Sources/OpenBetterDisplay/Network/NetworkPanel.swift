@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 用户选择协议并填写地址，Receiver 返回设备能力和读数。
- * [OUTPUT]: NetworkPanel 提供主区音量、静音、输入源和电源控制。
+ * [INPUT]: 用户选择协议并填写地址。Receiver 读取 HTTP 设备，TVControls 连接遥控电视。
+ * [OUTPUT]: NetworkPanel 提供主区声音和电源控制，按设备协议展示配对入口。
  * [POS]: Network 的用户入口。编辑地址即清除旧状态，避免误控另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,27 +25,34 @@ struct NetworkPanel: View {
                 TextField("局域网地址", text: $host, prompt: Text("192.168.1.20"))
                     .textContentType(.URL)
                     .autocorrectionDisabled()
-                    .onSubmit { refresh() }
-                HStack {
-                    if busy { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Button(state == nil ? "读取设备" : "刷新状态") { refresh() }
-                        .disabled(host.isEmpty)
-                        .buttonStyle(.borderedProminent)
+                    .onSubmit { if !kind.remote { refresh() } }
+                if !kind.remote {
+                    HStack {
+                        if busy { ProgressView().controlSize(.small) }
+                        Spacer()
+                        Button(state == nil ? "读取设备" : "刷新状态") { refresh() }
+                            .disabled(host.isEmpty)
+                            .buttonStyle(.borderedProminent)
+                    }
                 }
             } header: {
                 Label("局域网设备", systemImage: "network")
             } footer: {
-                Text(kind == .musicCast
-                     ? "仅支持开启 Yamaha Extended Control v1 的接收机主区。网络待机关闭时，无法远程开机。"
-                     : "仅支持 Philips JointSpace v1。需要配对或加密连接的电视无法使用此接口。")
+                switch kind {
+                case .musicCast: Text("仅支持开启 Yamaha Extended Control v1 的接收机主区。网络待机关闭时，无法远程开机。")
+                case .jointSpace: Text("仅支持 Philips JointSpace v1。需要配对或加密连接的电视无法使用此接口。")
+                case .webOS: Text("请在电视上开启 LG Connect。部分固件限制第三方遥控权限。")
+                case .tizen: Text("仅支持提供局域网遥控接口的三星 Tizen 电视。首次连接请在电视上确认。")
+                }
             }
+
+            if kind.remote { TVControls(kind: kind, host: host) }
 
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
             }
 
-            if let state {
+            if !kind.remote, let state {
                 if let on = state.power {
                     LabeledContent("电源", value: on ? "已开机" : "待机中")
                     Button(on ? "进入待机…" : "开机") {
@@ -63,7 +70,9 @@ struct NetworkPanel: View {
                 }
             }
             Section("连接说明") {
-                Text("使用设备上显示的 IPv4 地址。仅在可信局域网内使用，指令通过明文 HTTP 发送。")
+                if !kind.remote {
+                    Text("使用设备上显示的 IPv4 地址。仅在可信局域网内使用，指令通过明文 HTTP 发送。")
+                }
                 Text("本机会记住上次填写的地址。打开此页时不会连接设备。")
             }
             .foregroundStyle(.secondary)
