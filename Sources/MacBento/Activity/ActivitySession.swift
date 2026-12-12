@@ -1,0 +1,107 @@
+/**
+ * [INPUT]: 窗口可见性与刷新间隔决定读数时机。后台采样器串行读取整机和进程计数。
+ * [OUTPUT]: ActivitySession 发布当次快照、有限的整机趋势和进程排序。隐藏时取消任务并释放快照。
+ * [POS]: 活动监控页独占的会话。应用启动、菜单和工具搜索均不创建采样器。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import Combine
+import Foundation
+
+struct ActivityFrame: Sendable {
+    let system: SystemReading
+    let processes: [ProcessReading]
+
+    enum Order: String, CaseIterable {
+        case cpu = "CPU", memory = "内存"
+    }
+
+    func ranked(by order: Order, query: String) -> [ProcessReading] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rows = term.isEmpty ? processes : processes.filter {
+            $0.name.localizedCaseInsensitiveContains(term) || String($0.id) == term
+        }
+        return rows.sorted { a, b in
+            if order == .cpu, a.cpu != b.cpu { return (a.cpu ?? -1) > (b.cpu ?? -1) }
+            if a.footprint != b.footprint { return a.footprint > b.footprint }
+            return a.id < b.id
+        }
+    }
+}
+
+protocol ActivitySampling: Actor {
+    func read() -> ActivityFrame
+}
+
+private actor ActivitySampler: ActivitySampling {
+    private var system = SystemMeter()
+    private var processes = ProcessMeter()
+
+    func read() -> ActivityFrame {
+        ActivityFrame(system: system.sample(), processes: processes.sample())
+    }
+}
+
+@MainActor
+final class ActivitySession: ObservableObject {
+    static let intervals = [2, 5, 10]
+    @Published private(set) var frame: ActivityFrame?
+    @Published var paused = false {
+        didSet { if paused != oldValue { restart() } }
+    }
+    @Published var interval = 5 {
+        didSet { if interval != oldValue { restart() } }
+    }
+    private(set) var cpuHistory: [Double] = []
+    private(set) var memoryHistory: [Double] = []
+    private let makeSampler: () -> any ActivitySampling
+    private var task: Task<Void, Never>?
+    private var visible = false
+
+    init(makeSampler: @escaping () -> any ActivitySampling = { ActivitySampler() }) {
+        self.makeSampler = makeSampler
+    }
+
+    deinit { task?.cancel() }
+
+    func setVisible(_ value: Bool) {
+        guard visible != value else { return }
+        visible = value
+        restart()
+    }
+
+    private func restart() {
+        task?.cancel()
+        task = nil
+        if !visible {
+            frame = nil
+            cpuHistory = []
+            memoryHistory = []
+            return
+        }
+        guard !paused else { return }
+        let seconds = Self.intervals.contains(interval) ? interval : 5
+        let sampler = makeSampler()
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                let latest = await sampler.read()
+                guard !Task.isCancelled else { return }
+                self?.receive(latest)
+                do { try await Task.sleep(for: .seconds(seconds)) }
+                catch { return }
+            }
+        }
+    }
+
+    private func receive(_ sample: ActivityFrame) {
+        if let cpu = sample.system.cpu { Self.push(cpu / 100, into: &cpuHistory) }
+        if let used = sample.system.memoryUsed, sample.system.memoryTotal > 0 {
+            Self.push(Double(used) / Double(sample.system.memoryTotal), into: &memoryHistory)
+        }
+        frame = sample
+    }
+
+    static func push(_ value: Double, into series: inout [Double]) {
+        if series.count == 30 { series.removeFirst() }
+        series.append(min(1, max(0, value)))
+    }
+}
