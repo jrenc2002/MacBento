@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -59,7 +59,7 @@ struct ToolGroup: Identifiable {
         ]),
         ToolGroup(id: "控制", entries: [
             ToolEntry(.battery, "电池状态", "电量、估时与防休眠", "battery.75percent", .green,
-                      "power battery 电源 健康 充电 低电量 热状态 监控 循环次数 保持唤醒 防止睡眠 常亮 清醒 awake caffeine amphetamine"),
+                      "power battery 电源 健康 充电 低电量 充电提醒 电量提醒 电量通知 充满 阈值 battery alert 热状态 监控 循环次数 保持唤醒 防止睡眠 常亮 清醒 awake caffeine amphetamine"),
             ToolEntry(.activity, "活动监控", "进程、磁盘读写和网速", "waveform.path.ecg", .mint,
                       "活动监视器 监控器 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,

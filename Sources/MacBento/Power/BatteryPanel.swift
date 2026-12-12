@@ -1,35 +1,16 @@
 /**
- * [INPUT]: BatterySnapshot 和 ProcessInfo 提供系统状态。BatteryDetail 只在打开页面或手动刷新时读取。
- * [OUTPUT]: BatteryPanel 嵌入防休眠设置。分开系统健康状况和带时间的驱动读数。以图文按钮刷新容量与功率。
- * [POS]: Power 原生详情页。仅可见时接入主循环，离开后释放事件源，不保存历史。
+ * [INPUT]: BatteryAlerts 共享电源快照和提醒偏好。ProcessInfo 提供系统状态。BatteryDetail 只在打开页面或手动刷新时读取。
+ * [OUTPUT]: BatteryPanel 嵌入电量提醒和防休眠设置。分开系统健康状况和带时间的驱动读数。
+ * [POS]: Power 原生详情页。离开后释放详情。已开启的提醒继续使用同一事件源，页面不再单独订阅。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
-import IOKit.ps
-
-// MARK: - 系统持有事件源。回调只转发变更信号，不借用视图指针。
-private final class PowerEvents {
-    static let changed = Notification.Name("MacBento.PowerSourcesDidChange")
-    private let source: CFRunLoopSource?
-
-    init() {
-        source = IOPSNotificationCreateRunLoopSource({ _ in
-            NotificationCenter.default.post(name: PowerEvents.changed, object: nil)
-        }, nil)?.takeRetainedValue()
-        if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
-    }
-
-    var listening: Bool { source != nil }
-
-    deinit {
-        if let source { CFRunLoopSourceInvalidate(source) }
-    }
-}
 
 @MainActor
 struct BatteryPanel: View {
-    @State private var events: PowerEvents?
-    @State private var reading = BatterySnapshot(sources: nil)
+    @ObservedObject private var alerts = BatteryAlerts.shared
+    @State private var visible = false
+    private var reading: BatterySnapshot { alerts.reading }
     @State private var detail: BatteryDetail?
     @State private var lowPowerMode: Bool?
     @State private var thermalState: ProcessInfo.ThermalState?
@@ -57,12 +38,15 @@ struct BatteryPanel: View {
                 }
                 .padding(.vertical, 16)
                 .padding(.horizontal, 8)
-                if events?.listening == false {
-                    Label("系统电量通知不可用。可手动刷新。", systemImage: "exclamationmark.triangle")
+                if visible && !alerts.listening {
+                    Label("无法监听电量变化，自动提醒暂停。请点刷新重试。", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                 }
             }
 
+            if reading.hasBattery || !alerts.enabled.isEmpty {
+                BatteryAlertControls(alerts: alerts)
+            }
             AwakeControls(session: .shared)
             if reading.hasBattery {
                 Section("内建电池") {
@@ -83,29 +67,31 @@ struct BatteryPanel: View {
         }
         .formStyle(.grouped)
         .onAppear {
-            events = PowerEvents()
-            refresh()
+            visible = true
+            alerts.setVisible(true)
+            refreshDetails()
         }
         .onDisappear {
-            events = nil
+            visible = false
+            alerts.setVisible(false)
             detail = nil
         }
-        .onReceive(NotificationCenter.default.publisher(for: PowerEvents.changed)) { _ in
-            guard events != nil else { return }
-            reading = .current
-            if !reading.hasBattery { detail = nil }
-        }
+        .onChange(of: reading.hasBattery) { _, present in if !present { detail = nil } }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
-            if events != nil { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+            if visible { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         }
         .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
-            if events != nil { thermalState = ProcessInfo.processInfo.thermalState }
+            if visible { thermalState = ProcessInfo.processInfo.thermalState }
         }
     }
 
     private func refresh() {
-        guard events != nil else { return }
-        reading = .current
+        guard visible else { return }
+        alerts.refresh()
+        refreshDetails()
+    }
+
+    private func refreshDetails() {
         detail = BatteryDetail.read(for: reading)
         lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         thermalState = ProcessInfo.processInfo.thermalState
@@ -178,6 +164,44 @@ struct BatteryPanel: View {
         #else
         button.buttonStyle(.bordered)
         #endif
+    }
+}
+
+// MARK: - 调整阈值不触发授权。只有单独开启提醒才会询问。
+@MainActor
+struct BatteryAlertControls: View {
+    @ObservedObject var alerts: BatteryAlerts
+
+    var body: some View {
+        Section {
+            alert(.low, "电池供电时降至", "battery.25percent")
+            alert(.high, "接通电源时充至", "battery.100percent.bolt")
+            if let error = alerts.error {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+        } header: {
+            Text("电量提醒")
+        } footer: {
+            Text("开启后，MacBento 运行期间在电量达到设定值时发送系统通知。启动或修改设置时不补发。提醒不会停止充电。")
+        }
+        .disabled(alerts.requesting)
+    }
+
+    private func alert(_ kind: BatteryAlert, _ title: String, _ symbol: String) -> some View {
+        HStack(spacing: 16) {
+            Label(title, systemImage: symbol)
+            Spacer()
+            Stepper(value: Binding(get: { alerts.threshold(kind) },
+                                   set: { alerts.setThreshold($0, for: kind) }), in: kind.limits) {
+                Text("\(alerts.threshold(kind))%").monospacedDigit()
+            }
+            .fixedSize()
+            .accessibilityLabel(title + "的电量")
+            Toggle(title + "时提醒", isOn: Binding(get: { alerts.enabled.contains(kind) }, set: { value in
+                Task { await alerts.setEnabled(value, for: kind) }
+            }))
+            .toggleStyle(.switch).labelsHidden()
+        }
     }
 }
 
