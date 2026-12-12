@@ -5,6 +5,7 @@ Swift 5.9 + SwiftUI + AppKit + CoreGraphics
 .trae/ - 为 TRAE 指定开发流程和中英双语提交格式。见[规则清单](.trae/CLAUDE.md)。
 Sources/ - 应用实现与系统桥接，按显示能力分区。
 Tests/ - 独立验证显示模式、配置和硬件协议。
+Packaging/ - 绘制应用图标，组装并验证 macOS 程序包。
 </directory>
 <config>
 Package.swift - 定义应用、虚拟屏桥接和单元测试三个构建目标。
