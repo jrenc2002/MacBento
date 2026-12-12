@@ -1,5 +1,5 @@
 # MacBento - macOS 原生常用工具集
-Swift 5.9 + SwiftUI + AppKit + CoreGraphics
+Swift 5.9 + SwiftUI + AppKit + CoreGraphics + CryptoKit
 
 <directory>
 .trae/ - 为 TRAE 指定开发流程和中英双语提交格式。见[规则清单](.trae/CLAUDE.md)。

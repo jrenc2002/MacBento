@@ -16,7 +16,7 @@
 
 - [Virtual/](Virtual/CLAUDE.md) 按实体屏在线条件连接虚拟屏，保留手动控制。
 
-- [Diagnostics/](Diagnostics/CLAUDE.md) 对照系统和显示通道的 EDID，解码音频和色彩，导出覆盖文件。
+- [Diagnostics/](Diagnostics/CLAUDE.md) 对照两份 EDID，解码音频和色彩。按实体屏型号生成缩放配置，隔离导出与授权写入。
 
 - [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键。按指针切换模式，区分背光、软件调光和全屏睡眠。
 

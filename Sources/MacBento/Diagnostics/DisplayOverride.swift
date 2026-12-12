@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收厂商和产品编号、可选 EDID、逻辑尺寸与缩放格式。
- * [OUTPUT]: DisplayOverride 生成指定型号的属性列表。支持独立请求标准与高分辨率模式。
+ * [OUTPUT]: DisplayOverride 以型号确定系统覆盖文件路径。生成标准与高分辨率模式的属性列表。
  * [POS]: 诊断导出与型号缩放共用编码器。只校验和编码，不写系统目录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -51,6 +51,13 @@ struct DisplayOverride: Equatable {
 
     let vendor: UInt32
     let product: UInt32
+
+    var vendorFolder: String { String(format: "DisplayVendorID-%x", vendor) }
+    var fileName: String { String(format: "DisplayProductID-%x", product) }
+    var installURL: URL {
+        URL(fileURLWithPath: "/Library/Displays/Contents/Resources/Overrides", isDirectory: true)
+            .appendingPathComponent(vendorFolder).appendingPathComponent(fileName)
+    }
 
     func validate(_ record: EDIDRecord?) throws {
         guard (1...0xffff).contains(vendor), product <= 0xffff else { throw Issue.missingTarget }
