@@ -65,13 +65,52 @@ Run from the repository root. The default reference is a running BetterDisplay w
 
 ```sh
 swift Benchmarks/resolution.swift
-MACBENTO_APP=dist/0.12.0/MacBento.app swift Benchmarks/resolution.swift --main-display
-MACBENTO_APP=dist/0.12.0/MacBento.app MACBENTO_BASELINE=dist/0.11.1/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.13.0/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.13.0/MacBento.app MACBENTO_BASELINE=dist/0.12.0/MacBento.app swift Benchmarks/resolution.swift --main-display
 ```
 
 默认两边均执行 `get -resolution`。指定主屏时，两边均执行 `get -displayWithMainStatus -resolution`。两种查询分开比较。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统逻辑尺寸一致。若前后屏幕数、主屏编号或主屏分辨率不同，本轮作废。
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
+
+## MacBento 0.13.0 苹果快捷指令与搜索计算 / Apple Shortcuts and calculator
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.13.0 (`5db4534`) · MacBento 0.12.0 (`b94d31b`) · BetterDisplay 5.3.3
+
+**主屏查询 / Primary display query**
+
+用 `--main-display` 启动基准脚本。脚本向两款应用发送 `get -displayWithMainStatus -resolution`。每款每轮测 20 次，均返回 1710 × 1107。表中列出中位数与第 95 百分位数，单位为毫秒。三轮中位数的中位数分别为 28.18 和 83.64 毫秒。BetterDisplay 有一个可见普通窗口，排除两款应用的空闲资源对比。
+
+With `--main-display`, the probe runs `get -displayWithMainStatus -resolution` in both apps. All 20 timed calls per program per round returned 1710 × 1107. Cells give the median and 95th percentile in milliseconds. The medians of the round medians were 28.18 and 83.64 ms. BetterDisplay had one visible standard window, so the idle comparison below covers only MacBento builds.
+
+| 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---:|---:|---:|
+| MacBento 0.13.0 | 28.18 / 32.46 | 26.75 / 32.67 | 29.18 / 32.71 |
+| BetterDisplay 5.3.3 | 84.89 / 96.07 | 83.23 / 97.25 | 83.64 / 88.81 |
+
+**合盖时菜单栏空闲 / Menu bar idle with lid closed**
+
+两版使用独立标识和临时签名。启动参数为 `-MenuBarOnly YES -simulateClosedLid YES -sleepDisplayOnLidClose NO`。只有内屏在线，铰链为 0°，内屏保持唤醒。静置 30 秒后同步采样三轮，每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数和范围。
+
+Both versions used isolated identifiers, ad hoc signatures and the flags above. The only online display was the awake internal panel. The hinge read 0°. After 30 seconds, we sampled both processes at 1 Hz for three 20-second rounds. Both had zero standard windows at every boundary. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.13.0 | MacBento 0.12.0 |
+|---|---:|---:|
+| CPU (%) | 0.025 (0.019–0.076) | 0.024 (0.021–0.071) |
+| 系统记账内存 / Physical footprint (MiB) | 13.413 (13.392–13.436) | 13.621 (13.610–13.650) |
+| 驻留内存 / RSS (MiB) | 60.476 (59.496–61.295) | 62.182 (61.462–62.322) |
+| 中断唤醒 / Interrupt wakeups per second | 0.300 (0.100–0.350) | 0.200 (0.100–0.350) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+系统记账内存比上版低 0.208 MiB。CPU 中位数高 0.001 个百分点。中断唤醒每秒多 0.100 次。短时测量不代表长期表现。通用压缩包为 5,091,557 字节，增加 213,112 字节。
+
+The median physical footprint was 0.208 MiB lower in this sample. Median CPU rose by 0.001 percentage points and interrupt wakeups by 0.100 per second. Short runs do not establish long-term behavior. The universal archive grew by 213,112 bytes to 5,091,557 bytes.
+
+**活动监控 / Activity**
+
+独立运行 `activity.swift`，每轮可读进程数为 529 至 534。首次采样前记账内存为 1.907 MiB。显示、隐藏十轮后再等一个刷新周期，读数为 2.516 MiB。每次隐藏均清空快照和两条趋势。采样进程仍多占 0.609 MiB。测试未加载界面。
+
+The standalone `activity.swift` probe read 529–534 processes. Its physical footprint rose from 1.907 MiB to 2.516 MiB one refresh interval after ten show and hide cycles. The frame and both histories cleared on every hide. The sampler retained an additional 0.609 MiB. This test excludes UI rendering.
 
 ## MacBento 0.12.0 网格与缩放 / Grid tiling and scaling
 
