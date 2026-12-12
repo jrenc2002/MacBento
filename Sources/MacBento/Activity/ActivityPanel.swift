@@ -148,11 +148,13 @@ private struct ActivitySummary: View {
             }.lineLimit(1).layoutPriority(1)
             Canvas { context, size in
                 guard !values.isEmpty else { return }
-                let step = size.width / 29
+                let plot = CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
+                guard !plot.isEmpty else { return }
+                let step = plot.width / 29
                 let origin = 30 - values.count
                 var path = Path()
                 for (i, ratio) in values.enumerated() {
-                    let point = CGPoint(x: CGFloat(i + origin) * step, y: (1 - ratio) * size.height)
+                    let point = CGPoint(x: plot.minX + CGFloat(i + origin) * step, y: plot.minY + (1 - ratio) * plot.height)
                     if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
                 }
                 if let point = path.currentPoint {
