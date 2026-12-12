@@ -1,6 +1,6 @@
 /**
- * [INPUT]: LauncherIndex 在后台读取应用名称。LauncherSearchField 提供局部搜索和键盘导航。
- * [OUTPUT]: LauncherPanel 通过 NSWorkspace 打开应用或在访达中定位。收藏与搜索结果共用选择。
+ * [INPUT]: LauncherIndex 在后台读取应用名称。LauncherSearchField 提交搜索词，QuickCalculation 识别算式。
+ * [OUTPUT]: LauncherPanel 以回车复制计算结果或打开选中应用。收藏与搜索结果共用选择。
  * [POS]: 快速启动详情页。仅可见行加载图标，离开页面时取消扫描，没有常驻监听器。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,12 +11,15 @@ struct LauncherPanel: View {
     @State private var refresh = UUID()
     @State private var loading = true
     @State private var failure: String?
+    @State private var copied = false
 
     var body: some View {
+        let calculation = QuickCalculation.evaluate(index.query)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 LauncherSearchField(query: $index.query, move: { index.move(by: $0) }) {
-                    if let item = index.selected { open(item) }
+                    if let calculation { copied = CalculationCard.copy(calculation) }
+                    else if let item = index.selected { open(item) }
                 }
                 Picker("显示应用", selection: $index.favoritesOnly) {
                     Text("全部").tag(false)
@@ -28,7 +31,12 @@ struct LauncherPanel: View {
             }
             .padding(.horizontal, 22).padding(.vertical, 16)
             Divider()
-            results
+            if let calculation {
+                CalculationCard(result: calculation, copied: $copied).padding(20)
+                Spacer()
+            } else {
+                results
+            }
             Divider()
             HStack(spacing: 9) {
                 if loading {
@@ -38,13 +46,18 @@ struct LauncherPanel: View {
                     Text("\(index.results.count) 个应用").monospacedDigit()
                 }
                 Spacer()
-                Text("↑ ↓ 选择")
-                Text("↩ 打开")
+                if calculation != nil {
+                    Text("↩ 复制结果")
+                } else {
+                    Text("↑ ↓ 选择")
+                    Text("↩ 打开")
+                }
             }
             .font(.callout).foregroundStyle(.secondary)
             .padding(.horizontal, 22).padding(.vertical, 12)
         }
         .background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: index.query) { copied = false }
         .task(id: refresh) {
             loading = true
             let apps = await LauncherIndex.scan()

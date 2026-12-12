@@ -84,6 +84,12 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 ### 快速操作 / Quick actions
 
+**搜索框计算 / Calculator in search**
+
+在首页或“快速启动”中输入 `(12.5 + 3.5) × 4` 或 `200 × 15%`。按回车或点击“复制结果”复制纯文本。百分号把紧邻的数值除以 100。类似日期的输入保留搜索功能，加前导等号可强制计算。支持全角符号、256 个 Unicode 标量、16 层括号和最多 38 位的十进制数。计算在本机完成，不保留历史。
+
+Type `(12.5 + 3.5) × 4` or `200 × 15%` on the home page or in the launcher. Press Return or click 复制结果 to copy plain text. A percent sign divides the preceding value by 100. Date-like text stays in search unless prefixed with `=`. Input accepts full-width symbols, up to 256 Unicode scalars, 16 nested parentheses and 38 digits per number. Calculations run locally without a history.
+
 **按需启动与活动监控 / On-demand launch and Activity**
 
 在“快捷键与启动”启用“启动时只显示菜单栏图标”。启用布局保护、自动连接虚拟屏或全局快捷键时，应用在启动时加载桌面和窗口菜单。只启用模拟合盖时，应用先独立运行合盖控制器。首次打开工具时才加载显示模式和窗口菜单，保留已有的合盖状态与待恢复屏幕。只保留手动连接的虚拟屏，或删除最后一个快捷键，都不会触发后台启动。

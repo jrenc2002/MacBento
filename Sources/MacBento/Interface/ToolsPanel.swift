@@ -1,6 +1,6 @@
 /**
- * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。工具索引补充固定入口与中英文搜索词。
- * [OUTPUT]: ToolGroup 统一侧栏和首页。ToolsPanel 搜索工具，常用入口共享原生玻璃容器。
+ * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页。ToolsPanel 展示搜索结果或可复制的计算卡片。
  * [POS]: 首页只读已有快照。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,7 +33,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.tiling, "快速分屏", "平铺、跨屏和还原窗口", "rectangle.split.2x1", .blue,
                       "window tile snap halves thirds grid 网格 框选 分屏 左右 上下 四角 三等分 居中"),
             ToolEntry(.launcher, "快速启动", "找应用、收藏和打开", "square.grid.3x3", .indigo,
-                      "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母"),
+                      "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator"),
             ToolEntry(.capture, "截屏与录屏", "主屏、窗口和选区", "camera.viewfinder", .orange,
                       "capture screenshot recording 截图 录制 录像 倒计时 剪贴板"),
             ToolEntry(.textScan, "图片转文字", "识别中英文", "text.viewfinder", .teal,
@@ -98,11 +98,13 @@ struct ToolsPanel: View {
     @EnvironmentObject private var workspace: Workspace
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @State private var search = ""
+    @State private var copied = false
     @FocusState private var searching: Bool
     let catalog: [ToolGroup]
 
     var body: some View {
-        let groups = catalog.compactMap { $0.matching(search) }
+        let calculation = QuickCalculation.evaluate(search)
+        let groups = calculation == nil ? catalog.compactMap { $0.matching(search) } : []
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 10) {
@@ -112,11 +114,13 @@ struct ToolsPanel: View {
                     Spacer(minLength: 12)
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("搜索工具或功能", text: $search)
+                        TextField("搜索工具或输入算式", text: $search)
                             .textFieldStyle(.plain)
                             .focused($searching)
                             .onSubmit {
-                                if groups.count == 1, groups[0].entries.count == 1 {
+                                if let calculation {
+                                    copied = CalculationCard.copy(calculation)
+                                } else if groups.count == 1, groups[0].entries.count == 1 {
                                     workspace.page = groups[0].entries[0].id
                                 }
                             }
@@ -166,12 +170,15 @@ struct ToolsPanel: View {
                         .groupToolGlass(featured)
                     }
                 }
-                if groups.isEmpty {
+                if let calculation {
+                    CalculationCard(result: calculation, copied: $copied)
+                } else if groups.isEmpty {
                     ContentUnavailableView.search(text: search)
                     Button("显示所有工具") { search = "" }.frame(maxWidth: .infinity)
                 }
             }
             .padding(.horizontal, 22).padding(.vertical, 16)
+            .onChange(of: search) { copied = false }
         }
         .background {
             Color(nsColor: .windowBackgroundColor)

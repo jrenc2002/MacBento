@@ -2,7 +2,7 @@
 > L2 | 父级: [Sources](../CLAUDE.md)
 
 - [Tiling/](Tiling/CLAUDE.md) 按窗口覆盖面积选择可用桌面，按预设或网格选区计算分屏和跨屏位置。
-- [Launcher/](Launcher/CLAUDE.md) 按需在后台检索本机应用，支持名称、拼音和首字母。仅收藏标识落盘。
+- [Launcher/](Launcher/CLAUDE.md) 按名称、拼音和首字母检索应用。与工具首页共用十进制计算。仅收藏标识落盘。
 - [Pixel/](Pixel/CLAUDE.md) 接收系统取色器或手填色值，转换 sRGB 格式。最近颜色只保存在内存中。
 - [Power/](Power/CLAUDE.md) 按需读取内建电池与系统热状态。详情页随电源通知更新，菜单只取一次快照。
 - [Activity/](Activity/CLAUDE.md) 只为可见的活动监控页采集进程、整机内存和网络读数。隐藏后清空快照。向铰链角度行和 HDR 检测提供窗口可见性。

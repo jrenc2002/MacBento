@@ -6,6 +6,7 @@
 - WindowHistoryTests.swift 验证连续分屏、手动移动、窗口隔离与历史容量。
 - WindowAccessTests.swift 用模拟窗口验证全屏只读、焦点选屏、可写性、跨屏限宽、最小尺寸、回读和失败还原。
 - LauncherTests.swift 以临时应用包验证扫描范围、去重、拼音排序、收藏和按键选择。
+- QuickCalculationTests.swift 覆盖十进制精度、优先级、负数、全角、百分号、日期歧义和超限输入。
 - PixelTests.swift 验证 HEX、RGB、HSL 换算、异常输入、八位量化及最近颜色去重。
 - PowerTests.swift 验证内建电池筛选、容量换算、充放电估时与缺测显示。
 - ProcessMeterTests.swift 验证多核百分比、进程编号复用、缺测和消失后的记录释放。
