@@ -1,5 +1,5 @@
 /**
- * [INPUT]: ShortcutController 提供组合和错误，SMAppService 报告当前登录项授权。
+ * [INPUT]: ShortcutController 提供组合和错误，BrightnessTarget 提供选屏规则。按需检查焦点选屏权限。
  * [OUTPUT]: ShortcutsPanel 按功能筛选全局快捷键，说明动作范围，提供反馈预览与启动设置。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -12,6 +12,8 @@ struct ShortcutsPanel: View {
     @ObservedObject private var shortcuts = ShortcutController.shared
     @State private var loginStatus = SMAppService.mainApp.status
     @AppStorage("MenuBarOnly") private var menuOnly = false
+    @AppStorage(BrightnessTarget.key) private var target = BrightnessTarget.pointer
+    @State private var trusted = false
     @State private var loginError: String?
     @State private var search = ""
 
@@ -30,8 +32,27 @@ struct ShortcutsPanel: View {
                     .disabled(!shortcuts.feedbackEnabled)
                 }
             }
+            Section("亮度快捷键") {
+                Picker("调节目标", selection: $target) {
+                    ForEach(BrightnessTarget.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                if target == .focus {
+                    if !trusted {
+                        HStack {
+                            Text("读取其他应用的焦点窗口需要辅助功能权限。")
+                            Spacer()
+                            Button("请求授权…") { WindowAccess.requestAccess() }
+                        }
+                    }
+                    Text("窗口跨屏时选覆盖面积最大的屏幕。无法定位时不调节。")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Text(target == .all ? "每块屏幕按自身亮度调节一次，不重复同步组员。" : "单屏调节沿用已启用的显示器组同步。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            .onChange(of: target, initial: true) { if target == .focus { trusted = WindowAccess.trusted } }
             Section {
-                Text("硬件亮度会同步到已启用背光同步的组员。内建屏已断开时，专用快捷键只打开重连页。")
+                Text("内建屏专用快捷键不随目标切换。内建屏已断开时，只打开重连页。")
                     .font(.callout).foregroundStyle(.secondary)
                 Text("分辨率、HiDPI 和刷新率只调整指针所在屏幕。未确认时自动还原。")
                     .font(.callout).foregroundStyle(.secondary)
@@ -76,6 +97,7 @@ struct ShortcutsPanel: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginStatus = SMAppService.mainApp.status
+            if target == .focus { trusted = WindowAccess.trusted }
             loginError = nil
         }
     }

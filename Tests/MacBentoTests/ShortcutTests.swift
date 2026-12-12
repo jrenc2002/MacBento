@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 模拟多屏桌面、收藏、刷新率、背光读写、Carbon 键码与系统快捷键记录。
- * [OUTPUT]: 验证指针屏模式选择、全体显示器睡眠意图、内建屏选取、背光连按合并与旧绑定兼容性。
+ * [OUTPUT]: 验证亮度选屏与焦点查询时机、指针屏模式、显示器睡眠、背光连按合并与旧绑定兼容性。
  * [POS]: 隔离验证快捷键规则，测试期间不注册全局事件或修改登录项。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -95,15 +95,38 @@ final class ShortcutTests: XCTestCase {
                            current: mode, modes: [mode])
     }
 
-    @MainActor
     func testDedicatedPanelHotkeysNeverFallBackToExternalDisplays() {
         let other = screen(3, builtIn: false)
         let displays = [other, screen(1, builtIn: true)]
-        XCTAssertEqual(BacklightKeys.target(.panelDown, screens: displays, pointer: 3)?.id, 1)
-        XCTAssertEqual(BacklightKeys.target(.backlightUp, screens: displays, pointer: 3)?.id, 3)
-        XCTAssertNil(BacklightKeys.target(.backlightUp, screens: displays, pointer: nil))
-        XCTAssertNil(BacklightKeys.target(.panelUp, screens: [other], pointer: 3))
-        XCTAssertNil(BacklightKeys.target(.dimmer, screens: displays, pointer: 3))
+        func select(_ action: ShortcutAction, _ policy: BrightnessTarget,
+                    _ screens: [DisplayInfo], pointer: CGDirectDisplayID? = 3) -> [CGDirectDisplayID] {
+            policy.select(action, screens: screens, pointer: pointer, focus: {
+                XCTFail("不应读取焦点"); return nil
+            }, bounds: { _ in XCTFail("不应读取屏幕位置"); return .zero }).map(\.id)
+        }
+        for policy in BrightnessTarget.allCases {
+            XCTAssertEqual(select(.panelDown, policy, displays), [1])
+            XCTAssertEqual(select(.panelUp, policy, [other]), [])
+            XCTAssertEqual(select(.toggleHiDPI, policy, displays), [])
+        }
+        XCTAssertEqual(select(.backlightUp, .pointer, displays), [3])
+        XCTAssertEqual(select(.backlightUp, .pointer, displays, pointer: nil), [])
+        XCTAssertEqual(select(.dimmer, .main, displays, pointer: 1), [3])
+        XCTAssertEqual(select(.brighter, .all, displays), [3, 1])
+        XCTAssertEqual(select(.dimmer, .focus, [other]), [3])
+    }
+
+    func testBrightnessFollowsLargestFocusedOverlapWithoutGuessing() {
+        let screens = [screen(1, builtIn: true), screen(3, builtIn: false)]
+        func select(_ frame: CGRect?) -> [CGDirectDisplayID] {
+            BrightnessTarget.focus.select(.backlightDown, screens: screens, pointer: 1,
+                                          focus: { frame }, bounds: { id in
+                CGRect(x: id == 1 ? 0 : -1600, y: 0, width: 1600, height: 900)
+            }).map(\.id)
+        }
+        XCTAssertEqual(select(CGRect(x: -520, y: 10, width: 800, height: 600)), [3])
+        XCTAssertEqual(select(CGRect(x: 7000, y: 0, width: 800, height: 600)), [])
+        XCTAssertEqual(select(nil), [])
     }
 
     @MainActor

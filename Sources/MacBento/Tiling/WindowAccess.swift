@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 分屏控制器指定进程和目标。WindowTile 校验矩形。辅助功能提供窗口身份和状态。
- * [OUTPUT]: WindowAccess 只操作指定窗口。按主屏左上角的全局点坐标回读结果，失败时尝试还原。
- * [POS]: Tiling 的系统边界。只有明确请求授权才提示用户。WindowPlacement 独立验证跨屏和还原流程。
+ * [INPUT]: 快捷键与分屏控制器指定进程。辅助功能提供窗口身份、状态和全局点坐标。
+ * [OUTPUT]: focusedFrame 只读焦点矩形。分屏通过 WindowPlacement 调整指定窗口，失败时尝试还原。
+ * [POS]: Tiling 的系统边界。只读选屏允许全屏窗口。只有明确请求授权才提示用户。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import ApplicationServices
@@ -105,8 +105,14 @@ struct WindowPlacement {
 // MARK: - 只向选定应用和窗口发送请求，不更改整个进程的辅助功能超时。
 @MainActor
 final class WindowAccess {
+    enum Purpose {
+        case tiling, displaySelection
+
+        // 快捷键只查一次焦点，再批量读取一次窗口属性。每次最多等 20 毫秒。
+        var timeout: Float { self == .tiling ? 0.25 : 0.02 }
+    }
+
     private let window: AXUIElement
-    private static let timeout: Float = 0.25
     private static let attributes = [
         kAXRoleAttribute, kAXSubroleAttribute, kAXMinimizedAttribute, "AXFullScreen",
         kAXPositionAttribute, kAXSizeAttribute
@@ -122,14 +128,23 @@ final class WindowAccess {
     }
 
     static func focused(pid: pid_t) throws -> WindowAccess {
-        guard trusted else { throw WindowAccessError.permission }
+        try WindowAccess(window: lookup(pid: pid, for: .tiling))
+    }
+
+    static func focusedFrame(pid: pid_t) -> CGRect? {
+        guard let element = try? lookup(pid: pid, for: .displaySelection) else { return nil }
+        return try? readFrame(element, for: .displaySelection)
+    }
+
+    private static func lookup(pid: pid_t, for purpose: Purpose) throws -> AXUIElement {
         guard pid > 0 else { throw WindowAccessError.missing }
+        guard trusted else { throw WindowAccessError.permission }
         let app = AXUIElementCreateApplication(pid)
-        try WindowAccessError.check(AXUIElementSetMessagingTimeout(app, timeout))
+        try WindowAccessError.check(AXUIElementSetMessagingTimeout(app, purpose.timeout))
         var value: CFTypeRef?
         var status = AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value)
-        // 工具页获得焦点时，上一应用仍可能提供主窗口。
-        if status == .noValue || status == .attributeUnsupported {
+        // 分屏允许操作上一应用的主窗口。快捷键缺少焦点时交由上层回退选屏。
+        if purpose == .tiling, status == .noValue || status == .attributeUnsupported {
             status = AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &value)
         }
         try WindowAccessError.check(status)
@@ -138,22 +153,24 @@ final class WindowAccess {
         var owner: pid_t = 0
         try WindowAccessError.check(AXUIElementGetPid(element, &owner))
         guard owner == pid else { throw WindowAccessError.missing }
-        try WindowAccessError.check(AXUIElementSetMessagingTimeout(element, timeout))
-        return WindowAccess(window: element)
+        try WindowAccessError.check(AXUIElementSetMessagingTimeout(element, purpose.timeout))
+        return element
     }
 
     func isSameWindow(as other: WindowAccess) -> Bool { CFEqual(window, other.window) }
 
-    func frame() throws -> CGRect {
+    func frame() throws -> CGRect { try Self.readFrame(window, for: .tiling) }
+
+    private static func readFrame(_ window: AXUIElement, for purpose: Purpose) throws -> CGRect {
         var values: CFArray?
         try WindowAccessError.check(AXUIElementCopyMultipleAttributeValues(
             window, Self.attributes as CFArray, [], &values
         ))
         guard let values else { throw WindowAccessError.missing }
-        return try Self.decode(values as [AnyObject])
+        return try decode(values as [AnyObject], for: purpose)
     }
 
-    static func decode(_ values: [AnyObject]) throws -> CGRect {
+    static func decode(_ values: [AnyObject], for purpose: Purpose = .tiling) throws -> CGRect {
         guard values.count == attributes.count else { throw WindowAccessError.unsupported }
         // 系统允许部分属性缺失。只忽略可选状态的缺项，通信失败仍应终止。
         for item in values where CFGetTypeID(item) == AXValueGetTypeID() {
@@ -165,11 +182,11 @@ final class WindowAccess {
             }
         }
         guard values[0] as? String == kAXWindowRole else { throw WindowAccessError.unsupported }
-        if let subrole = values[1] as? String, subrole != kAXStandardWindowSubrole {
+        if purpose == .tiling, let subrole = values[1] as? String, subrole != kAXStandardWindowSubrole {
             throw WindowAccessError.unsupported
         }
         if values[2] as? Bool == true { throw WindowAccessError.minimized }
-        if values[3] as? Bool == true { throw WindowAccessError.fullScreen }
+        if purpose == .tiling, values[3] as? Bool == true { throw WindowAccessError.fullScreen }
         var result = CGRect.zero
         guard CFGetTypeID(values[4]) == AXValueGetTypeID(), CFGetTypeID(values[5]) == AXValueGetTypeID(),
               AXValueGetValue(values[4] as! AXValue, .cgPoint, &result.origin),

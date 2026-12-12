@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 给出当前屏、分组和模式试用器。硬件操作复用 DisplayHardware 的串行队列。
- * [OUTPUT]: 先写来源屏，再同步在线目标。逐屏通知背光变化。硬件失败按屏收集，临时色彩只传递本次修改的通道。
+ * [OUTPUT]: 单屏操作先写来源屏，再同步在线目标。全屏快捷键按屏独立写入，避免重复调整组员。
  * [POS]: 限于本应用界面和亮度快捷键。脚本、系统与其他应用的写入不会触发连锁操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -32,7 +32,8 @@ extension Workspace {
         }
     }
 
-    func setLevel(_ level: Double, feature: DDCFeature, on id: CGDirectDisplayID) async throws {
+    func setLevel(_ level: Double, feature: DDCFeature, on id: CGDirectDisplayID,
+                  synchronize: Bool = true) async throws {
         let control: DisplayGroup.Control
         switch feature {
         case .brightness: control = .backlight
@@ -40,7 +41,7 @@ extension Workspace {
         case .volume: control = .volume
         default: throw HardwareError.unsupported
         }
-        let targets = members(for: id, control: control)
+        let targets = synchronize ? members(for: id, control: control) : screens.filter { $0.id == id }
         guard !targets.isEmpty else { throw HardwareError.noDevice }
         var failures = [String]()
         for display in targets {

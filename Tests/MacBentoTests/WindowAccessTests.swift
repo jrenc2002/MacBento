@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 合成辅助功能属性与内存窗口。可模拟跨屏限宽、只读属性和写入中断。
- * [OUTPUT]: 验证全局点坐标、窗口资格、最小尺寸、补写和失败还原。全程不接触真实桌面。
- * [POS]: Tiling 系统边界的离线测试。与界面和目标屏选择解耦。
+ * [OUTPUT]: 验证全屏窗口的只读选屏、分屏写入资格、最小尺寸、补写和失败还原。
+ * [POS]: Tiling 系统边界的离线测试。在内存中按窗口交叠面积选屏，不访问真实桌面。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import ApplicationServices
@@ -62,6 +62,29 @@ final class WindowAccessTests: XCTestCase {
         }
         XCTAssertThrowsError(try WindowAccess.decode([]))
         XCTAssertThrowsError(try WindowAccess.decode(attributes(.zero)))
+    }
+
+    @MainActor func testFullScreenReadOnlySelectionAllowsNoTiling() async throws {
+        let screens = [CGRect(x: 0, y: 0, width: 1440, height: 900),
+                       CGRect(x: -1600, y: -150, width: 1600, height: 900)]
+        var values = try attributes(screens[1])
+        values[3] = NSNumber(value: true)
+        let frame = try WindowAccess.decode(values, for: .displaySelection)
+        XCTAssertEqual(WindowTile.containing(frame, in: screens), 1)
+        XCTAssertThrowsError(try WindowAccess.decode(values))
+    }
+
+    @MainActor func testFocusedDialogSelectsLargestOverlapButRejectsMinimized() async throws {
+        let screens = [CGRect(x: 0, y: 0, width: 1440, height: 900),
+                       CGRect(x: 1440, y: 0, width: 1440, height: 900)]
+        var values = try attributes(CGRect(x: 1240, y: 90, width: 800, height: 500))
+        values[1] = kAXDialogSubrole as NSString
+        let frame = try WindowAccess.decode(values, for: .displaySelection)
+        XCTAssertEqual(WindowTile.containing(frame, in: screens), 1)
+        XCTAssertThrowsError(try WindowAccess.decode(values))
+        values[2] = NSNumber(value: true)
+        XCTAssertThrowsError(try WindowAccess.decode(values, for: .displaySelection))
+        XCTAssertNil(WindowAccess.focusedFrame(pid: 0))
     }
 
     @MainActor func testNoWritesForInvalidTargetOrRounding() async throws {

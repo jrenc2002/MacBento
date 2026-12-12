@@ -3,7 +3,7 @@
 
 - WindowTileTests.swift 验证负坐标、半屏和三等分余数、跨屏比例、间距与离屏保护。
 - WindowHistoryTests.swift 验证连续分屏、手动移动、窗口隔离与历史容量。
-- WindowAccessTests.swift 以模拟窗口验证全局点坐标、可写性、跨屏限宽、最小尺寸、回读和失败还原。
+- WindowAccessTests.swift 用模拟窗口验证全屏只读、焦点选屏、可写性、跨屏限宽、最小尺寸、回读和失败还原。
 - LauncherTests.swift 以临时应用包验证扫描范围、去重、拼音排序、收藏和按键选择。
 - PixelTests.swift 验证 HEX、RGB、HSL 换算、异常输入、八位量化及最近颜色去重。
 - PowerTests.swift 验证内建电池筛选、容量换算、充放电估时与缺测显示。
@@ -41,7 +41,7 @@
 - ScalingDraftTests.swift 验证草稿隔离、确认快照、冲突下的只读预览、授权返回顺序和移除后保留编辑内容。
 - ScalingInstallationTests.swift 在临时目录内核对创建、更新、移除和冲突保护。全程不执行管理员授权。
 
-- ShortcutTests.swift 验证指针屏收藏与模式选择、显示器睡眠请求、内建屏选取、背光连按和旧按键存档。
+- ShortcutTests.swift 验证四种亮度目标、焦点读取时机、指针屏模式、显示器睡眠、内建屏优先、背光连按和旧按键存档。
 
 - LidPolicyTests.swift 模拟合盖、开盖和外屏插拔，验证单屏睡眠、内屏恢复与失败重试。
 - AdvancedTests.swift 核对铰链与电源标志冲突、摄像头模式和设备分类。分别启用外屏合盖与独立内屏睡眠的只读实测。

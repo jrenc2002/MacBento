@@ -75,7 +75,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 画中画与串流 / Picture in picture | 选择屏幕、窗口或同屏窗口组。每路可独立裁剪、逐像素映射、整数缩放、调色、旋转、翻转或加载三维色表。浮窗可置顶、锁定或穿透。 | Choose a display, a window or a group of windows on one display. Crop, map pixels 1:1, scale by integers, adjust colors, rotate, flip or apply a 3D LUT per output. Float, lock or pass clicks through a window. |
 | 声音 / Audio | 切换默认输出。为各设备配置音量、静音、均衡器、声道和动态调节。 | Choose the default output and configure volume, mute, EQ, channels and dynamics for each device. |
 | 局域网设备 / Network | 支持 Yamaha Extended Control v1 主区和 Philips JointSpace v1。可配对兼容的 LG webOS 和三星 Tizen 电视。 | Control Yamaha Extended Control v1 main zones and Philips JointSpace v1 TVs. Pair compatible LG webOS and Samsung Tizen TVs. |
-| 快捷键与启动 / Shortcuts | 为内建屏或指针所在屏幕设置硬件亮度快捷键。软件调光可单独设置。 | Assign hardware brightness keys to the built-in display or the display under the pointer. Bind software dimming separately. |
+| 快捷键与启动 / Shortcuts | 硬件和软件亮度键可跟随鼠标、焦点窗口、主屏或所有可用屏幕。保留内屏专用键。 | Target the pointer display, focused window, main display or all available displays with hardware or software brightness keys. Dedicated internal display keys remain separate. |
 
 ### 快速操作 / Quick actions
 
@@ -106,6 +106,12 @@ Capture starts only on request. Optional delays are 3, 5 or 10 seconds. PNG scre
 打开快速启动时才扫描本机应用目录。仅收藏标识会保存。图片识别只在本机运行。只有点击粘贴或复制才会读写剪贴板。电池详情随系统通知更新，离开后停止监听。
 
 The launcher scans application directories only when opened or refreshed. Only favorite identifiers persist. Image recognition runs on the Mac. The text tool accesses the clipboard only on explicit paste or copy. The battery panel subscribes to system notifications only while visible.
+
+**亮度快捷键 / Brightness shortcuts**
+
+在“快捷键与启动”选择调节目标。默认跟随鼠标。焦点模式仅在多屏按键时查询窗口。读取其他应用窗口需要辅助功能权限。跨屏时选覆盖面积最大的屏幕。无法定位时不调节。选择所有屏幕时，按各自亮度调整一次。选择单屏时沿用显示器组同步。分辨率、刷新率和 HiDPI 快捷键仍跟随鼠标。
+
+Choose a brightness target in Shortcuts. The default follows the pointer. With multiple displays, focus mode queries the window only on a key press. Other apps’ windows require Accessibility access. The largest overlap wins. Missing focus leaves all displays unchanged. All-display mode adjusts each display once from its own level. Single-display operations keep group synchronization. Resolution, refresh rate and HiDPI keys still follow the pointer.
 
 **快速分屏 / Quick tiling**
 

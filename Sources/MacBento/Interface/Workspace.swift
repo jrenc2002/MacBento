@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。ScreenShortcut 按指针选屏。
+ * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。亮度按偏好选屏，模式跟随指针。
  * [OUTPUT]: Workspace 按实际后台任务决定启动时机。区分活动桌面和缺席的内建屏，路由设备、窗口和工具快捷键。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -110,33 +110,69 @@ final class Workspace: ObservableObject {
         return screen?.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
     }
 
-    private func changeBacklight(_ action: ShortcutAction) {
+    // MARK: - 只在按亮度键时读取焦点。分辨率、刷新率和 HiDPI 仍由鼠标位置决定。
+    private func focusedFrame() -> CGRect? {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        if app.processIdentifier == getpid() {
+            guard let window = NSApp.keyWindow, let top = NSScreen.screens.first?.frame.maxY else { return nil }
+            return WindowTile.topDown(window.frame, primaryTop: top)
+        }
+        return WindowAccess.focusedFrame(pid: app.processIdentifier)
+    }
+
+    private func changeBrightness(_ action: ShortcutAction) {
+        let target = UserDefaults.standard.string(forKey: BrightnessTarget.key)
+            .flatMap(BrightnessTarget.init(rawValue:)) ?? .pointer
+        let displays = target.select(action, screens: screens, pointer: pointerScreen,
+                                     focus: focusedFrame, bounds: CGDisplayBounds)
+        let dedicated = action == .panelUp || action == .panelDown
         let feedback = ShortcutController.shared
-        guard let display = BacklightKeys.target(action, screens: screens, pointer: pointerScreen) else {
-            if (action == .panelUp || action == .panelDown), let missingPanel {
-                page = .screen(missingPanel.target.id)
-                openWindow?()
-            }
-            feedback.showFeedback(symbol: "display", title: "目标屏幕不可用", value: nil)
+        guard !displays.isEmpty else {
+            if dedicated, let missingPanel { show(.screen(missingPanel.target.id)) }
+            let message = target == .focus && !dedicated ? "未能定位焦点窗口" : "目标屏幕不可用"
+            feedback.showFeedback(symbol: "display", title: message, value: nil)
             return
         }
+        let synchronize = dedicated || target != .all
         Task {
-            do {
-                let up = action == .backlightUp || action == .panelUp
-                let level = try await backlightKeys.adjust(display, up: up) {
-                    try await DisplayHardware.brightness(for: display.id)
-                } write: { next in
-                    guard screens.contains(where: { $0.id == display.id && $0.uuid == display.uuid }) else {
-                        throw HardwareError.noDevice
+            var results = [(String, Double)]()
+            var failure: String?
+            for display in displays {
+                do {
+                    if let level = try await adjustBrightness(action, on: display, synchronize: synchronize) {
+                        results.append((display.name, level))
                     }
-                    try await setLevel(next, feature: .brightness, on: display.id)
-                }
-                if let level {
-                    feedback.showFeedback(symbol: "sun.max.fill", title: display.name, value: level)
-                }
-            } catch {
-                feedback.showFeedback(symbol: "exclamationmark.triangle", title: error.localizedDescription, value: nil)
+                } catch { failure = error.localizedDescription }
             }
+            if displays.count > 1, !results.isEmpty {
+                feedback.showFeedback(symbol: "sun.max.fill", title: "已调节 \(results.count) 块屏幕", value: nil)
+            } else if let result = results.first {
+                feedback.showFeedback(symbol: "sun.max.fill", title: result.0, value: result.1)
+            } else if let failure {
+                feedback.showFeedback(symbol: "exclamationmark.triangle", title: failure, value: nil)
+            }
+        }
+    }
+
+    private func adjustBrightness(_ action: ShortcutAction, on display: DisplayInfo,
+                                  synchronize: Bool) async throws -> Double? {
+        guard DisplayCatalog.identity(display.id) == display.uuid else { throw HardwareError.noDevice }
+        if action == .brighter || action == .dimmer {
+            let color = ColorController.shared
+            let old = color.brightness(for: display.id)
+            let next = min(1, max(0, old + (action == .brighter ? 0.0625 : -0.0625)))
+            if synchronize { dim(display, to: next) }
+            else { color.setBrightness(next, for: display.id) }
+            return color.brightness(for: display.id)
+        }
+        let up = action == .backlightUp || action == .panelUp
+        return try await backlightKeys.adjust(display, up: up) {
+            try await DisplayHardware.brightness(for: display.id)
+        } write: { next in
+            guard screens.contains(where: { $0.id == display.id && $0.uuid == display.uuid }) else {
+                throw HardwareError.noDevice
+            }
+            try await setLevel(next, feature: .brightness, on: display.id, synchronize: synchronize)
         }
     }
 
@@ -191,18 +227,11 @@ final class Workspace: ObservableObject {
             else { audio.adjustVolume(by: action == .volumeUp ? 0.0625 : -0.0625) }
             shortcuts.showFeedback(symbol: audio.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill",
                                    title: audio.warning ?? audio.outputName, value: audio.volume)
-        case .panelUp, .panelDown, .backlightUp, .backlightDown:
-            changeBacklight(action)
+        case .panelUp, .panelDown, .backlightUp, .backlightDown, .brighter, .dimmer:
+            changeBrightness(action)
         case .largerText, .moreSpace, .previousFavorite, .nextFavorite, .toggleHiDPI,
              .refreshRateUp, .refreshRateDown, .sleepDisplays:
             changeScreen(action)
-        case .brighter, .dimmer:
-            let id = pointerScreen
-            guard let display = screens.first(where: { $0.id == id }) ?? screens.first else { return }
-            let old = ColorController.shared.brightness(for: display.id)
-            let value = min(1, max(0, old + (action == .brighter ? 0.0625 : -0.0625)))
-            dim(display, to: value)
-            shortcuts.showFeedback(symbol: "sun.max.fill", title: display.name, value: value)
         default:
             if let capture = action.captureAction {
                 closePopover?()

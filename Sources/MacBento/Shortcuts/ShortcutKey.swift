@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 用稳定名称保存设备、分屏与工具动作。ShortcutKey 将录入结果转换为系统热键。
+ * [OUTPUT]: ShortcutAction 区分固定内屏与可选亮度目标，稳定名称映射分屏与工具动作。ShortcutKey 转换系统热键。
  * [POS]: Shortcuts 的值类型边界。物理组合决定冲突，界面文字只用于显示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,8 +26,8 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     var title: String {
         switch self {
-        case .backlightUp: "提高指针所在屏幕的硬件亮度"
-        case .backlightDown: "降低指针所在屏幕的硬件亮度"
+        case .backlightUp: "提高硬件亮度"
+        case .backlightDown: "降低硬件亮度"
         case .panelUp: "提高内建屏硬件亮度"
         case .panelDown: "降低内建屏硬件亮度"
         case .brighter: "提高软件亮度"
