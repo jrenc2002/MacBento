@@ -3,6 +3,8 @@
 
 - WindowTileTests.swift 验证负坐标、半屏和三等分余数、跨屏比例、间距与离屏保护。
 - WindowAccessTests.swift 以模拟窗口验证全局点坐标、可写性、跨屏限宽、最小尺寸、回读和失败还原。
+- LauncherTests.swift 以临时应用包验证扫描范围、去重、拼音排序、收藏和按键选择。
+- PixelTests.swift 验证 HEX、RGB、HSL 换算、异常输入、八位量化及最近颜色去重。
 
 - DisplayModeTests.swift 验证分辨率分组、当前项保留、横竖比例、尺寸搜索与收藏组合筛选。
 - MenuTests.swift 验证工具搜索和合盖选屏。用离屏 AppKit 控件核对断开、对齐、手动音量和缺测状态。
