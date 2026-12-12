@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 通过 AdvancedDisplayAPI 读取设备类别和系统 EDID。用 EDIDRecord 校验产品名来源。
+ * [INPUT]: 通过 AdvancedDisplayAPI 读取设备类别和系统 EDID。用 EDIDRecord 校验产品名。只有内屏缺少 EDID 时查询系统产品名。
  * [OUTPUT]: DisplayRequest 取条件交集。产品名筛选只用于查询。写入仍要求唯一桌面。
  * [POS]: 按需采集镜像、坐标与识别数据。前后核对设备身份，防止复用编号时选错屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -20,7 +20,11 @@ final class CommandDisplay {
     @MainActor lazy var bounds: CGRect? = readOnline { CGDisplayBounds($0) }
     @MainActor lazy var systemEDID: Data? = readOnline { AdvancedDisplayAPI.systemEDID($0) }
     @MainActor lazy var productName: String? = {
-        guard desktop != nil, let bytes = systemEDID, let record = try? EDIDRecord(bytes),
+        guard desktop != nil else { return nil }
+        guard let bytes = systemEDID else {
+            return builtIn ? readOnline { AdvancedDisplayAPI.panelProductName($0) } : nil
+        }
+        guard let record = try? EDIDRecord(bytes),
               record.problems.isEmpty, record.vendor == hardware.vendor,
               record.product == hardware.product, record.serial == hardware.serial else { return nil }
         return record.name

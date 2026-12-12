@@ -98,9 +98,9 @@ enum DisplayCommand {
       set TARGET -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz
       get [TARGET] -hdr -rotation -identifier=name
       get [TARGET] -placement -main -mirror       位置、主屏与镜像组 / Placement, main and mirror status
-      get [TARGET] -identifier=productName       显示器自报名称 / EDID product name
-      get -productName=NAME -name                按产品名选屏 / Exact EDID name
-      get -productNameLike=TEXT -name            按部分产品名选屏 / Partial EDID name
+      get [TARGET] -identifier=productName       显示器产品名称 / Display product name
+      get -productName=NAME -name                按产品名选屏 / Exact product name
+      get -productNameLike=TEXT -name            按部分产品名选屏 / Partial product name
       get [TARGET] -edrHeadroom -potentialEDRHeadroom
       get [TARGET] -colorProfileURL | -xdrPreset | -xdrPresetList
       get -installedColorProfileURLs

@@ -5,7 +5,7 @@
 - LidCommand.swift 从同一份合盖快照输出角度、判定结果及电源标志。缺测时保留未知，不推断开盖。
 - DisplayCommand.swift 帮助区分系统名称和产品名。主屏当前模式只读一次，跳过桌面枚举。混合查询、组合筛选和写入保留完整选屏。
 - ScalingCommand.swift 用 ScalingTarget 查询直连屏。复用 ScalingAudit 输出已安装尺寸的可用性。指定草稿时只导出 XML。
-- DisplayRequest.swift 按系统名称、类型和硬件条件取交集。只读产品名来自校验过的系统 EDID。坐标、镜像与睡眠按需核对在线身份。写入要求唯一桌面。
+- DisplayRequest.swift 按系统名称、类型和硬件条件取交集。优先采用校验过的系统 EDID。内屏缺少 EDID 时查询系统记录的产品名。坐标、镜像与睡眠按需核对在线身份。写入要求唯一桌面。
 - ModeCommand.swift 命令行指定尺寸、HiDPI 或刷新率。系统快捷指令按完整模式匹配。核对身份与读回后才更新已启用的保护项。读回不符时复用原模式对象。
 - DisplayLevel.swift 将 min、max 和 offset 转换为硬件比例，按量程起点区分绝对值和增量。
 - DisplayProperty.swift 用 ModeMetric 统一模式输出。区分镜像组成员、主屏和布局坐标。按需读取产品名、色彩、背光、HDR、DDC 和 EDID。查询余量不点亮测试像素。

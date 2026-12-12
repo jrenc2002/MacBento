@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 DisplayCatalog 身份和 LidReading 盖子位置。通过 CoreGraphics、CoreDisplay、MonitorPanel 和 SkyLight 查询及配置。
- * [OUTPUT]: 提供虚拟设备判定、系统 EDID、设备路径、按编号定位桌面、能力快照、配置读写和内建屏恢复。
+ * [OUTPUT]: 提供虚拟设备判定、内屏产品名、系统 EDID、设备路径、按编号定位桌面、能力快照、配置读写和内建屏恢复。
  * [POS]: Advanced 的系统边界。DisplayTrial 只保留设备身份与设置值，不持有易过期的系统对象。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -194,6 +194,29 @@ enum AdvancedDisplayAPI {
         }
         if let flag = info["kCGDisplayIsVirtualDevice"] as? Bool { return flag }
         return isPhysicalDisplay(info) ? false : nil
+    }
+
+    // MARK: - 部分内屏没有 EDID。产品名与 NSScreen 的本地化桌面名称不同。
+    static func panelProductName(_ id: CGDirectDisplayID) -> String? {
+        guard CGDisplayIsBuiltin(id) == 1, DisplayCatalog.isOnline(id),
+              let info = copyInfo?(id)?.takeRetainedValue() as? [String: Any] else { return nil }
+        return productLabel(info["DisplayProductName"])
+    }
+
+    nonisolated static func productLabel(_ value: Any?) -> String? {
+        func valid(_ text: String?) -> String? {
+            guard let text, !text.isEmpty, text.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+            let name = text.trimmingCharacters(in: .whitespaces)
+            return name.isEmpty ? nil : name
+        }
+        if let text = value as? String { return valid(text) }
+        guard let names = value as? [String: String] else { return nil }
+        // 脚本的选屏条件应独立于系统语言。无英文时仅接受唯一名称。
+        for locale in ["en_US", "en-US", "en"] {
+            if let name = valid(names[locale]) { return name }
+        }
+        let unique = Set(names.values.compactMap(valid))
+        return unique.count == 1 ? unique.first : nil
     }
 
     static func systemEDID(_ id: CGDirectDisplayID) -> Data? {

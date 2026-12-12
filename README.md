@@ -384,9 +384,9 @@ Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to l
 
 `list_displays` · `list_modes` · `get_hardware` · `get_edid`
 
-`-mirror` 查询屏幕是否加入镜像组。`-placement` 给出全局坐标。`get -identifier=productName` 读取显示器自报的名称。识别数据缺失时不会用系统名称补齐。`-productName` 和 `-productNameLike` 仅用于查询。
+`-mirror` 查询屏幕是否加入镜像组。`-placement` 给出全局坐标。`get -identifier=productName` 读取显示器产品名。内屏缺少识别数据时，读取系统记录的产品名。该名称与桌面名称分开。`-productName` 和 `-productNameLike` 仅用于查询。
 
-`-mirror` reports mirror group membership. `-placement` returns global coordinates. `get -identifier=productName` returns the name from the display’s identification data without substituting the system name. The exact and partial filters `-productName` and `-productNameLike` are read-only.
+`-mirror` reports mirror group membership. `-placement` returns global coordinates. `get -identifier=productName` reads the display product name. For an internal panel without EDID, it queries the system product label separately from the desktop name. The exact and partial filters `-productName` and `-productNameLike` are read-only.
 
 内屏在线时，用 `get -builtIn=on -connected -asleep` 区分连接和睡眠。`on,on` 表示仍连接、已睡眠。已断开的屏幕没有睡眠读数。此命令不会唤醒屏幕。
 

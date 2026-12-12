@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 模拟桌面、系统识别数据、镜像标志和布局坐标。
+ * [INPUT]: 模拟桌面、内屏产品名词典、系统识别数据、镜像标志和布局坐标。
  * [OUTPUT]: 验证产品名与系统名称分开匹配。核对镜像组查询、坐标格式和只读约束。
  * [POS]: 命令行选屏回归。只用内存样本，不访问真实屏幕或显示通道。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -93,6 +93,18 @@ final class DisplaySelectionTests: XCTestCase {
                 XCTAssertEqual(error, .unsupported)
             }
         }
+    }
+
+    func testPanelProductLabelIsStableAcrossSystemLanguages() {
+        let translations = ["zh_CN": "彩色LCD", "en_GB": "Colour LCD", "en_US": "Color LCD"]
+        XCTAssertEqual(AdvancedDisplayAPI.productLabel(translations), "Color LCD")
+        XCTAssertEqual(AdvancedDisplayAPI.productLabel(["en-US": " Color LCD "]), "Color LCD")
+        XCTAssertEqual(AdvancedDisplayAPI.productLabel(["zh_CN": "内屏", "zh_TW": "内屏"]), "内屏")
+        XCTAssertEqual(AdvancedDisplayAPI.productLabel("Display"), "Display")
+        XCTAssertNil(AdvancedDisplayAPI.productLabel(["fr": "A", "de": "B"]))
+        XCTAssertNil(AdvancedDisplayAPI.productLabel(["en_US": "Panel\nOther"]))
+        XCTAssertNil(AdvancedDisplayAPI.productLabel(["en": "  "]))
+        XCTAssertNil(AdvancedDisplayAPI.productLabel(nil))
     }
 
     @MainActor

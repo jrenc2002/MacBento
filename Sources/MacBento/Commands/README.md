@@ -151,17 +151,17 @@ Use single or double hyphens. Each matching display must satisfy all supplied se
 | `-displayID=3` 或 / or `-UUID=…` | 系统编号或 UUID / System ID or UUID |
 | `-name="Desk Monitor"`, `-originalName=…` | 系统显示名称完全匹配 / Exact macOS display name |
 | `-nameLike=desk`, `-originalNameLike=…`, `-n=desk` | 系统显示名称包含此文本，忽略大小写 / Case-insensitive substring of the macOS name |
-| `-productName="Studio 27"` | 仅限 `get`，完全匹配显示器自报的产品名 / Exact product name from EDID, `get` only |
-| `-productNameLike=studio` | 仅限 `get`，产品名包含此文本，忽略大小写 / Case-insensitive substring of the EDID name, `get` only |
+| `-productName="Studio 27"` | 仅限 `get`，完全匹配显示器产品名 / Exact display product name, `get` only |
+| `-productNameLike=studio` | 仅限 `get`，产品名包含此文本，忽略大小写 / Case-insensitive substring of the product name, `get` only |
 
 类型未知的屏幕不匹配 `-type`。目前只筛选屏幕记录。未连接的虚拟屏定义和显示组不参与匹配。
 Unknown device types do not match `-type`. Only display records are supported. Unconnected virtual definitions and display groups are excluded.
 
-产品名取自系统保存的显示器识别数据（EDID）。只读取活动桌面的记录。
+只查询活动桌面。产品名优先取自系统保存的显示器识别数据（EDID）。内屏缺少 EDID 时，读取系统的 `DisplayProductName`。优先使用美式英文，避免系统语言影响脚本。没有英文时仅接受唯一名称。
 若记录校验失败、身份不符或没有产品名，产品名筛选会跳过这台屏幕。直接查询该字段会报错。
 多个桌面可以同名。用 `-displayID` 或 `-UUID` 进一步筛选。
 
-The product name comes from the system’s display identification data (EDID) for active desktops.
+For active desktops the product name comes from display identification data (EDID). For an internal panel without EDID, MacBento uses the system’s `DisplayProductName`. It prefers US English to keep selectors stable across system languages. Without English it accepts a single unambiguous name.
 Product name selectors skip displays with an invalid record, mismatched identity or missing product name. Reading that field directly returns an error in those cases.
 Names can match several desktops. Add `-displayID` or `-UUID` to narrow the selection.
 
@@ -184,7 +184,7 @@ Names can match several desktops. Add `-displayID` or `-UUID` to narrow the sele
 | `edrHeadroom`, `potentialEDRHeadroom` | 当前与理论最大余量，以标准白色为 1。只读取系统值 / Current and potential headroom relative to SDR white. Passive read only. |
 | `asleep` | 在线屏幕的睡眠状态。已睡眠为 `on`，清醒为 `off`。离线时查询失败。 / Display sleep state. An online display returns `on` while asleep or `off` while awake. Offline queries fail. |
 | `name`, `UUID`, `displayID`, `vendor`, `model`, `serial` | 设备标识。也可用 `get -identifier=name` / Device identifiers. Also accepts `get -identifier=name` |
-| `productName` | 显示器自报名称。也可用 `get -identifier=productName` / EDID name. Also accepts `get -identifier=productName` |
+| `productName` | 显示器产品名。也可用 `get -identifier=productName` / Display product name. Also accepts `get -identifier=productName` |
 | `identifiers` | 逗号分隔的设备对象。`get -identifiers` 列出活动桌面和系统仍能识别的离线内建屏 / Comma-separated objects include active desktops and a missing built-in panel if macOS still identifies it |
 | `displayModeList`, `refreshRateList` | 系统公开的模式或当前尺寸的刷新率 / Available modes or rates at the current size |
 | `colorProfileURL` | 当前色彩配置的文件地址 / File URL of the current color profile |
