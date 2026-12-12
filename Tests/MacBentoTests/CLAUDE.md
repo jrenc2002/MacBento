@@ -26,6 +26,7 @@
 - CaptureTests.swift 验证格式、主屏指针、窗口阴影、无声录屏时限与系统工具栏隔离。覆盖调光遮罩恢复、取消、选区和同名保护。
 
 - ScalePresentationTests.swift 验证默认和原生宽度、放大率方向、估算标记、去重后的档位门槛和按屏偏好。
+- ScaleKeyPreviewTests.swift 以合成桌面验证连续选档方向、候选过期、松键合并、移屏、取消和重复按下。
 - ModeShortcutTests.swift 验证默认和原生尺寸冲突、按屏收藏位、刷新率匹配、空位及手动试用往返。
 - ModeProtectionTests.swift 验证两项保护独立选择、精确像素与刷新率、按屏保存、过期确认、试用回退、设备变化和启动停用。
 - DisplayModeTests.swift 验证生成的横竖屏模式可双向切换。区分摄像头区域，保留密度、搜索与收藏筛选。

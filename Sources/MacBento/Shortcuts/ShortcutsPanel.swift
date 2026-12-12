@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 提供选屏规则。从应用资源核实系统动作清单。
- * [OUTPUT]: ShortcutsPanel 提供苹果快捷指令入口、菜单布局、全局按键、调节步长与启动选项。
+ * [OUTPUT]: ShortcutsPanel 提供苹果快捷指令入口、菜单布局、全局按键、连续选档说明、调节步长与启动选项。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -79,6 +79,8 @@ struct ShortcutsPanel: View {
                 Text("内建屏专用快捷键不随目标切换。内建屏已断开时，只打开重连页。")
                     .font(.callout).foregroundStyle(.secondary)
                 Text("分辨率、HiDPI 和刷新率只调整指针所在屏幕。未确认时自动还原。")
+                    .font(.callout).foregroundStyle(.secondary)
+                Text("按住“连续选档”沿缩放滑块移动。松开约 1 秒后试用最后一档。连按可改选，回到原档不切换。")
                     .font(.callout).foregroundStyle(.secondary)
                 if let error = shortcuts.setupError { warning(error) }
                 TextField("筛选快捷键", text: $search, prompt: Text("搜索动作，如分屏、亮度"))

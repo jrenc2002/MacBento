@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Carbon 注册全局热键，AppKit 只在编辑时接收本地按键。ShortcutKey 判定录入动作和冲突。
- * [OUTPUT]: ShortcutController 判断启动需求，分发已注册动作，保存或清除绑定，向提示窗传递读数与受调节屏幕。
+ * [OUTPUT]: ShortcutController 判断启动需求，分发已注册动作和连续选档的松键事件，保存或清除绑定，向提示窗传递读数与受调节屏幕。
  * [POS]: Shortcuts 的注册边界。替换前先试注册新组合，失败时保留原组合。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,6 +21,7 @@ final class ShortcutController: ObservableObject {
 
     private static let feedbackKey = "shortcuts.feedback"
     private var perform: ((ShortcutAction) -> Void)?
+    private var release: ((ShortcutAction) -> Void)?
     private var eventHandler: EventHandlerRef?
     private var monitor: Any?
     private var hotKeys: [ShortcutAction: EventHotKeyRef] = [:]
@@ -49,11 +50,13 @@ final class ShortcutController: ObservableObject {
         }
     }
 
-    func start(perform: @escaping (ShortcutAction) -> Void) {
+    func start(perform: @escaping (ShortcutAction) -> Void, release: @escaping (ShortcutAction) -> Void) {
         self.perform = perform
+        self.release = release
         guard eventHandler == nil else { return }
-        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
-                                 eventKind: UInt32(kEventHotKeyPressed))
+        var types = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
         let status = InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             var key = EventHotKeyID()
             let result = GetEventParameter(event, EventParamName(kEventParamDirectObject),
@@ -63,9 +66,10 @@ final class ShortcutController: ObservableObject {
                 return OSStatus(eventNotHandledErr)
             }
             let index = Int(key.id)
-            MainActor.assumeIsolated { ShortcutController.shared.receive(index) }
+            let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
+            MainActor.assumeIsolated { ShortcutController.shared.receive(index, released: released) }
             return noErr
-        }, 1, &type, nil, &eventHandler)
+        }, types.count, &types, nil, &eventHandler)
         guard status == noErr else {
             setupError = "系统无法接收快捷键，错误码 \(status)。"
             return
@@ -125,10 +129,14 @@ final class ShortcutController: ObservableObject {
         save()
     }
 
-    private func receive(_ index: Int) {
+    private func receive(_ index: Int, released: Bool) {
         guard ShortcutAction.allCases.indices.contains(index) else { return }
         let action = ShortcutAction.allCases[index]
         guard hotKeys[action] != nil else { return }
+        if released {
+            if action.stepsThroughScale { release?(action) }
+            return
+        }
         // 系统优先发送已注册的组合。录入期间禁止执行对应的屏幕操作。
         if let recording, let key = bindings[action] {
             cancelRecording()

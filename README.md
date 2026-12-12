@@ -338,6 +338,16 @@ Star modes under Overview → Scaling or in the mode browser. Expand 分辨率�
 
 Mode shortcuts target the screen under the pointer. Preview the system default, native or half-native HiDPI resolution. A missing or ambiguous system flag or missing mode leaves the display unchanged. Switch Back alternates between the two modes in the last manually confirmed switch during this launch. It skips a screen whose current mode has changed. Each switch still requires confirmation within 15 seconds.
 
+**连续选档 / Step through scale options**
+
+在“快捷键与启动”搜索“连续选档”。左右两个按键沿当前缩放滑块移动。按住重复选档，经过当前、默认和原生尺寸时短暂停顿。松开约 1 秒后，只试用最后一档。连按可改选，回到原档不切换。移动指针不改变暂选屏幕。在另一屏重新按键会放弃上次选择。
+
+只对独立且唤醒的屏幕生效。屏幕配置、缩放单位、桌面空间或用户会话变化，以及睡眠都会取消暂选。原有的“放大文字”和“增加显示空间”仍直接试用相邻档位。
+
+Search for 连续选档 in Shortcuts and Launch. Bind left and right steps along the current slider. Hold to repeat with a brief pause at the current, default and native sizes. Only the last choice enters trial about one second after release. Tap again to revise or return to the original step to cancel. Moving the pointer keeps the original target. Pressing again on another screen starts over there.
+
+Only awake, independent displays qualify. Display changes, scale unit changes, sleep, Space switches and session changes cancel the pending choice. The existing Larger Text and More Space keys still try the adjacent mode immediately.
+
 **模式保护 / Display mode protection**
 
 在显示器的“概览 → 缩放 → 模式保护”中，分别勾选分辨率或刷新率。两项默认关闭。勾选时保存当前值。通过 MacBento 确认的新模式、命令行和苹果快捷指令的成功切换会更新已勾选项。

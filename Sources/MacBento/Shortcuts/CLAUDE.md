@@ -4,15 +4,16 @@
 - AdjustmentSteps.swift 按总格数换算标准与微调幅度。提供折叠编辑区，保留独立偏好和默认值。
 - BacklightKeys.swift 对手动亮度键按指针、焦点、主屏或全部屏幕选屏。保留内建屏专用键。仅合并同屏、同量程的连续按键。组合亮度须先启用并核实当前位置。
 - ModeSlots.swift 逐屏保存五个模式编号。只允许分配星标模式，取消星标时清空对应位置。
+- ScaleKeyPreview.swift 锁定起始屏幕与单位。长按只步进提示，松键后合并选择。桌面变化、睡眠或用户切换时释放计时和订阅。
 - ScreenShortcut.swift 按系统标志选择默认、原生或半尺寸模式。按指针屏的完整模式匹配编号收藏和上次保留项。可按列表顺序循环收藏。切换 HiDPI 保持桌面尺寸，调刷新率保持渲染尺寸。睡眠针对所有显示器。
 - DisplayEntities.swift 按 UUID 和完整模式构造快捷指令选项。重连后按当前桌面复核。排除身份重复的屏幕。
 - DisplayIntents.swift 硬件亮度和显示模式动作核对单屏身份及写入结果。夜览和原彩显示复用系统色彩命令。写入要求系统验证身份。
 - DeviceIntents.swift 按次读取电量、铰链角度或合盖状态。不启动定时任务和睡眠操作。
 - ShortcutKey.swift 按物理键码放行单按的 F1 至 F20，分开判定录入命令、媒体键和全局组合。比对系统保留项和菜单字符。微调复用原动作的方向和目标。纯文本键只发出打开请求。防休眠键与立即睡眠分开绑定。分辨率和色彩各有五个独立收藏位及循环按键。
-- ShortcutController.swift 启动判断兼容旧版空集合。主线程注册全局快捷键，拒绝重复绑定。仅在录入时监听本地按键。Esc 取消，删除键清除，Tab 返回系统导航。清空最后一项时移除绑定偏好。
+- ShortcutController.swift 启动判断兼容旧版空集合。主线程注册全局快捷键，拒绝重复绑定。只向连续选档动作派发松键。仅在录入时监听本地按键。Esc 取消，删除键清除，Tab 返回系统导航。清空最后一项时移除绑定偏好。
 - FeedbackOptions.swift 独立选择提示屏幕、位置、进度条样式和百分比。受调节屏幕缺失时，退回指针屏。
 - ShortcutFeedback.swift 在所选屏幕的可见区域显示玻璃浮窗。连按时复用，隐藏时释放视图与任务。
-- ShortcutsPanel.swift 嵌入菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口。选择亮度目标和步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
+- ShortcutsPanel.swift 嵌入菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口。说明选档时机，选择亮度目标和步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
 
 [亮度快捷键目标](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/target-displays/)不影响显示模式键。默认沿用鼠标指针。
 [自定义快捷键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/shortcuts/)的录入规则适用于键盘事件。MacBento 不接管系统媒体键，同一组合只绑定一个动作。

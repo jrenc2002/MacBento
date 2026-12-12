@@ -1,5 +1,5 @@
 /**
- * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，模式跟随指针，按屏保存收藏位和保留历史。
+ * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，新按键跟随指针。连续选档锁定起始屏，松键后核实桌面。
  * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。按音量键时读取当前输出。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。纯文本动作只打开页面，不读取剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -39,6 +39,7 @@ final class Workspace: ObservableObject {
     let lidMode: LidModeController
     let backlightChanges = PassthroughSubject<CGDirectDisplayID, Never>()
     private let backlightKeys = BacklightKeys()
+    private let scalePreview = ScaleKeyPreview()
     private var combinedWrites = [String: UUID]()
     private var started = false
     var openWindow: (() -> Void)?
@@ -63,10 +64,12 @@ final class Workspace: ObservableObject {
         }
         modeRecovery.start(bypass: NSEvent.modifierFlags.contains(.option))
         WindowTiler.shared.start()
-        ShortcutController.shared.start { [weak self] in self?.perform($0) }
+        ShortcutController.shared.start(perform: { [weak self] in self?.perform($0) },
+                                        release: { [weak self] in self?.releaseScale($0) })
     }
 
     func refresh() {
+        scalePreview.cancel()
         let previous = missingPanel?.target
         screens = DisplayCatalog.screens()
         if started {
@@ -106,6 +109,7 @@ final class Workspace: ObservableObject {
     }
 
     func restore() {
+        scalePreview.cancel()
         trial.revert()
         restoreBrightness()
     }
@@ -255,6 +259,42 @@ final class Workspace: ObservableObject {
         }
     }
 
+    // MARK: - 按住快捷键只更新提示，松开后再查一次桌面。指针移动不改变已选屏幕。
+    private func stepScale(_ action: ShortcutAction) {
+        let pointer = pointerScreen
+        guard !previewingSettings, let screen = screens.first(where: { $0.id == pointer }) else {
+            scalePreview.cancel()
+            ShortcutController.shared.showFeedback(symbol: "display", title: "当前无法连续选档", value: nil)
+            return
+        }
+        scalePreview.press(action, screen: screen, unit: .load(screen.uuid)) { pick in
+            let title = pick.scale.label(pick.mode)
+            ShortcutController.shared.showFeedback(symbol: "display", title: title, value: nil, displayID: pick.display.id)
+        }
+    }
+
+    private func releaseScale(_ action: ShortcutAction) {
+        scalePreview.release(action) { [weak self] pick in
+            guard let self, !previewingSettings, ShortcutController.shared.recording == nil else { return }
+            let latest = DisplayCatalog.screens()
+            guard let display = pick.target(in: latest, unit: .load(pick.display.uuid)),
+                  ModeRecovery.canApply(display, among: latest) else {
+                ShortcutController.shared.showFeedback(symbol: "display", title: "桌面已变化，已取消选档", value: nil)
+                return
+            }
+            previewMode(pick.mode, on: display)
+        }
+    }
+
+    private func previewMode(_ mode: DisplayMode, on display: DisplayInfo) {
+        show(.screen(display.id))
+        trial.preview(mode, on: display)
+        if trial.pending {
+            let title = mode.sameScale(as: display.current) ? mode.rate : mode.title
+            ShortcutController.shared.showFeedback(symbol: "display", title: title, value: nil, displayID: display.id)
+        }
+    }
+
     private func changeScreen(_ action: ShortcutAction) {
         let shortcuts = ShortcutController.shared
         guard !previewingSettings else {
@@ -264,13 +304,7 @@ final class Workspace: ObservableObject {
         switch ScreenShortcut.resolve(action, screens: screens, pointer: pointerScreen,
                                       favorites: favorites, previous: trial.previous) {
         case let .preview(display, mode):
-            page = .screen(display.id)
-            openWindow?()
-            trial.preview(mode, on: display)
-            if trial.pending {
-                let title = mode.sameScale(as: display.current) ? mode.rate : mode.title
-                shortcuts.showFeedback(symbol: "display", title: title, value: nil, displayID: display.id)
-            }
+            previewMode(mode, on: display)
         case .sleep:
             DisplayTrial.requestDisplaySleep { error in
                 if let error {
@@ -288,8 +322,10 @@ final class Workspace: ObservableObject {
     }
 
     func perform(_ action: ShortcutAction) {
+        if !action.stepsThroughScale { scalePreview.cancel() }
         let shortcuts = ShortcutController.shared
         switch action.standardAction {
+        case .scaleForward, .scaleBackward: stepScale(action)
         case .showWindow: openWindow?()
         case .openTiling: show(.tiling)
         case .openLauncher: show(.launcher)
