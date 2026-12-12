@@ -26,6 +26,7 @@ struct ControlWindow: View {
                 }
                 Section("工作区") {
                     Label("排列与镜像", systemImage: "rectangle.3.group").tag(Page.layout)
+                    Label("显示器组", systemImage: "rectangle.connected.to.line.below").tag(Page.groups)
                     Label("虚拟显示器", systemImage: "plus.rectangle.on.rectangle").tag(Page.virtual)
                     Label("画中画与串流", systemImage: "pip").tag(Page.stream)
                 }
@@ -60,6 +61,7 @@ struct ControlWindow: View {
                 DisplayDetail(screen: screen).id(screen.uuid).navigationTitle(screen.name)
             }
         case .layout: LayoutPanel().navigationTitle("排列与镜像")
+        case .groups: GroupsPanel().navigationTitle("显示器组")
         case .virtual: VirtualPanel().navigationTitle("虚拟显示器")
         case .stream: StreamingPanel().navigationTitle("画中画与串流")
         case .audio: AudioPanel().navigationTitle("声音")
@@ -116,12 +118,7 @@ private struct DisplayDetail: View {
                 HardwareBrightness(screen: screen)
                 LabeledContent("软件亮度") { Dimmer(screen: screen).frame(maxWidth: 345) }
                 if workspace.screens.count > 1 {
-                    Toggle("加入软件亮度同步组", isOn: Binding(
-                        get: { workspace.linked.contains(screen.uuid) },
-                        set: { enabled in
-                            if enabled { workspace.linked.insert(screen.uuid) }
-                            else { workspace.linked.remove(screen.uuid) }
-                        }))
+                    Button("显示器组与同步…") { workspace.page = .groups }
                 }
             } header: { Text("亮度") } footer: {
                 Text("软件亮度仅调暗画面。退出应用时自动恢复。")

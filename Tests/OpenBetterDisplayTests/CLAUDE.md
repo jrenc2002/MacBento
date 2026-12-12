@@ -2,6 +2,7 @@
 > L2 | 父级: [Tests](../CLAUDE.md)
 
 - DisplayModeTests.swift 验证分辨率分组、刷新率和当前项保留。
+- GroupTests.swift 验证组成员、调节来源、连接条件、旧版迁移及界面尺寸匹配。
 
 - StreamingTests.swift 验证窗口组、共享采集、色表与渲染。
 

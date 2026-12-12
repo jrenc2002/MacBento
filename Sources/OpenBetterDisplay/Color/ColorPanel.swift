@@ -1,5 +1,5 @@
 /**
- * [INPUT]: ColorController 发布每屏调节状态，RetouchProfile 从当前配置生成新的 ICC。
+ * [INPUT]: Workspace 分发组调节，ColorController 发布每屏状态，RetouchProfile 从当前配置生成新的 ICC。
  * [OUTPUT]: ColorPanel(displayID:) 提供原生调光、白点、明暗曲线和色彩配置选项。
  * [POS]: Color 的详情页。滑块只显示已成功写入的值，持久配置与临时调节分区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct ColorPanel: View {
+    @EnvironmentObject private var workspace: Workspace
     let displayID: CGDirectDisplayID
     @ObservedObject private var controller = ColorController.shared
     @State private var profiles: [DisplayProfile] = []
@@ -27,7 +28,7 @@ struct ColorPanel: View {
             }
             Section {
                 let light = Binding(get: { controller.brightness(for: displayID) },
-                                    set: { controller.setBrightness($0, for: displayID) })
+                                    set: { workspace.dim(displayID, to: $0) })
                 control("软件调光", symbol: "sun.max", value: light, range: 0...1)
                 control("色温", symbol: "thermometer.medium", value: binding(\.temperature), range: -1...1) {
                     let amount = Int((abs($0) * 100).rounded())
@@ -203,9 +204,7 @@ struct ColorPanel: View {
         Binding {
             controller.settings(for: displayID)[keyPath: key]
         } set: { value in
-            var settings = controller.settings(for: displayID)
-            settings[keyPath: key] = value
-            controller.apply(settings, to: displayID)
+            workspace.adjustTone(displayID, channel: key, value: value)
         }
     }
 

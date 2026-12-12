@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 从父视图接收 CGDirectDisplayID，从 DisplayHardware 读取真实硬件能力。
+ * [INPUT]: 从父视图接收 CGDirectDisplayID 和 Workspace 分组控制，从 DisplayHardware 读取真实硬件能力。
  * [OUTPUT]: 提供硬件表单，按需探测输入、颜色和只读 VCP 控制码。
  * [POS]: Hardware 的用户入口。按屏幕隔离草稿，合并连续拖动，写入后重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -15,6 +15,7 @@ struct HardwarePanel: View {
 }
 
 private struct HardwareForm: View {
+    @EnvironmentObject private var workspace: Workspace
     let id: CGDirectDisplayID
     @State private var snapshot: HardwareSnapshot?
     @State private var busy = false
@@ -120,7 +121,7 @@ private struct HardwareForm: View {
 
     private func level(_ title: String, icon: String, value: Double, feature: DDCFeature) -> some View {
         HardwareLevel(title: title, icon: icon, value: value) { draft in
-            await reload { try await DisplayHardware.setLevel(draft, feature: feature, for: id) }
+            await reload { try await workspace.setLevel(draft, feature: feature, on: id) }
         }
     }
 

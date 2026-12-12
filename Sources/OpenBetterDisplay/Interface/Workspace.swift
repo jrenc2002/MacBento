@@ -9,7 +9,7 @@ import Combine
 
 enum Page: Hashable {
     case screen(CGDirectDisplayID)
-    case layout, virtual, stream, audio, shortcuts, network
+    case layout, groups, virtual, stream, audio, shortcuts, network
 }
 
 @MainActor
@@ -17,8 +17,12 @@ final class Workspace: ObservableObject {
     @Published var screens = [DisplayInfo]()
     @Published var page: Page?
     @Published var favorites = [String: Set<String>]()
-    @Published var linked: Set<String> {
-        didSet { UserDefaults.standard.set(Array(linked), forKey: "linked") }
+    @Published var groups = DisplayGroup.load(from: .standard) {
+        didSet {
+            if let data = try? JSONEncoder().encode(groups) {
+                UserDefaults.standard.set(data, forKey: DisplayGroup.key)
+            }
+        }
     }
     let trial = ModeTrial()
     private var changes: AnyCancellable?
@@ -26,7 +30,6 @@ final class Workspace: ObservableObject {
     var openWindow: (() -> Void)?
 
     init() {
-        linked = Set(UserDefaults.standard.stringArray(forKey: "linked") ?? [])
         refresh()
         changes = NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
@@ -59,13 +62,6 @@ final class Workspace: ObservableObject {
         UserDefaults.standard.set(Array(saved), forKey: display.favoriteKey)
     }
 
-    func dim(_ display: DisplayInfo, to value: Double) {
-        let grouped = linked.contains(display.uuid)
-        for screen in screens where screen.id == display.id || (grouped && linked.contains(screen.uuid)) {
-            ColorController.shared.setBrightness(value, for: screen.id)
-        }
-    }
-
     func restore() {
         trial.revert()
         ColorController.shared.restoreAll()
@@ -73,13 +69,13 @@ final class Workspace: ObservableObject {
 
     func perform(_ action: ShortcutAction) {
         let shortcuts = ShortcutController.shared
-        let audio = AudioController.shared
         switch action {
         case .showWindow: openWindow?()
         case .restore:
             restore()
             shortcuts.showFeedback(symbol: "arrow.uturn.backward", title: "已还原临时调节", value: nil)
         case .volumeUp, .volumeDown, .mute:
+            let audio = AudioController.shared
             if action == .mute { audio.toggleMute() }
             else { audio.adjustVolume(by: action == .volumeUp ? 0.0625 : -0.0625) }
             shortcuts.showFeedback(symbol: audio.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill",

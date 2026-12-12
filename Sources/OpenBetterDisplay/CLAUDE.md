@@ -2,6 +2,7 @@
 > L2 | 父级: [Sources](../CLAUDE.md)
 
 - [Displays/](Displays/CLAUDE.md) 枚举显示器和显示模式，向窗口和菜单提供同一份状态。
+- [Groups/](Groups/CLAUDE.md) 按在线条件与调节来源同步多屏，匹配界面物理尺寸。
 
 - [Streaming/](Streaming/CLAUDE.md) 按采集请求共享画面，支持多路输出、窗口组和三维色表。
 

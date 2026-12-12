@@ -1,5 +1,5 @@
 /**
- * [INPUT]: DisplayHardware 异步读取硬件亮度，DisplayInfo 提供目标身份。
+ * [INPUT]: DisplayHardware 异步读取硬件亮度，Workspace 分发组写入，DisplayInfo 提供目标身份。
  * [OUTPUT]: HardwareBrightness 先显示读取状态，再按能力显示滑块，拖动结束后才写入硬件。
  * [POS]: 概览与菜单共用轻量读数。读写失败不影响独立的软件调光。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 import SwiftUI
 
 struct HardwareBrightness: View {
+    @EnvironmentObject private var workspace: Workspace
     let screen: DisplayInfo
     @State private var level: Double?
     @State private var saving = false
@@ -46,7 +47,7 @@ struct HardwareBrightness: View {
         error = nil
         Task {
             defer { saving = false }
-            do { try await DisplayHardware.setBrightness(level, for: screen.id) }
+            do { try await workspace.setLevel(level, feature: .brightness, on: screen.id) }
             catch {
                 self.error = error.localizedDescription
                 self.level = try? await DisplayHardware.brightness(for: screen.id)
