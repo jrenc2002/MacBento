@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 接收 ScreenCaptureKit 最新帧、StreamImage 设置与目标屏幕
- * [OUTPUT]: StreamWindow 在浮窗或指定屏幕显示实时画面
- * [POS]: AppKit 窗口只负责展示和退出，采集由 StreamSession 统一启停
+ * [OUTPUT]: StreamWindow 为每路输出提供独立滤镜和可复用的最新帧
+ * [POS]: AppKit 窗口共享绘图资源，最后一个视图释放时归还 Metal 队列与缓存
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -13,6 +13,7 @@ final class StreamWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 
     private let video: StreamCanvas
+    var currentFrame: CIImage? { video.frameImage }
 
     var style: StreamImage {
         get { video.style }
@@ -58,41 +59,62 @@ final class StreamWindow: NSWindow {
     }
 }
 
-// MARK: - 只在帧、窗口或滤镜变化时请求绘制，静止桌面不持续渲染
-
 @MainActor
-private final class StreamCanvas: MTKView {
+private final class StreamRenderer {
+    private static weak var shared: StreamRenderer?
+    let device: MTLDevice
     let context: CIContext
     let commandQueue: MTLCommandQueue
     let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-    var frameImage: CIImage? { didSet { needsDisplay = true } }
-    var style: StreamImage { didSet { needsDisplay = true } }
 
-    init?(style: StreamImage) {
+    static func acquire() -> StreamRenderer? {
+        if let shared { return shared }
+        let renderer = StreamRenderer()
+        shared = renderer
+        return renderer
+    }
+
+    private init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
             return nil
         }
-        self.style = style
+        self.device = device
         commandQueue = queue
         context = CIContext(mtlCommandQueue: queue, options: [
             .cacheIntermediates: false,
             .workingColorSpace: colorSpace
         ])
-        super.init(frame: .zero, device: device)
+    }
+}
+
+// MARK: - 只在帧、窗口或滤镜变化时请求绘制，静止桌面不持续渲染
+
+@MainActor
+private final class StreamCanvas: MTKView {
+    let renderer: StreamRenderer
+    var frameImage: CIImage? { didSet { needsDisplay = true } }
+    var style: StreamImage { didSet { needsDisplay = true } }
+
+    init?(style: StreamImage) {
+        guard let renderer = StreamRenderer.acquire() else { return nil }
+        self.renderer = renderer
+        self.style = style
+        super.init(frame: .zero, device: renderer.device)
         isPaused = true
         enableSetNeedsDisplay = true
         framebufferOnly = false
-        colorspace = colorSpace
+        colorspace = renderer.colorSpace
     }
 
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError() }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let drawable = currentDrawable, let command = commandQueue.makeCommandBuffer() else { return }
+        guard let drawable = currentDrawable, let command = renderer.commandQueue.makeCommandBuffer() else { return }
         let bounds = CGRect(x: 0, y: 0, width: drawable.texture.width, height: drawable.texture.height)
         let image = frameImage.map { style.render($0, in: bounds) } ?? CIImage(color: .black).cropped(to: bounds)
-        context.render(image, to: drawable.texture, commandBuffer: command, bounds: bounds, colorSpace: colorSpace)
+        renderer.context.render(image, to: drawable.texture, commandBuffer: command,
+                                bounds: bounds, colorSpace: renderer.colorSpace)
         command.present(drawable)
         command.commit()
     }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 观察 StreamSession 会话，用系统文件面板导入 .cube 色表
- * [OUTPUT]: StreamingPanel 提供来源、输出、帧率与实时画面调整
+ * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整每个窗口的画面
  * [POS]: 串流详情页不持有采集任务，切换侧栏后保留播放状态
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,7 @@ struct StreamingPanel: View {
 
     var body: some View {
         Form {
+            if !session.routes.entries.isEmpty { outputSection }
             sourceSection
             Section("采集") {
                 Picker("最高帧率", selection: $session.fps) {
@@ -29,7 +30,7 @@ struct StreamingPanel: View {
                 }
                 Toggle("显示鼠标指针", isOn: $session.cursor)
             }
-            .disabled(session.playing || session.busy)
+            .disabled(session.busy)
             styleSection
         }
         .formStyle(.grouped)
@@ -47,41 +48,36 @@ struct StreamingPanel: View {
             if !session.items.isEmpty {
                 Picker("来源", selection: $session.source) {
                     if session.source == nil {
-                        Text("选择屏幕或窗口").tag(StreamSession.Source?.none)
+                        Text("选择屏幕或窗口").tag(StreamSource?.none)
                     }
                     ForEach(session.items) { item in
                         Text(verbatim: item.title).lineLimit(1).tag(Optional(item.id))
                     }
                 }
-                .disabled(session.playing || session.busy)
+                .disabled(session.busy)
             }
+            if case .group = session.source { windowGroup }
             Picker("输出", selection: $session.target) {
                 Text("画中画浮窗").tag(CGDirectDisplayID?.none)
                 ForEach(session.targets, id: \.streamID) { screen in
-                    if let id = screen.streamID, session.source != .screen(id) {
+                    if let id = screen.streamID, session.source?.display != id {
                         Text("全屏 · \(screen.localizedName)").tag(Optional(id))
                     }
                 }
             }
-            .disabled(session.playing || session.busy)
+            .disabled(session.busy)
 
             HStack {
-                if session.playing {
-                    Label("正在本机播放", systemImage: "play.circle.fill").foregroundStyle(.green)
-                    Spacer()
-                    Button("停止串流", role: .destructive) { session.stop() }
-                } else {
-                    Button(session.items.isEmpty ? "读取屏幕与窗口" : "刷新来源") {
-                        Task { await session.refresh() }
-                    }
-                    if session.busy { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Button(session.target == nil ? "开始画中画" : "开始全屏串流") {
-                        Task { await session.start() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(session.source == nil)
+                Button(session.items.isEmpty ? "读取屏幕与窗口" : "刷新来源") {
+                    Task { await session.refresh() }
                 }
+                if session.busy { ProgressView().controlSize(.small) }
+                Spacer()
+                Button(session.target == nil ? "开始画中画" : "开始全屏串流") {
+                    Task { await session.start() }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(session.request == nil)
             }
             .disabled(session.busy)
             if let message = session.message {
@@ -97,14 +93,83 @@ struct StreamingPanel: View {
         } header: {
             Text("画中画与本地串流")
         } footer: {
-            Text(session.playing
-                 ? "选中播放窗口后按 Esc 停止。切换设置页不会中断播放。"
-                 : "读取来源需要屏幕录制权限。画面仅在本机播放，不保存录像或采集声音。")
+            Text("读取来源需要屏幕录制权限。画面仅在本机播放，不保存录像或采集声音。")
+        }
+    }
+
+    private var windowGroup: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("选择窗口 · 已选 \(session.selectedWindows.count) 个")
+            let items = session.groupItems
+            if items.isEmpty {
+                Text("该屏幕上没有可用的窗口。").foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(items) { item in
+                            if case let .window(id) = item.id {
+                                Toggle(item.title, isOn: Binding(
+                                    get: { session.selectedWindows.contains(id) },
+                                    set: { include in
+                                        if include { session.selectedWindows.insert(id) }
+                                        else { session.selectedWindows.remove(id) }
+                                    }
+                                ))
+                                .toggleStyle(.checkbox)
+                                .lineLimit(1)
+                                .help(item.title)
+                            }
+                        }
+                    }
+                    .padding(2)
+                }
+                .frame(height: CGFloat(min(items.count, 6)) * 25)
+                Text("只显示所选窗口在该屏幕上的部分，保留窗口的相对位置。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .disabled(session.busy)
+    }
+
+    private var outputSection: some View {
+        Section {
+            ForEach(session.routes.entries) { route in
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: route.title).lineLimit(1).help(route.title)
+                        let destination = route.target.flatMap { id in
+                            session.targets.first { $0.streamID == id }?.localizedName
+                        } ?? "画中画"
+                        Text("\(destination) · \(route.request.fps) 帧/秒")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("显示") { session.show(route.id) }
+                    Button("停止", role: .destructive) { session.stop(route.id) }
+                }
+            }
+            if session.routes.entries.count > 1 {
+                Button("全部停止", role: .destructive) { session.stopAll() }
+            }
+        } header: {
+            Text("本地输出 · \(session.routes.entries.count) 路")
+        } footer: {
+            Text("按 Esc 停止当前播放窗口。相同来源和采集设置的多个输出共享一次采集。")
         }
     }
 
     private var styleSection: some View {
         Section("播放画面") {
+            if !session.routes.entries.isEmpty {
+                Picker("调整对象", selection: $session.editing) {
+                    Text("新建输出的默认设置").tag(UUID?.none)
+                    ForEach(session.routes.entries) { route in
+                        Text(verbatim: route.title).lineLimit(1).tag(Optional(route.id))
+                    }
+                }
+            }
             Picker("缩放", selection: $session.style.fill) {
                 Text("完整显示").tag(false)
                 Text("裁切填充").tag(true)
@@ -135,6 +200,7 @@ struct StreamingPanel: View {
     }
 
     private func importCube(_ url: URL) async {
+        let destination = session.editing
         loading = true
         let granted = url.startAccessingSecurityScopedResource()
         defer {
@@ -143,6 +209,7 @@ struct StreamingPanel: View {
         }
         do {
             let cube = try await StreamCube.load(url)
+            guard session.editing == destination else { return }
             session.style.cube = cube
             session.style.color = .custom
             session.message = nil

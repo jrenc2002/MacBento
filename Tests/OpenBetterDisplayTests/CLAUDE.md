@@ -3,7 +3,7 @@
 
 - DisplayModeTests.swift 验证分辨率分组、刷新率和当前项保留。
 
-- StreamingTests.swift 验证色表解析、变换和渲染。
+- StreamingTests.swift 验证窗口组、共享采集、色表与渲染。
 
 - HardwareTests.swift 校验控制报文与设备匹配。
 

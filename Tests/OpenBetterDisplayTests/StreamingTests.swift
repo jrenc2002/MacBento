@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用合成颜色和内存色表，不读取屏幕
- * [OUTPUT]: 验证画面的几何变换、像素颜色和色表校验
+ * [INPUT]: 使用合成颜色、窗口编号和内存色表，不读取屏幕
+ * [OUTPUT]: 验证窗口组、共享采集的回收时机、断屏、几何变换和色表
  * [POS]: 防止串流的图像处理回归，独立于窗口和录屏授权
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,51 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class StreamingTests: XCTestCase {
+    private func request(_ source: StreamSource, selection: Set<CGWindowID> = [],
+                         fps: Int32 = 30, maxSide: Int = 1920, cursor: Bool = true) -> StreamRequest? {
+        StreamRequest(source: source, selection: selection, available: [8, 12, 15],
+                      fps: fps, maxSide: maxSide, cursor: cursor)
+    }
+
+    func testGroupNeverFallsBackToFullScreen() throws {
+        XCTAssertNil(request(.group(4)))
+        XCTAssertNil(request(.group(4), selection: [8, 99]))
+        let group = try XCTUnwrap(request(.group(4), selection: [12, 8]))
+        XCTAssertEqual(group.windows, [8, 12])
+        XCTAssertEqual(group, request(.group(4), selection: [8, 12]))
+        XCTAssertNotEqual(group, request(.group(4), selection: [8, 15]))
+        XCTAssertNotEqual(group, request(.group(5), selection: [8, 12]))
+        XCTAssertNotEqual(group, request(.screen(4)))
+    }
+
+    func testCaptureIdentityIncludesEveryCaptureSetting() throws {
+        let input = try XCTUnwrap(request(.window(8)))
+        XCTAssertEqual(input, request(.window(8), selection: [12, 15]))
+        XCTAssertNotEqual(input, request(.window(12)))
+        XCTAssertNotEqual(input, request(.window(8), fps: 60))
+        XCTAssertNotEqual(input, request(.window(8), maxSide: 3840))
+        XCTAssertNotEqual(input, request(.window(8), cursor: false))
+    }
+
+    func testOnlyLastOutputReleasesTheFeed() throws {
+        var routes = StreamRoutes()
+        let group = try XCTUnwrap(request(.group(1), selection: [12, 15]))
+        let other = try XCTUnwrap(request(.screen(2)))
+        let floating = StreamRoute(request: group, target: nil, title: "浮窗")
+        let external = StreamRoute(request: group, target: 3, title: "外接屏")
+        let independent = StreamRoute(request: other, target: nil, title: "独立画面")
+        for route in [floating, external, independent] { routes.add(route) }
+        XCTAssertEqual(routes.outputs(for: group).count, 2)
+        XCTAssertEqual(routes.entries.filter { !$0.isConnected(to: [1, 2]) }.map(\.id), [external.id])
+        XCTAssertEqual(routes.entries.filter { $0.isConnected(to: [2, 3]) }.map(\.id), [independent.id])
+        XCTAssertNil(routes.remove(external.id))
+        XCTAssertNil(routes.remove(external.id))
+        XCTAssertEqual(routes.remove(floating.id), group)
+        XCTAssertEqual(routes.entries.map(\.id), [independent.id])
+        XCTAssertEqual(routes.remove(independent.id), other)
+        XCTAssertTrue(routes.entries.isEmpty)
+    }
+
     private let identity = """
     # 红色通道变化最快
     TITLE "identity"

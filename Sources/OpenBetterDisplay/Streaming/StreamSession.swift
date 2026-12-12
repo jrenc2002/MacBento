@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 接收用户选择的来源和目标，以 ScreenCaptureKit 取得无音频视频帧
- * [OUTPUT]: StreamSession 提供来源列表、播放状态、启动和停止操作
- * [POS]: 会话独立于设置页存活，窗口关闭、屏幕移除与系统中止共用清理路径
+ * [INPUT]: 接收来源和目标选择，通过 ScreenCaptureKit 取得无音频视频帧
+ * [OUTPUT]: StreamSession 提供屏幕、窗口和窗口组列表，独立启停各路输出
+ * [POS]: 按 StreamRequest 共享采集，按 StreamRoute 隔离播放设置和窗口生命周期
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -12,74 +12,79 @@ import ScreenCaptureKit
 final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStreamDelegate, SCStreamOutput {
     static let shared = StreamSession()
 
-    enum Source: Hashable {
-        case screen(CGDirectDisplayID)
-        case window(CGWindowID)
-    }
-
     struct Item: Identifiable {
-        let id: Source
+        let id: StreamSource
         let title: String
     }
 
     @Published private(set) var items: [Item] = []
     @Published private(set) var targets: [NSScreen] = []
     @Published private(set) var busy = false
-    @Published private(set) var playing = false
+    @Published private(set) var routes = StreamRoutes()
     @Published private(set) var needsPermission = false
     @Published var message: String?
-    @Published var source: Source? {
+    @Published var source: StreamSource? {
         didSet {
-            if let target, source == .screen(target) { self.target = nil }
+            if let target, source?.display == target { self.target = nil }
+            if source != oldValue { selectedWindows = [] }
         }
     }
+    @Published var selectedWindows: Set<CGWindowID> = []
     @Published var target: CGDirectDisplayID?
     @Published var fps: Int32 = 30
     @Published var maxSide = 1920
     @Published var cursor = true
+    @Published var editing: UUID? {
+        didSet { style = editing.flatMap { windows[$0]?.style } ?? defaultStyle }
+    }
     @Published var style = StreamImage() {
-        didSet { window?.style = style }
+        didSet {
+            if let editing { windows[editing]?.style = style }
+            else { defaultStyle = style }
+        }
     }
 
+    private var defaultStyle = StreamImage()
     private var content: SCShareableContent?
-    private var stream: SCStream?
-    private var window: StreamWindow?
+    private var feeds: [StreamRequest: SCStream] = [:]
+    private var windows: [UUID: StreamWindow] = [:]
+    private var sequence = 0
 
     private override init() {
         super.init()
         targets = NSScreen.screens
         NotificationCenter.default.addObserver(
-            self, selector: #selector(screensChanged),
+            self, selector: #selector(screensChanged(_:)),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(applicationWillTerminate(_:)),
+            name: NSApplication.willTerminateNotification, object: nil
         )
     }
 
-    @objc private func screensChanged() {
+    @objc private func applicationWillTerminate(_ notification: Notification) { stopAll() }
+
+    @objc private func screensChanged(_ notification: Notification) {
         targets = NSScreen.screens
-        if let id = target {
-            if let screen = targets.first(where: { $0.streamID == id }) {
-                window?.setFrame(screen.frame, display: true)
-            } else {
-                stop()
-                target = nil
-                message = "目标屏幕已断开。"
+        let ids = Set(targets.compactMap(\.streamID))
+        for route in routes.entries {
+            if !route.isConnected(to: ids) {
+                stop(route.id)
+                message = "屏幕已断开，已停止对应串流。"
+            } else if let id = route.target, let screen = targets.first(where: { $0.streamID == id }) {
+                windows[route.id]?.setFrame(screen.frame, display: true)
             }
         }
-        if case let .screen(id) = source, !targets.contains(where: { $0.streamID == id }) {
-            stop()
-            source = nil
-            message = "来源屏幕已断开。请刷新列表。"
-        }
-        items.removeAll { item in
-            if case let .screen(id) = item.id { return !targets.contains { $0.streamID == id } }
-            return false
-        }
+        if let target, !ids.contains(target) { self.target = nil }
+        if let id = source?.display, !ids.contains(id) { source = nil }
+        items.removeAll { item in item.id.display.map { !ids.contains($0) } ?? false }
     }
 
-    // MARK: - 点击读取后才调用系统接口。列表和帧仅保存在内存中。
+    // MARK: - 只读取用户主动请求的来源，列表和帧仅保存在内存中。
 
     func refresh() async {
-        guard !playing, !busy else { return }
+        guard !busy else { return }
         busy = true
         defer { busy = false }
         message = nil
@@ -87,18 +92,22 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         do {
             let list = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
             content = list
-            let screens: [Item] = list.displays.map { display in
+            let screens: [Item] = list.displays.flatMap { display in
                 let name = targets.first { $0.streamID == display.displayID }?.localizedName ?? "显示器"
-                return Item(id: .screen(display.displayID), title: "\(name) · \(display.width) × \(display.height)")
+                return [
+                    Item(id: .screen(display.displayID), title: "\(name) · \(display.width) × \(display.height)"),
+                    Item(id: .group(display.displayID), title: "窗口组 · \(name)")
+                ]
             }
-            let windows: [Item] = list.windows.compactMap { win in
+            let available: [Item] = list.windows.compactMap { win in
                 guard win.windowLayer == 0, !win.frame.isEmpty, let app = win.owningApplication,
                       app.processID != ProcessInfo.processInfo.processIdentifier else { return nil }
                 let title = win.title.flatMap { $0.isEmpty ? nil : $0 } ?? "窗口 \(win.windowID)"
                 return Item(id: .window(win.windowID), title: "\(app.applicationName) · \(title)")
             }
-            items = screens + windows.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            items = screens + available.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
             if !items.contains(where: { $0.id == source }) { source = items.first?.id }
+            selectedWindows.formIntersection(groupIDs)
             if items.isEmpty { message = "未找到可用的屏幕或窗口。" }
         } catch {
             content = nil
@@ -109,9 +118,31 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         }
     }
 
-    private func filter() -> SCContentFilter? {
-        guard let content, let source else { return nil }
-        switch source {
+    var groupItems: [Item] {
+        guard case let .group(id) = source, let content,
+              let display = content.displays.first(where: { $0.displayID == id }) else { return [] }
+        let visible = Set(content.windows.filter { $0.frame.intersects(display.frame) }.map(\.windowID))
+        return items.filter {
+            if case let .window(id) = $0.id { return visible.contains(id) }
+            return false
+        }
+    }
+
+    private var groupIDs: Set<CGWindowID> {
+        Set(groupItems.compactMap {
+            if case let .window(id) = $0.id { return id }
+            return nil
+        })
+    }
+
+    var request: StreamRequest? {
+        StreamRequest(source: source, selection: selectedWindows, available: groupIDs,
+                      fps: fps, maxSide: maxSide, cursor: cursor)
+    }
+
+    private func filter(for request: StreamRequest) -> SCContentFilter? {
+        guard let content else { return nil }
+        switch request.source {
         case let .screen(id):
             let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
             guard !own.isEmpty, let display = content.displays.first(where: { $0.displayID == id })
@@ -120,20 +151,25 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         case let .window(id):
             guard let win = content.windows.first(where: { $0.windowID == id }) else { return nil }
             return SCContentFilter(desktopIndependentWindow: win)
+        case let .group(id):
+            let included = content.windows.filter { request.windows.contains($0.windowID) }
+            guard let display = content.displays.first(where: { $0.displayID == id }),
+                  included.count == request.windows.count, !included.isEmpty else { return nil }
+            return SCContentFilter(display: display, including: included)
         }
     }
 
-    private func configuration(_ filter: SCContentFilter) -> SCStreamConfiguration {
+    private func configuration(_ filter: SCContentFilter, for request: StreamRequest) -> SCStreamConfiguration {
         let config = SCStreamConfiguration()
         let size = filter.contentRect.size
-        let scale = min(CGFloat(filter.pointPixelScale), CGFloat(maxSide) / max(size.width, size.height))
+        let scale = min(CGFloat(filter.pointPixelScale), CGFloat(request.maxSide) / max(size.width, size.height))
         config.width = max(2, Int((size.width * scale).rounded()))
         config.height = max(2, Int((size.height * scale).rounded()))
-        config.minimumFrameInterval = CMTime(value: 1, timescale: fps)
-        config.queueDepth = 4
+        config.minimumFrameInterval = CMTime(value: 1, timescale: request.fps)
+        config.queueDepth = 3
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.capturesAudio = false
-        config.showsCursor = cursor
+        config.showsCursor = request.cursor
         config.scalesToFit = true
         config.preservesAspectRatio = true
         config.ignoreShadowsSingleWindow = true
@@ -141,11 +177,11 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         return config
     }
 
-    // MARK: - 单一会话。停止后丢弃旧流的延迟回调。
+    // MARK: - 相同采集请求共用一条流。每个输出独立持有画面设置。
 
     func start() async {
-        guard !busy, stream == nil else { return }
-        guard let filter = filter(), !filter.contentRect.isEmpty else {
+        guard !busy, let request else { return }
+        guard let filter = filter(for: request), !filter.contentRect.isEmpty else {
             message = "来源不可用。请刷新列表并重新选择。"
             return
         }
@@ -154,66 +190,98 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             message = "未找到目标屏幕。"
             return
         }
-        guard let output = StreamWindow(target: screen, style: style) else {
+        guard let output = StreamWindow(target: screen, style: defaultStyle) else {
             message = "当前设备无法使用 Metal 绘图。"
             return
         }
         busy = true
         defer { busy = false }
         message = nil
-        let capture = SCStream(filter: filter, configuration: configuration(filter), delegate: self)
-        stream = capture
-        window = output
+        sequence += 1
+        let title = items.first { $0.id == request.source }?.title ?? "本地串流"
+        let route = StreamRoute(request: request, target: target, title: "\(sequence) · \(title)")
         output.delegate = self
-        do {
-            try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
-            try await capture.startCapture()
-            guard stream === capture else {
-                try? await capture.stopCapture()
+        output.title = route.title
+        if target == nil, let prior = routes.entries.last(where: { $0.target == nil }),
+           let frame = windows[prior.id]?.frame {
+            output.cascadeTopLeft(from: CGPoint(x: frame.minX + 22, y: frame.maxY - 22))
+        }
+
+        let previous = routes.outputs(for: request).first
+        windows[route.id] = output
+        routes.add(route)
+        if let previous {
+            // 静止桌面不再发新帧。复用已有帧，避免第二个输出长期黑屏。
+            output.displayFrame(windows[previous.id]?.currentFrame)
+        } else {
+            let config = configuration(filter, for: request)
+            let capture = SCStream(filter: filter, configuration: config, delegate: self)
+            feeds[request] = capture
+            do {
+                try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
+                try await capture.startCapture()
+                guard feeds[request] === capture else {
+                    try? await capture.stopCapture()
+                    return
+                }
+            } catch {
+                if feeds[request] === capture { finish(request, error: error) }
                 return
             }
-            playing = true
-            output.makeKeyAndOrderFront(nil)
-        } catch {
-            if stream === capture {
-                finish()
-                message = error.localizedDescription
-            }
         }
+        editing = route.id
+        output.makeKeyAndOrderFront(nil)
     }
 
-    func stop() {
-        guard let capture = stream else { return }
-        finish()
+    func show(_ id: UUID) {
+        editing = id
+        windows[id]?.makeKeyAndOrderFront(nil)
+    }
+
+    func stopAll() {
+        for route in routes.entries { stop(route.id) }
+    }
+
+    func stop(_ id: UUID, alreadyClosing: Bool = false) {
+        guard let output = windows.removeValue(forKey: id) else { return }
+        output.delegate = nil
+        output.displayFrame(nil)
+        if !alreadyClosing { output.close() }
+        if editing == id { editing = nil }
+        guard let request = routes.remove(id), let capture = feeds.removeValue(forKey: request) else { return }
+        try? capture.removeStreamOutput(self, type: .screen)
         capture.stopCapture { [weak self] error in
             guard let error else { return }
-            Task { @MainActor in
-                guard let self, self.stream == nil else { return }
-                self.message = error.localizedDescription
-            }
+            Task { @MainActor in self?.message = error.localizedDescription }
         }
     }
 
-    private func finish() {
-        try? stream?.removeStreamOutput(self, type: .screen)
-        stream = nil
-        playing = false
-        window?.delegate = nil
-        window?.displayFrame(nil)
-        window?.close()
-        window = nil
+    private func finish(_ request: StreamRequest, error: Error) {
+        try? feeds.removeValue(forKey: request)?.removeStreamOutput(self, type: .screen)
+        for route in routes.outputs(for: request) { stop(route.id) }
+        message = error.localizedDescription
     }
 
     func windowWillClose(_ notification: Notification) {
-        window = nil
-        stop()
+        guard let output = notification.object as? StreamWindow,
+              let id = windows.first(where: { $0.value === output })?.key else { return }
+        stop(id, alreadyClosing: true)
     }
 
     nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
         Task { @MainActor in
-            guard self.stream === stream else { return }
-            self.finish()
-            self.message = error.localizedDescription
+            guard let request = self.feeds.first(where: { $0.value === stream })?.key else { return }
+            self.finish(request, error: error)
+        }
+    }
+
+    @available(macOS 15.2, *)
+    nonisolated func streamDidBecomeInactive(_ stream: SCStream) {
+        Task { @MainActor in
+            guard let request = self.feeds.first(where: { $0.value === stream })?.key else { return }
+            if case .screen = request.source { return }
+            for route in self.routes.outputs(for: request) { self.stop(route.id) }
+            self.message = "来源窗口已关闭。"
         }
     }
 
@@ -223,15 +291,21 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
               let attachments = CMSampleBufferGetSampleAttachmentsArray(
                 sampleBuffer, createIfNecessary: false
               ) as? [[SCStreamFrameInfo: Any]],
-              let raw = attachments.first?[.status] as? Int, let status = SCFrameStatus(rawValue: raw)
-            else { return }
-        // addStreamOutput 指定主队列，直接替换最新帧，避免额外排队占用显存。
+              let raw = attachments.first?[.status] as? Int, let status = SCFrameStatus(rawValue: raw),
+              status != .idle else { return }
+        // 主队列只替换最新帧。多个输出共享一个像素缓冲，滤镜在绘制时应用。
         MainActor.assumeIsolated {
-            guard self.stream === stream else { return }
+            guard let key = feeds.first(where: { $0.value === stream })?.key else { return }
+            let image: CIImage?
             if status == .blank || status == .suspended || status == .stopped {
-                window?.displayFrame(nil)
-            } else if status != .idle, let buffer = sampleBuffer.imageBuffer {
-                window?.displayFrame(CIImage(cvPixelBuffer: buffer))
+                image = nil
+            } else if let buffer = sampleBuffer.imageBuffer {
+                image = CIImage(cvPixelBuffer: buffer)
+            } else {
+                return
+            }
+            for route in routes.entries where route.request == key {
+                windows[route.id]?.displayFrame(image)
             }
         }
     }
