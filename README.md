@@ -21,6 +21,14 @@ Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reu
 
 The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
 
+| 快速分屏 / Quick tiling | 活动监控 / Activity |
+|---|---|
+| ![快速分屏布局 / Tiling layouts](Packaging/Tiling.png) | ![活动监控示例 / Activity with sample data](Packaging/Activity.png) |
+
+以上为原生界面预览。活动监控使用模拟数据。活动监控页仅在可见时读取进程列表。
+
+These previews show native views. Activity uses sample data here. The Activity panel samples the process list only while visible.
+
 ## 安装与构建 / Install and build
 
 [预览版下载 / Preview downloads](https://github.com/jrenc2002/MacBento/releases) · [性能测试 / Benchmarks](Benchmarks/README.md) · [MIT 许可 / License](LICENSE)
