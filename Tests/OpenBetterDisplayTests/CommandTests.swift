@@ -20,7 +20,8 @@ final class CommandTests: XCTestCase {
     @MainActor
     func testMissingPanelKeepsIdentityButDoesNotReportStaleSettings() async throws {
         let panel = try XCTUnwrap(BuiltInRecovery(id: .max, uuid: "Panel", builtIn: 1,
-                                                 online: 0, mirrored: 0, closed: false, canEnable: true))
+                                                 online: 0, mirrored: 0, lid: .init(angle: 90, powerClosed: nil),
+                                                 canEnable: true))
         let request = try XCTUnwrap(DisplayRequest(["get", "-uuid=panel", "-name", "-connected"]))
         let answer = try await request.read(desktops: [], panel: panel)
         XCTAssertEqual(answer, "内建显示屏,off")

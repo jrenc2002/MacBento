@@ -2,7 +2,8 @@
 > L2 | 父级: [OpenBetterDisplay](../CLAUDE.md)
 
 - AdvancedDisplayAPI.swift 复用 DisplayCatalog 在线状态与身份。为命令和快捷键区分实体、虚拟与未知设备。从 CoreDisplay 或唯一匹配的端口读取系统 EDID。核验 MonitorPanel 方法后执行方向、HDR、参考模式和连接请求。
-- BuiltInRecovery.swift 从系统清单和电源服务区分断开、合盖和镜像。重连前再次核对设备身份。
+- LidReading.swift 只读苹果内置铰链的三字节角度报告。优先使用角度，保留电源服务原值。传感器缺席且禁用睡眠时，否定标志不能证明开盖。
+- BuiltInRecovery.swift 用屏盖位置和屏幕状态区分断开、合盖和镜像。重连前再次核对设备身份。
 - DisplayTrial.swift 核实手动重连和试用结果。仅自动恢复本次运行断开的显示器。
 - AdvancedPanel.swift 用原生表单呈现能力和错误。摄像头区域开关使用 Workspace 的模式试用。独立确认窗在设备离线后仍可操作。
 - CameraArea.swift 核对原生尺寸、摄像头两侧区域及安全模式。只接受同宽、同密度、同刷新率的唯一配对。

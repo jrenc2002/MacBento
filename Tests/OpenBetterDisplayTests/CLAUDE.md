@@ -22,7 +22,7 @@
 
 - ShortcutTests.swift 验证内建屏选取、背光连按、按键组合与冲突规则。
 
-- AdvancedTests.swift 验证内建屏摄像头区域配对、设备类型、重连条件、断开保护和信号格式。
+- AdvancedTests.swift 核对铰链与电源标志冲突、摄像头模式和设备分类。显式启用合盖实机测试。
 
 - NetworkTests.swift 验证私网地址和协议请求。
 

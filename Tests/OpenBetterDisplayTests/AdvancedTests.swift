@@ -1,13 +1,37 @@
 /**
- * [INPUT]: 使用内建屏状态、CameraArea 模式表、AdvancedDisplayAPI 设备分类、信号字典和单调时钟。
- * [OUTPUT]: 验证摄像头区域配对、设备类别、信号格式、断开保护、确认期限与恢复，不写实体屏。
- * [POS]: Advanced 的离线测试，覆盖屏幕被移出系统在线列表后的确认逻辑。
+ * [INPUT]: 读取铰链报告、内建屏与摄像头模式、设备分类、信号和单调时钟。
+ * [OUTPUT]: 验证合盖判定、摄像头区域、设备类别、信号格式、断开保护与恢复，不写实体屏。
+ * [POS]: 默认使用离线数据。显式指定合盖环境时核对本机恢复页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
 @testable import OpenBetterDisplay
 
 final class AdvancedTests: XCTestCase {
+    @MainActor func testClosedLidWithExternalDesktop() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["OBD_TEST_CLOSED_LID"] == "1",
+                          "需要合上屏盖并使用外接屏。只读取状态。")
+        let screens = DisplayCatalog.screens(includeModes: false)
+        XCTAssertFalse(screens.contains(where: \.builtIn))
+        let panel = try XCTUnwrap(AdvancedDisplayAPI.missingBuiltIn(among: screens))
+        XCTAssertEqual(panel.state, .closed)
+    }
+
+    func testAngleWinsOverStalePowerFlag() {
+        let angle = LidSensor.decode([1, 0, 0])
+        XCTAssertEqual(angle, 0)
+        let sample = LidReading(angle: angle, powerClosed: false, sleepDisabled: true)
+        XCTAssertEqual(sample.closed, true)
+        XCTAssertEqual(sample.powerClosed, false)
+        XCTAssertEqual(LidReading(angle: 1, powerClosed: true).closed, false)
+        XCTAssertEqual(LidSensor.decode([1, 115, 0]), 115)
+        XCTAssertNil(LidSensor.decode([0, 0, 0]))
+        XCTAssertNil(LidSensor.decode([1, 0]))
+        XCTAssertNil(LidSensor.decode([1, 0, 1]))
+        XCTAssertNil(LidReading(angle: nil, powerClosed: false, sleepDisabled: true).closed)
+        XCTAssertEqual(LidReading(angle: nil, powerClosed: true).closed, true)
+    }
+
     private let start = ContinuousClock.now
     private let target = DisplayEndpoint(id: 5, uuid: "fixture", name: "测试显示器")
 
@@ -57,7 +81,7 @@ final class AdvancedTests: XCTestCase {
         func panel(builtIn: Int32 = 1, uuid: String? = "panel", online: Int32 = 0,
                    mirrored: Int32 = 0, closed: Bool = false, supported: Bool = true) -> BuiltInRecovery? {
             BuiltInRecovery(id: 1, uuid: uuid, builtIn: builtIn, online: online, mirrored: mirrored,
-                            closed: closed, canEnable: supported)
+                            lid: .init(angle: nil, powerClosed: closed), canEnable: supported)
         }
         XCTAssertNil(panel(builtIn: 0, online: 1))
         XCTAssertNil(panel(builtIn: -1))

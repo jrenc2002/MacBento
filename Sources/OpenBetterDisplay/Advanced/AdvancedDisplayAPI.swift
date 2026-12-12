@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 DisplayCatalog 的在线状态、身份和 CoreGraphics 配置事务，动态探测 CoreDisplay、MonitorPanel 和 SkyLight。
+ * [INPUT]: 读取 DisplayCatalog 身份和 LidReading 盖子位置。通过 CoreGraphics、CoreDisplay、MonitorPanel 和 SkyLight 查询及配置。
  * [OUTPUT]: 提供虚拟设备判定、系统 EDID、设备路径、能力快照、配置读写与缺失内建屏的恢复入口。
  * [POS]: Advanced 的系统边界。DisplayTrial 只保留设备身份与设置值，不持有易过期的系统对象。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -168,7 +168,7 @@ enum AdvancedDisplayAPI {
             return BuiltInRecovery(id: id, uuid: uuid, builtIn: Int32(truncatingIfNeeded: CGDisplayIsBuiltin(id)),
                                    online: Int32(truncatingIfNeeded: CGDisplayIsOnline(id)),
                                    mirrored: Int32(truncatingIfNeeded: CGDisplayIsInMirrorSet(id)),
-                                   closed: BuiltInRecovery.lidClosed(), canEnable: setEnabled != nil)
+                                   lid: LidReading.read(), canEnable: setEnabled != nil)
         }
         return nil
     }
