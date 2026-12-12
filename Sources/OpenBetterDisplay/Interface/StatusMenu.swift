@@ -1,5 +1,5 @@
 /**
- * [INPUT]: NSStatusItem 区分左键、右键和按住 Control 的点击。
+ * [INPUT]: NSStatusItem 区分左右键和 Control 点击。打开弹窗前核对屏盖状态。
  * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键显示原生操作菜单。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -41,6 +41,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             return
         }
         if popover != nil { close(); return }
+        workspace.refreshPanel()
         let panel = NSPopover()
         panel.behavior = .transient
         panel.animates = false

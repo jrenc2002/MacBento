@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 提供活动屏、内建屏恢复和模式试用，AudioController 与 ColorController 发布变化。
+ * [INPUT]: Workspace 提供活动屏、屏盖角度与模式试用，AudioController 与 ColorController 发布变化。
  * [OUTPUT]: QuickMenu 用原生 AppKit 控件展示亮度、缩放、刷新率、收藏与声音。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -60,7 +60,8 @@ final class QuickMenu: NSViewController {
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         view = stack
         if let panel = workspace.missingPanel {
-            let button = NSButton(title: panel.target.name + " · " + panel.state.rawValue,
+            let angle = panel.lid.angle.map { " · \($0)°" } ?? ""
+            let button = NSButton(title: panel.target.name + " · " + panel.state.rawValue + angle,
                                   target: self, action: #selector(recover))
             button.image = NSImage(systemSymbolName: "laptopcomputer", accessibilityDescription: nil)
             button.imagePosition = .imageLeading
@@ -147,7 +148,7 @@ final class QuickMenu: NSViewController {
             self.show(next)
             self.fit()
         }.store(in: &subscriptions)
-        workspace.$missingPanel.removeDuplicates().dropFirst().sink { [weak self] _ in
+        workspace.$missingPanel.map { $0?.state }.removeDuplicates().dropFirst().sink { [weak self] _ in
             self?.onTopologyChange?()
         }.store(in: &subscriptions)
         workspace.backlightChanges.sink { [weak self] id in

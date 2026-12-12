@@ -20,7 +20,7 @@
 
 - [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键，区分背光和软件调光，显示调节反馈。
 
-- [Advanced/](Advanced/CLAUDE.md) 按系统能力控制 HDR、旋转和连接，增加确认与回退。
+- [Advanced/](Advanced/CLAUDE.md) 读取铰链，按外屏状态模拟合盖。控制 HDR、旋转和连接。
 
 - [Network/](Network/CLAUDE.md) 加入局域网接收机和电视的手动控制。
 

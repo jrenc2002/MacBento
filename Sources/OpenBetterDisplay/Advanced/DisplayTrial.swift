@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 AdvancedDisplayAPI 的实时读写、AppKit 的屏幕变化通知和独立确认窗。
- * [OUTPUT]: 对外提供 DisplayTrial 的试用、恢复、重新连接和全部显示器睡眠入口。
+ * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。手动控制与合盖共用同一条睡眠请求。
  * [POS]: Advanced 的事务协调者。仅记住本应用断开的设备。外部已断开的内建屏只响应手动重连。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -187,14 +187,17 @@ final class DisplayTrial: ObservableObject {
     func sleepAll() {
         guard !busy else { return }
         issue = nil
+        Self.requestDisplaySleep { [weak self] error in self?.issue = error }
+    }
+
+    static func requestDisplaySleep(completion: @escaping @MainActor (String?) -> Void) {
         let command = Process()
         command.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
         command.arguments = ["displaysleepnow"]
-        command.terminationHandler = { [weak self] result in
-            if result.terminationStatus != 0 {
-                Task { @MainActor in self?.issue = "系统拒绝让显示器睡眠。" }
-            }
+        command.terminationHandler = { result in
+            let failure = result.terminationStatus != 0
+            Task { @MainActor in completion(failure ? "系统拒绝让显示器睡眠。" : nil) }
         }
-        do { try command.run() } catch { issue = error.localizedDescription }
+        do { try command.run() } catch { completion(error.localizedDescription) }
     }
 }

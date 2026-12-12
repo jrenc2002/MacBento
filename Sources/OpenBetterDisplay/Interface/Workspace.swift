@@ -1,5 +1,5 @@
 /**
- * [INPUT]: AppKit 发送屏幕变化，VirtualStore 按实体屏在线状态选择连接，快捷键、菜单和窗口请求切换显示设置。
+ * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。
  * [OUTPUT]: Workspace 分开保管活动桌面与未显示的内建屏，分派快捷动作并通知面板重读硬件亮度。
  * [POS]: 应用级状态只保留一个实例。启动布局保护时避开模式与高级选项试用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -26,6 +26,7 @@ final class Workspace: ObservableObject {
         }
     }
     let trial = ModeTrial()
+    let lidMode = LidModeController()
     let backlightChanges = PassthroughSubject<CGDirectDisplayID, Never>()
     private let backlightKeys = BacklightKeys()
     private var changes: AnyCancellable?
@@ -42,6 +43,11 @@ final class Workspace: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        lidMode.isPreviewing = { [weak self] in
+            self?.trial.pending == true || LayoutSession.shared.deadline != nil
+        }
+        lidMode.onChange = { [weak self] in self?.refreshPanel() }
+        lidMode.start()
         VirtualStore.shared.restore(screens: screens)
         LayoutSession.shared.startProtection { [weak self] in
             self?.trial.pending == true || DisplayTrial.shared.busy
@@ -53,7 +59,8 @@ final class Workspace: ObservableObject {
         let previous = missingPanel?.target
         screens = DisplayCatalog.screens()
         if started { VirtualStore.shared.update(screens: screens) }
-        missingPanel = AdvancedDisplayAPI.missingBuiltIn(among: screens)
+        refreshPanel()
+        lidMode.screensChanged()
         for display in screens {
             favorites[display.uuid] = Set(UserDefaults.standard.stringArray(forKey: display.favoriteKey) ?? [])
         }
@@ -66,6 +73,11 @@ final class Workspace: ObservableObject {
             }
         }
         if page == nil { page = screens.first.map { .screen($0.id) } ?? .virtual }
+    }
+
+    func refreshPanel() {
+        let updated = AdvancedDisplayAPI.missingBuiltIn(among: screens)
+        if missingPanel != updated { missingPanel = updated }
     }
 
     func toggleFavorite(_ display: DisplayInfo) {

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取 AdvancedDisplayAPI、DisplaySignal 和 CameraArea。Workspace 提供内建屏快照与 ModeTrial。
+ * [INPUT]: 读取设备、信号和摄像头区域。Workspace 提供模拟合盖、内建屏快照与模式试用。
  * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
  * [POS]: Advanced 的原生界面。按设备暴露操作，在任一在线屏幕上提供重新连接入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -32,6 +32,7 @@ struct AdvancedPanel: View {
                 }
             }
             presentation
+            if display?.builtIn == true { LidModeSection() }
             if let signal { signalSection(signal) }
             connection
             Section("睡眠") {
