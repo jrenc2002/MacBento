@@ -1,6 +1,6 @@
 #!/usr/bin/env swift
 /**
- * [INPUT]: Darwin 提供进程路径、资源累计量和单调时钟。MACBENTO_APP 可指定待测程序包。
+ * [INPUT]: Darwin 提供进程路径、资源累计量和单调时钟。MACBENTO_APP 与 MACBENTO_BASELINE 可指定两个程序包。
  * [OUTPUT]: 对两个主进程按相同间隔采样，输出中英双语 Markdown 表格。
  * [POS]: 独立验收工具。只读系统计数器，不向应用注入计时代码。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,11 +8,15 @@
 import Darwin
 import Foundation
 
-let names = ["MacBento", "BetterDisplay"]
-let selectedPath = ProcessInfo.processInfo.environment["MACBENTO_APP"].map {
-    URL(fileURLWithPath: $0).appendingPathComponent("Contents/MacOS/MacBento")
-        .resolvingSymlinksInPath().path
+func executable(_ variable: String) -> String? {
+    ProcessInfo.processInfo.environment[variable].map {
+        URL(fileURLWithPath: $0).appendingPathComponent("Contents/MacOS/MacBento")
+            .resolvingSymlinksInPath().path
+    }
 }
+let selectedPath = executable("MACBENTO_APP")
+let baselinePath = executable("MACBENTO_BASELINE")
+let names = ["MacBento", baselinePath == nil ? "BetterDisplay" : "MacBento baseline"]
 
 // MARK: - 按可执行文件名全匹配，排除名称前缀相同的辅助进程。
 
@@ -26,12 +30,16 @@ func findProcesses() -> [String: [pid_t]] {
     for pid in pids.prefix(max(0, Int(count))) {
         let length = path.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
         guard length > 0, let name = String(cString: path).split(separator: "/").last else { continue }
-        guard names.contains(String(name)) else { continue }
-        if name == "MacBento", let selectedPath {
+        if name == "MacBento" {
             let executable = URL(fileURLWithPath: String(cString: path)).resolvingSymlinksInPath()
-            guard executable.path == selectedPath else { continue }
+            if executable.path == baselinePath {
+                matches[names[1], default: []].append(pid)
+            } else if selectedPath == nil || executable.path == selectedPath {
+                matches[names[0], default: []].append(pid)
+            }
+        } else if baselinePath == nil && name == "BetterDisplay" {
+            matches[names[1], default: []].append(pid)
         }
-        matches[String(name), default: []].append(pid)
     }
     return matches
 }

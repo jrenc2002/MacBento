@@ -17,6 +17,14 @@ MACBENTO_APP=dist/universal/MacBento.app swift Benchmarks/compare.swift 60
 MACBENTO_APP=dist/universal/MacBento.app swift Benchmarks/resolution.swift
 ```
 
+比较 MacBento 两个版本时，指定两个不同的程序包路径。两份程序都应处于相同的窗口状态，且应隔离自动化设置。脚本只读已运行的进程。
+
+To compare MacBento versions, specify two distinct bundle paths. Match window visibility and isolate automation settings. The script only reads existing processes.
+
+```sh
+MACBENTO_APP=dist/0.9.0/MacBento.app MACBENTO_BASELINE=dist/0.8.0/MacBento.app swift Benchmarks/compare.swift 20
+```
+
 ## 复现步骤 / Reproduction
 
 1. 使用发布版。记录系统、芯片、两款应用的版本和当前提交。
