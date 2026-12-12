@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 命令行给出部分模式条件，快捷指令给出包含渲染像素的完整模式。DisplayCatalog 枚举实际选项。
- * [OUTPUT]: ModeCommand 核对模式与设备身份后切换。读回不符时恢复旧模式。
+ * [OUTPUT]: ModeCommand 核对模式与设备身份后切换。读回不符时恢复旧模式。成功后仅更新已启用的保护项。
  * [POS]: 两个自动化入口共用匹配、提交和还原路径。离线测试只注入读写闭包。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -97,7 +97,7 @@ struct ModeCommand: Equatable {
             throw Failure.changed
         }
         let modes = DisplayCatalog.available(id)
-        try apply(to: screen, available: modes.map(DisplayMode.init), matches: {
+        let selected = try apply(to: screen, available: modes.map(DisplayMode.init), matches: {
             DisplayCatalog.isOnline(id) && DisplayCatalog.identity(id) == screen.uuid
         }, read: {
             CGDisplayCopyDisplayMode(id).map(DisplayMode.init)
@@ -106,18 +106,20 @@ struct ModeCommand: Equatable {
             guard let mode else { return false }
             return CGDisplaySetDisplayMode(id, mode, nil) == .success
         })
+        ModePreferences(defaults: .standard).accept(selected, for: screen.uuid)
     }
 
+    @discardableResult
     func apply(to screen: DisplayInfo, available: [DisplayMode], matches: () -> Bool,
-               read: () -> DisplayMode?, write: (DisplayMode) -> Bool) throws {
+               read: () -> DisplayMode?, write: (DisplayMode) -> Bool) throws -> DisplayMode {
         let original = screen.current
         let selected = try select(current: original, available: available)
         guard read() == original, matches() else { throw Failure.changed }
-        guard selected != original else { return }
+        guard selected != original else { return selected }
         let accepted = write(selected)
         let actual = read()
         guard matches() else { throw Failure.changed }
-        if accepted && actual == selected { return }
+        if accepted && actual == selected { return selected }
         // 系统接受切换后，旧读数仍可短暂保留。重发原模式以覆盖待生效的设置。
         if accepted || actual != original {
             let reverted = write(original)
