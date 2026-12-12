@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分纯文本与图片识别。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分图片置顶、纯文本与图片识别。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -34,8 +34,8 @@ struct ToolGroup: Identifiable {
                       "window tile snap halves thirds grid 网格 框选 分屏 左右 上下 四角 三等分 居中"),
             ToolEntry(.launcher, "快速启动", "找应用、收藏和打开", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator"),
-            ToolEntry(.capture, "截屏与录屏", "主屏、窗口和选区", "camera.viewfinder", .orange,
-                      "capture screenshot recording 截图 录制 录像 倒计时 剪贴板"),
+            ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
+                      "capture screenshot recording 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.textScan, "图片转文字", "识别中英文", "text.viewfinder", .teal,
                       "OCR 图片识别 截图 文字 中英文 剪贴板 text recognition"),
             ToolEntry(.plainText, "纯文本工具", "清格式、去重与合并", "textformat", .cyan,

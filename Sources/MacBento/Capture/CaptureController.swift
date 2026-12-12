@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 面板传入单次麦克风选择。RecordingMicrophone 核实权限与输入。ColorController 负责临时隐藏调光遮罩。
- * [OUTPUT]: CaptureController 只允许一次任务。手动停止与限时录制共用系统进程和文件核验，麦克风录制另查音轨。
+ * [OUTPUT]: CaptureController 只允许一次任务。保存成功的截图仅登记文件身份。手动停止与限时录制共用文件核验，麦克风录制另查音轨。
  * [POS]: 仅主动发起的面板录制会等待授权。结束或取消时释放临时菜单并恢复窗口。音轨缺失仍保留影片。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -133,6 +133,9 @@ final class CaptureController: NSObject, ObservableObject {
             }
             if let file, let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 {
                 saved = file
+                if plan.directory == .picturesDirectory {
+                    PinnedCaptures.shared.remember(file, plan: plan, exitCode: code, cancelled: Task.isCancelled)
+                }
                 if plan.usesMicrophone {
                     removeStatus()
                     recording = false

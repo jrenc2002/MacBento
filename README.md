@@ -161,6 +161,16 @@ System CPU spans all cores. A process using one full core reads 100%. System mem
 
 ![示例进程按磁盘读出速率排序 / Sample processes sorted by disk read rate](Packaging/DiskRates.png)
 
+**置顶图片 / Pin images**
+
+打开“截屏与录屏”或右键图标进入同名菜单。选择本地 PNG、JPEG、TIFF 或 HEIC，或置顶 MacBento 最近保存到文件的截图。可同时置顶三张，分别调整大小、位置和透明度。浮窗也会出现在后续截屏和录屏中。
+
+图片上限为 64 MiB 和 3600 万像素。预览长边最多 2048 像素，总计最多 200 万像素。复制按钮只复制预览。关闭后释放该预览。退出后不恢复浮窗。
+
+Open Capture from the control window or the right-click menu. Choose a local PNG, JPEG, TIFF or HEIC file, or pin the last screenshot saved to a file by MacBento. Resize, move and adjust the opacity of up to three floating images. Visible pins can appear in subsequent captures and recordings.
+
+Files are limited to 64 MiB and 36 megapixels. Each preview is capped at 2048 pixels on its longest edge and two megapixels in total. Copy places the preview on the clipboard. Closing releases the preview. Pins do not reopen after relaunch.
+
 **截屏和录屏 / Screenshots and recordings**
 
 “截屏时暂时隐藏软件调光遮罩”默认关闭。开启后，MacBento 直接截取主屏、选区或窗口时，已调暗的屏幕会在倒计时结束后暂时变亮。截屏结束、失败或取消后，按最新亮度恢复。录屏和系统工具栏不受此开关影响。

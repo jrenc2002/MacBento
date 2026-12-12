@@ -1,6 +1,6 @@
 /**
  * [INPUT]: NSStatusItem 区分左右键和 Control 点击。MenuIcon 切换系统图标。用户操作时才取得工作区。
- * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键按需读取分屏预设与电量，分发分屏、截录屏、文本和二维码动作。
+ * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键按需读取分屏预设与电量，分发分屏、截录屏、图片置顶、文本和二维码动作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -73,6 +73,17 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
                 item.target = self
             }
             captureMenu.addItem(.separator())
+            let pins = PinnedCaptures.shared
+            if pins.hasRecent && pins.canPin {
+                captureMenu.addItem(withTitle: "置顶最近截图", action: #selector(pinRecent), keyEquivalent: "").target = self
+            }
+            if pins.canPin {
+                captureMenu.addItem(withTitle: "置顶本地图片…", action: #selector(pinLocal), keyEquivalent: "").target = self
+            }
+            if pins.hasPins {
+                captureMenu.addItem(withTitle: "关闭全部置顶图片", action: #selector(closePins), keyEquivalent: "").target = self
+            }
+            captureMenu.addItem(.separator())
             captureMenu.addItem(withTitle: "截屏与录屏设置…", action: #selector(captures), keyEquivalent: "").target = self
             capture.submenu = captureMenu
             let battery = BatterySnapshot.current.menuTitle ?? "电源状态"
@@ -131,6 +142,9 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     @objc private func textScan() { workspace.show(.textScan) }
     @objc private func plainText() { workspace.show(.plainText) }
     @objc private func qrCode() { workspace.show(.qrCode) }
+    @objc private func pinRecent() { PinnedCaptures.shared.pinRecent() }
+    @objc private func pinLocal() { PinnedCaptures.shared.chooseImage() }
+    @objc private func closePins() { PinnedCaptures.shared.closeAll() }
     @objc private func captures() { workspace.show(.capture) }
     @objc private func power() { workspace.show(.battery) }
     @objc private func activity() { workspace.show(.activity) }

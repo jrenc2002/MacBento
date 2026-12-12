@@ -1,6 +1,6 @@
 /**
- * [INPUT]: CaptureController 提供任务、目的地与输出。CaptureOptions 保存文件格式、点击效果和录制时限。
- * [OUTPUT]: CapturePanel 只在本次录制请求内传递麦克风选择。离开页面时清空选择并取消待确认的授权。
+ * [INPUT]: CaptureController 提供任务和目的地。CaptureOptions 保存格式与时限。PinnedCaptures 提供最近截图与浮窗数量。
+ * [OUTPUT]: CapturePanel 提供用户主动置顶和关闭图片的入口。仅在本次录制内传递麦克风选择，离页取消待确认的授权。
  * [POS]: 打开页面或勾选选项均不请求权限。菜单、快捷键和系统工具栏独立于本页的单次录音选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ import SwiftUI
 @MainActor
 struct CapturePanel: View {
     @ObservedObject private var capture = CaptureController.shared
+    @ObservedObject private var pins = PinnedCaptures.shared
     @State private var microphone = false
 
     var body: some View {
@@ -53,6 +54,7 @@ struct CapturePanel: View {
                     }
                     .groupToolGlass()
                     photoSettings.disabled(capture.action != nil)
+                    pinControls
                 }
                 Divider()
                 VStack(alignment: .leading, spacing: 12) {
@@ -117,6 +119,26 @@ struct CapturePanel: View {
         let origin = CapturePlan.Origin.panel(microphone: microphone)
         microphone = false
         capture.run(action, from: origin)
+    }
+
+    private var pinControls: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Label("图片置顶", systemImage: "pin")
+                if pins.loading { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("置顶最近截图") { pins.pinRecent() }
+                    .disabled(!pins.hasRecent || !pins.canPin || capture.action != nil)
+                Button("选择图片…") { pins.chooseImage() }
+                    .disabled(!pins.canPin || capture.action != nil)
+                if pins.hasPins { Button("全部关闭") { pins.closeAll() } }
+            }
+            if pins.count >= PinnedCaptures.capacity {
+                hint("已置顶 \(pins.count) 张。请先关闭一张，再添加图片。")
+            } else {
+                hint("可置顶本次启动后保存的最近截图或本地图片。最多 \(PinnedCaptures.capacity) 张。可见的图片会出现在截屏和录屏中。")
+            }
+        }
     }
 
     private var photoSettings: some View {
