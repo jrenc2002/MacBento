@@ -9,6 +9,11 @@
 - MenuLayout.png 展示系统图标与十二项可见性选项。仅供 README 使用。
 - GridPresets.png 展示网格选区和三条示例预设。仅供 README 使用。
 - DiskRates.png 以合成进程展示读出速率排序。仅供 README 使用。
+- Arrangement.png 用两个示例桌面展示网格、主屏和布局预设。
+- ResolutionSlots.png 展示五个按屏指定的分辨率收藏位。
+- DisplayBadge.png 展示桌面编号与镜像副屏编号。
+- TVRemote.png 用模拟物理地址展示音量键和电视输入选项。
+- ImageExport.png 展示本机构建提供的图片格式和缩小选项。
 - Tiling.png 展示网格选区、分屏布局与窗口间距。仅供 README 使用。
 - Scale.png 用模拟 4K 面板展示界面放大率和等比例档位。
 - ScalingAudit.png 用示例配置展示 HiDPI 与标准模式的核验结果。

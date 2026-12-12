@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.16.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.17.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -49,6 +49,21 @@ The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterD
 | ![按需防休眠 / Optional idle sleep prevention](Packaging/Awake.png) | ![限时保留或恢复 / Keep or revert before timeout](Packaging/ProfilePreview.png) |
 
 ![用缩放面板截图演示图片置顶 / Pinning a screenshot of the scale panel](Packaging/Pin.png)
+
+</details>
+
+<details>
+<summary>展开查看屏幕排列、收藏快捷键、电视遥控和图片转换 / Preview arrangement, favorite slots, TV remote and image export</summary>
+
+| 排列与镜像 / Layout | 图片转换 / Image export |
+|---|---|
+| ![示例双屏和网格 / Example dual display layout](Packaging/Arrangement.png) | ![导出选项 / Image formats and dimensions](Packaging/ImageExport.png) |
+
+| 分辨率收藏 / Resolution slots | 电视遥控 / TV remote |
+|---|---|
+| ![五个独立收藏位 / Five slots per display](Packaging/ResolutionSlots.png) | ![示例电视连接 / Sample TV connection](Packaging/TVRemote.png) |
+
+![镜像桌面共用编号提示 / Mirrored desktops share an overlay](Packaging/DisplayBadge.png)
 
 </details>
 
