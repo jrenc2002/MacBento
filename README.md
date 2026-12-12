@@ -1,6 +1,6 @@
 # OpenBetterDisplay
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.3.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.4.0 preview**
 
 在菜单栏调节显示器，在原生窗口配置多屏工作区。界面为简体中文。代码只依赖苹果系统框架。
 
@@ -51,6 +51,22 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 ### 快速操作 / Quick actions
 
+**0.4.0 新增 / New in 0.4.0**
+
+- 菜单栏用 AppKit 显示当前屏幕。手动选屏后，应用在本次运行中记住选择。屏幕列表变化时，菜单关闭，防止操作落到另一台设备。
+- 在兼容的 MacBook 上，打开“高级”切换摄像头两侧的显示区域。系统须提供同宽、同密度、同刷新率的两个安全模式。15 秒内没有确认会还原。
+- “色彩”页可按屏收藏五个已安装的 ICC 色彩配置。点击收藏先试用。暂停调色会保留软件亮度。
+- 虚拟屏可按英寸或像素密度设置物理尺寸。按首选宽高的百分比生成最多 64 档。连接时应用核对首选模式，只对新建的虚拟屏尝试一次切换。系统可按整数像素密度返回尺寸。
+- 在“画中画与串流”打开视频滤镜，分别调节各路输出。关闭滤镜保留参数，重置滤镜保留裁剪和三维色表。
+
+- The AppKit menu remembers the chosen display for the session. It closes when the display list changes to keep gestures on the intended screen.
+- On compatible MacBooks, use Advanced to include or exclude the area beside the camera. Both modes must be safe and share width, density and refresh rate. Unconfirmed changes revert after 15 seconds.
+- Under Color, save five installed ICC profiles per display for quick previews. Pausing color adjustments preserves software brightness.
+- Set a virtual display's diagonal in inches or its pixel density. Generate up to 64 percentage steps relative to its preferred mode. On connection the app checks the initial mode and tries to correct it once on the newly created virtual display. macOS may report dimensions at whole-number pixel densities.
+- Adjust video filters per output under Picture in Picture. Disabling filters retains their settings. Resetting them preserves cropping and the 3D LUT.
+
+**常用设置 / Common settings**
+
 1. 在“快捷键与启动”分别录制提高和降低内建屏亮度的组合键。指针留在外接屏时，这对按键仍控制内建屏。已有背光同步组的成员会跟随变化。
 2. 在“虚拟显示器”选择关联屏幕。可在任一或全部关联屏在线时连接。条件失效只会断开自动建立的连接。手动断开后，应用等条件再次满足才重连。
 3. 浮窗穿透后，鼠标点击会落在它下面的窗口。切回本应用按 ⌥⌘R 恢复全部串流窗口，或在“画中画与串流”中单独恢复。画面裁剪只改变输出，采集范围保持不变。
@@ -77,6 +93,8 @@ app=dist/OpenBetterDisplay.app/Contents/MacOS/OpenBetterDisplay
 "$app" --cli list
 "$app" get -resolution -hiDPI -refreshRate
 "$app" get -displayWithMouse -name -connected
+"$app" get -type=Display -builtIn=on -name -connected
+"$app" get -colorProfileURL
 "$app" get -nightShift -nightShiftValue -trueTone
 "$app" --cli modes DISPLAY
 "$app" --cli hardware DISPLAY
@@ -105,9 +123,9 @@ Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to l
 
 ## 实机测试 / Live test
 
-默认测试不切换屏幕。下列命令会短暂增加一个虚拟桌面。它核对屏幕身份，再切换和还原 HiDPI 模式，最后断开虚拟屏。桌面排列会短暂变化。
+默认测试不切换屏幕。下列命令短暂增加一个 27 英寸虚拟桌面。它核对设备类型、像素密度和首选模式，再切换和还原 HiDPI 模式，最后断开虚拟屏。桌面排列会短暂变化。
 
-The default tests leave display modes alone. The command below briefly adds a virtual desktop. It checks its identity, switches and restores HiDPI modes and disconnects it. Desktop layout changes temporarily.
+The default tests leave display modes alone. The command below briefly adds a 27-inch virtual desktop. It checks device type, pixel density and the preferred mode, switches and restores HiDPI modes and disconnects it. Desktop layout changes temporarily.
 
 ```sh
 OBD_TEST_VIRTUAL=1 swift test --filter LiveVirtualTests
