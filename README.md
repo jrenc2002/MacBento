@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.9.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.9.1 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字或在屏幕上取色。界面为简体中文。
 
@@ -71,7 +71,11 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 ### 快速操作 / Quick actions
 
-**0.9.0 活动监控 / Activity in 0.9.0**
+**0.9.1 按需启动与活动监控 / On-demand launch and Activity in 0.9.1**
+
+在“快捷键与启动”启用“启动时只显示菜单栏图标”。下次启动时，如果没有启用模拟合盖或布局保护，也没有保存虚拟屏或快捷键配置，首次操作前只创建菜单。已有后台配置仍在启动时加载。
+
+Enable menu-bar-only launch under Shortcuts. On the next launch, the workspace waits until first use when hinge monitoring and layout protection are off and no virtual display or shortcut configurations are saved. Existing background settings still load at startup.
 
 打开“活动监控”才创建采样器。默认每 5 秒更新，可改为 2 或 10 秒。暂停时仅保留画面。切页、最小化、窗口完全被遮住或关闭时，取消采样并清空快照。只保留上一轮差分计数、一份进程列表和每条趋势最近的 30 个点。不会写入磁盘或结束其他进程。
 

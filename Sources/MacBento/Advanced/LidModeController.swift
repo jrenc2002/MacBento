@@ -1,6 +1,6 @@
 /**
  * [INPUT]: LidSensor 提供实测角度，Workspace 通知桌面变化。LidPolicy 根据外屏状态选择动作。
- * [OUTPUT]: LidModeController 持久保存模拟合盖开关，显示角度与错误，验证每次内建屏连接变化。
+ * [OUTPUT]: LidModeController 提供模拟合盖启动偏好，显示角度与错误，验证每次内建屏连接变化。
  * [POS]: 仅启用时保留传感器。连接控制沿用 AdvancedDisplayAPI，显示器睡眠由 DisplayTrial 发起。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,7 +22,7 @@ private actor HingeMonitor {
 @MainActor
 final class LidModeController: ObservableObject {
     private typealias API = AdvancedDisplayAPI
-    private static let preference = "simulateClosedLid"
+    static let preference = "simulateClosedLid"
     @Published private(set) var enabled = false
     @Published private(set) var reading: LidReading?
     @Published private(set) var message: String?

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 AppKit 离屏排列菜单控件，不触发硬件写入或系统设置。
- * [OUTPUT]: 验证工具搜索、分屏动作映射、断开关闭、缩放行对齐以及手动音量和缺失读数的区别。
+ * [OUTPUT]: 验证菜单启动条件、工具搜索、分屏动作映射、断开关闭、缩放行对齐和手动音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,27 @@ import XCTest
 @testable import MacBento
 
 final class MenuTests: XCTestCase {
+    @MainActor func testMenuOnlyDefersWorkspaceUnlessBackgroundWorkIsConfigured() async throws {
+        let name = "MacBento.MenuLaunch." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertTrue(Workspace.needsLaunch(menuOnly: false, defaults: defaults))
+        XCTAssertFalse(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+        defaults.set(true, forKey: LidModeController.preference)
+        XCTAssertTrue(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+        defaults.set(false, forKey: LidModeController.preference)
+        XCTAssertFalse(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+        defaults.set("saved", forKey: LayoutProtection.selectionKey)
+        XCTAssertTrue(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+        defaults.removeObject(forKey: LayoutProtection.selectionKey)
+        for key in [VirtualStore.key, ShortcutController.bindingsKey] {
+            defaults.set(Data([1]), forKey: key)
+            XCTAssertTrue(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+            defaults.removeObject(forKey: key)
+            XCTAssertFalse(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+        }
+    }
+
     func testToolsShareUniqueRoutesAndSupportMultipleSearchTerms() {
         let groups = ToolGroup.catalog(screens: [], panel: nil)
         func found(_ text: String) -> [Page] {

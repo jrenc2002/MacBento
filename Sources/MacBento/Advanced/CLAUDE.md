@@ -3,7 +3,7 @@
 
 - AdvancedDisplayAPI.swift 复用 DisplayCatalog 在线状态与身份。为命令和快捷键区分实体、虚拟与未知设备。从 CoreDisplay 或唯一匹配的端口读取系统 EDID。核验 MonitorPanel 方法后执行方向、HDR、参考模式和连接请求。
 - LidPolicy.swift 连续两次确认开合。按实体屏状态选择动作，只恢复本功能关闭的屏幕。
-- LidModeController.swift 按用户开关启停角度监测。按桌面变化重新判断，验证连接结果。无外屏时只请求显示器睡眠。
+- LidModeController.swift 启动判定与角度监测共用模拟合盖偏好。按桌面变化重新判断，验证连接结果。无外屏时只请求显示器睡眠。
 - LidReading.swift 只读苹果内置铰链的三字节角度报告。优先使用角度，保留电源服务原值。传感器缺席且禁用睡眠时，否定标志不能证明开盖。
 - BuiltInRecovery.swift 用屏盖位置和屏幕状态区分断开、合盖和镜像。重连前再次核对设备身份。
 - DisplayTrial.swift 复用显示器睡眠请求。核实手动重连和试用结果。仅自动恢复本次运行断开的显示器。

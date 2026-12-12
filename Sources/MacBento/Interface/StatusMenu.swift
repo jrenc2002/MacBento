@@ -1,5 +1,5 @@
 /**
- * [INPUT]: NSStatusItem 区分左右键和 Control 点击。打开弹窗前核对屏盖状态。
+ * [INPUT]: NSStatusItem 区分左右键和 Control 点击。用户操作时才向应用委托取得工作区。
  * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键显示电量并分发分屏、截屏、录屏与导航动作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,12 +9,13 @@ import AppKit
 @MainActor
 final class StatusMenu: NSObject, NSPopoverDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private let workspace: Workspace
+    private let loadWorkspace: () -> Workspace
+    private var workspace: Workspace { loadWorkspace() }
     private var popover: NSPopover?
     private var preferred: String?
 
-    init(workspace: Workspace) {
-        self.workspace = workspace
+    init(workspace: @escaping () -> Workspace) {
+        loadWorkspace = workspace
         super.init()
         guard let button = item.button else { return }
         button.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: "MacBento")

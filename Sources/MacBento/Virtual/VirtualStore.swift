@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 推送快照。AdvancedDisplayAPI 识别实体屏。VirtualBridge 接收模式和毫米尺寸。
- * [OUTPUT]: VirtualStore 保存配置，向面板提供在线实体屏、连接来源和首选模式失败原因。
+ * [OUTPUT]: VirtualStore 提供配置存储键和保存的配置，向面板提供在线实体屏、连接来源和首选模式失败原因。
  * [POS]: 仅在关联条件变化时执行规则。条件失效时只释放该规则建立的连接。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -34,7 +34,7 @@ final class VirtualStore: ObservableObject {
     @Published private(set) var automaticConnections = Set<UInt32>()
     var supported: Bool { MBTVirtualConnection.available }
 
-    private static let key = "virtualDisplays.v1"
+    static let key = "virtualDisplays.v1"
     private let defaults: UserDefaults
     private let makeConnection: (VirtualProfile) throws -> VirtualConnection
 

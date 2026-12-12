@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Carbon 注册全局热键，AppKit 只在编辑时接收本窗口按键，UserDefaults 保留绑定。
- * [OUTPUT]: ShortcutController.shared 路由动作并显示反馈，供应用启动和快捷键页共用。
+ * [OUTPUT]: ShortcutController 提供启动绑定存储键。单例路由已注册动作并显示反馈。
  * [POS]: Shortcuts 的注册边界。替换前先试注册新组合，失败时保留原组合。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,7 +11,7 @@ import Carbon.HIToolbox
 final class ShortcutController: ObservableObject {
     static let shared = ShortcutController()
     nonisolated private static let signature: OSType = 0x4F424448 // OBDH
-    private static let bindingsKey = "shortcuts.bindings"
+    static let bindingsKey = "shortcuts.bindings"
     private static let feedbackKey = "shortcuts.feedback"
     private var perform: ((ShortcutAction) -> Void)?
     private var eventHandler: EventHandlerRef?

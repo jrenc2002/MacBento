@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口和菜单事件。
- * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 按需挂载 SwiftUI，提供采集时可临时收起的窗口。
- * [POS]: 只有 Workspace 和状态栏图标常驻，后台快捷键与虚拟屏不依赖主窗口。
+ * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 按需创建工作区和主窗口，提供采集时可临时收起的窗口。
+ * [POS]: 仅菜单栏启动且没有后台配置时，推迟到首次操作才读取桌面。已有后台配置在启动时恢复。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -26,7 +26,16 @@ enum Launcher {
 
 @MainActor
 final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    private lazy var workspace = Workspace()
+    private var activeWorkspace: Workspace?
+    private var workspace: Workspace {
+        if let activeWorkspace { return activeWorkspace }
+        let model = Workspace()
+        activeWorkspace = model
+        model.openWindow = { [weak self] in self?.showWindow() }
+        model.closePopover = { [weak self] in self?.status?.close() }
+        model.start()
+        return model
+    }
     private var status: StatusMenu?
     private var window: NSWindow?
     private let menuOnly = UserDefaults.standard.bool(forKey: "MenuBarOnly")
@@ -34,10 +43,8 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(menuOnly ? .accessory : .regular)
         installCommands()
-        workspace.openWindow = { [weak self] in self?.showWindow() }
-        status = StatusMenu(workspace: workspace)
-        workspace.closePopover = { [weak self] in self?.status?.close() }
-        workspace.start()
+        status = StatusMenu { [unowned self] in self.workspace }
+        if Workspace.needsLaunch(menuOnly: menuOnly, defaults: .standard) { _ = workspace }
         if !menuOnly { showWindow() }
     }
 
@@ -47,7 +54,7 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-    func applicationWillTerminate(_ notification: Notification) { workspace.restore() }
+    func applicationWillTerminate(_ notification: Notification) { activeWorkspace?.restore() }
 
     // MARK: - 窗口关闭时清理托管视图，保留当前设备和页面选择。
     @objc private func showWindow() {
