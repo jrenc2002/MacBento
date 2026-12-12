@@ -1,7 +1,7 @@
 /**
  * [INPUT]: AppKit 发送屏幕变化，快捷键、菜单和窗口请求切换显示设置。
  * [OUTPUT]: Workspace 保存当前桌面、导航、分组与收藏，统一分派快捷动作。
- * [POS]: 应用级状态只保留一个实例。显示模式试用和临时调光由各自控制器持有。
+ * [POS]: 应用级状态只保留一个实例。启动布局保护时避开模式与高级选项试用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -37,6 +37,9 @@ final class Workspace: ObservableObject {
         guard !started else { return }
         started = true
         VirtualStore.shared.restore()
+        LayoutSession.shared.startProtection { [weak self] in
+            self?.trial.pending == true || DisplayTrial.shared.busy
+        }
         ShortcutController.shared.start { [weak self] in self?.perform($0) }
     }
 

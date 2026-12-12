@@ -9,7 +9,7 @@
 
 - AudioTests.swift 验证声音属性与音量边界。
 
-- LayoutTests.swift 验证吸附、布局试用和热插拔。
+- LayoutTests.swift 验证吸附、布局保护、试用和热插拔。
 
 - ColorTests.swift 验证临时调光及色彩曲线。
 

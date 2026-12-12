@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 CoreGraphics 几何类型和系统提供的屏幕标识。
- * [OUTPUT]: LayoutDraft 编辑主屏、位置和镜像。LayoutPreset 在重连后匹配同一组设备。
+ * [OUTPUT]: LayoutDraft 编辑主屏、位置和镜像。LayoutPreset 精确匹配设备，忽略镜像副屏坐标。
  * [POS]: Layout 的纯计算层。画布和系统事务共用左上角为原点的坐标。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -95,6 +95,7 @@ struct LayoutDraft: Equatable {
 
 // ---- 持久化只存设备身份、位置和镜像，不覆盖分辨率 ----
 struct LayoutPreset: Codable, Identifiable {
+    static let storageKey = "layout.presets"
     private struct Placement: Codable {
         let origin: CGPoint
         let source: String?
@@ -131,7 +132,8 @@ struct LayoutPreset: Codable, Identifiable {
             if placement.source != nil && source == nil { return nil }
             let screen = draft.screens[index]
             if screen.locked && source != screen.mirror { return nil }
-            draft.screens[index].frame.origin = placement.origin
+            // 系统决定镜像副屏的位置。比较保护布局时只看镜像来源。
+            if source == nil { draft.screens[index].frame.origin = placement.origin }
             draft.screens[index].mirror = source
         }
         return draft.isValid ? draft : nil

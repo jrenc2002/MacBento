@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 CoreGraphics 配置事务、ColorSync 设备 UUID 和 NSScreen 名称。
- * [OUTPUT]: LayoutSession 读取在线屏，先试用布局，再确认或撤销。
+ * [INPUT]: 依赖 CoreGraphics 配置事务、ColorSync 设备 UUID 和 LayoutProtection 系统通知。
+ * [OUTPUT]: LayoutSession 读取在线屏，手动和自动恢复共用同一条试用及撤销路径。
  * [POS]: Layout 与系统之间的写入边界。仅确认操作可把布局保留到注销。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -85,16 +85,23 @@ struct LayoutBackend {
 // ---- 试用与回退 ----
 @MainActor
 final class LayoutSession: ObservableObject {
-    static let shared = LayoutSession(backend: .system)
+    static let shared = LayoutSession(backend: .system, defaults: .standard)
     @Published var draft = LayoutDraft(screens: [], main: 0)
     @Published private(set) var deadline: Date?
     @Published var message: String?
+    @Published private(set) var protectedPreset: LayoutPreset?
+    @Published private(set) var automatic = false
     private var original = LayoutDraft(screens: [], main: 0)
     private var timeout: Task<Void, Never>?
     private let backend: LayoutBackend
+    private let defaults: UserDefaults?
+    private var protection: LayoutProtection?
+    private var pendingCheck: Task<Void, Never>?
+    private var otherTrial: () -> Bool = { false }
 
-    init(backend: LayoutBackend) {
+    init(backend: LayoutBackend, defaults: UserDefaults? = nil) {
         self.backend = backend
+        self.defaults = defaults
     }
 
     var modified: Bool { draft != original }
@@ -114,31 +121,40 @@ final class LayoutSession: ObservableObject {
 
     func preview(seconds: Int = 15) {
         guard deadline == nil, modified else { return }
+        if !automatic && protectedPreset != nil { disableProtection() }
         do {
             guard try backend.read() == original else { throw LayoutFailure.changed }
+            deadline = Date().addingTimeInterval(TimeInterval(seconds))
             try backend.write(draft, .forAppOnly)
             message = nil
-            deadline = Date().addingTimeInterval(TimeInterval(seconds))
             timeout = Task {
                 do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
                 if !Task.isCancelled { finish(keep: false) }
             }
         } catch {
+            deadline = nil
             message = error.localizedDescription
         }
     }
 
     func finish(keep: Bool) {
         guard deadline != nil else { return }
+        if automatic && !keep { select(nil) }
         do {
             let live = try backend.read()
             // 热插拔会复用显示器编号。身份变化时不能再写旧布局。
             let sameDevices = live.screens.elementsEqual(original.screens) { $0.id == $1.id && $0.uuid == $1.uuid }
             guard sameDevices else {
+                if automatic { select(nil) }
                 endPreview()
                 throw LayoutFailure.changed
             }
+            if automatic && keep && protectedPreset?.restoring(on: live) != live {
+                message = "系统未采用完整布局，无法保留。"
+                return
+            }
             try backend.write(keep ? draft : original, keep ? .forSession : .forAppOnly)
+            if automatic && keep { select(protectedPreset) }
             endPreview()
         } catch {
             message = error.localizedDescription
@@ -147,9 +163,76 @@ final class LayoutSession: ObservableObject {
     }
 
     private func endPreview() {
+        protection?.dismiss()
+        automatic = false
         timeout?.cancel()
         timeout = nil
         deadline = nil
         refresh(discard: true)
+    }
+}
+
+// ---- 保护只在用户选定布局后生效，不轮询显示器 ----
+extension LayoutSession {
+    func startProtection(otherTrial: @escaping () -> Bool) {
+        guard protection == nil else { return }
+        self.otherTrial = otherTrial
+        let watcher = LayoutProtection()
+        protection = watcher
+        watcher.observe(session: self)
+        if NSEvent.modifierFlags.contains(.option) {
+            disableProtection()
+            return
+        }
+        guard let id = defaults?.string(forKey: LayoutProtection.selectionKey),
+              let data = defaults?.data(forKey: LayoutPreset.storageKey),
+              let saved = try? JSONDecoder().decode([LayoutPreset].self, from: data),
+              let preset = saved.first(where: { $0.id.uuidString == id }) else { return }
+        protect(preset)
+    }
+
+    func protect(_ preset: LayoutPreset) {
+        guard deadline == nil else { return }
+        select(preset)
+        scheduleProtection()
+    }
+
+    func disableProtection() {
+        if automatic { finish(keep: false) } else { select(nil) }
+    }
+
+    private func select(_ preset: LayoutPreset?) {
+        pendingCheck?.cancel()
+        pendingCheck = nil
+        protectedPreset = preset
+        defaults?.set(preset?.id.uuidString, forKey: LayoutProtection.selectionKey)
+    }
+
+    func scheduleProtection(after delay: Duration = .seconds(1)) {
+        guard protectedPreset != nil, deadline == nil else { return }
+        pendingCheck?.cancel()
+        pendingCheck = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            if !Task.isCancelled { self?.restoreIfNeeded() }
+        }
+    }
+
+    func restoreIfNeeded(seconds: Int = 15) {
+        guard let preset = protectedPreset, deadline == nil, !modified, !otherTrial() else { return }
+        guard let live = try? backend.read(), live.isValid,
+              let target = preset.restoring(on: live), target != live else { return }
+        original = live
+        draft = target
+        // 先清除启动时的选择。试用中退出或崩溃后，下次启动保持停用。
+        defaults?.removeObject(forKey: LayoutProtection.selectionKey)
+        automatic = true
+        preview(seconds: seconds)
+        guard deadline != nil else {
+            automatic = false
+            select(nil)
+            draft = original
+            return
+        }
+        protection?.present(session: self, preset: preset)
     }
 }

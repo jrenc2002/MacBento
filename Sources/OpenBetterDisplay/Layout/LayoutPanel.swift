@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 LayoutSession 的在线屏幕和布局草稿，AppStorage 保存命名布局。
- * [OUTPUT]: LayoutPanel 提供可拖动的屏幕排列、主屏选择、镜像和布局预设。
- * [POS]: Layout 的 SwiftUI 入口。手势只改草稿，底栏负责发起试用和确认。
+ * [OUTPUT]: LayoutPanel 提供可拖动的屏幕排列、主屏选择、镜像和预设保护。
+ * [POS]: Layout 的 SwiftUI 入口。手势只改草稿，底栏提供试用和保护停用操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -9,7 +9,7 @@ import SwiftUI
 @MainActor
 struct LayoutPanel: View {
     @ObservedObject private var session = LayoutSession.shared
-    @AppStorage("layout.presets") private var saved = Data()
+    @AppStorage(LayoutPreset.storageKey) private var saved = Data()
     @State private var name = ""
 
     private var draft: LayoutDraft { session.draft }
@@ -45,6 +45,28 @@ struct LayoutPanel: View {
                     }
                 }
                 presetSection
+                if !presets.isEmpty {
+                    Section {
+                        Picker("保护布局", selection: Binding<UUID?>(
+                            get: { session.protectedPreset?.id },
+                            set: { id in
+                                if let preset = presets.first(where: { $0.id == id }) {
+                                    session.protect(preset)
+                                } else {
+                                    session.disableProtection()
+                                }
+                            }
+                        )) {
+                            Text("关闭").tag(nil as UUID?)
+                            ForEach(presets) { preset in
+                                Text(preset.name).tag(Optional(preset.id))
+                            }
+                        }
+                        .disabled(session.modified)
+                    } footer: {
+                        Text("屏幕变化或唤醒后，仅在设备完全匹配时试用已存布局。15 秒内未确认将还原并停用保护。按住 ⌥ 启动也可停用。")
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -118,7 +140,12 @@ struct LayoutPanel: View {
     }
 
     private func save(_ presets: [LayoutPreset]) {
-        do { saved = try JSONEncoder().encode(presets) }
+        do {
+            saved = try JSONEncoder().encode(presets)
+            if let selected = session.protectedPreset, !presets.contains(where: { $0.id == selected.id }) {
+                session.disableProtection()
+            }
+        }
         catch { session.message = error.localizedDescription }
     }
 
@@ -131,12 +158,15 @@ struct LayoutPanel: View {
                 if let deadline = session.deadline {
                     Text("将在 \(deadline, style: .timer) 后还原").monospacedDigit()
                     Spacer()
-                    Button("还原") { session.finish(keep: false) }
+                    Button(session.automatic ? "还原并停用" : "还原") { session.finish(keep: false) }
                     Button("保留至注销") { session.finish(keep: true) }.buttonStyle(.borderedProminent)
                 } else {
                     Button(session.modified ? "放弃更改" : "重新读取") { session.refresh(discard: true) }
+                    if session.protectedPreset != nil {
+                        Button("停用保护") { session.disableProtection() }
+                    }
                     Spacer()
-                    Button("试用布局") { session.preview() }
+                    Button(session.protectedPreset == nil ? "试用布局" : "停用保护并试用") { session.preview() }
                         .buttonStyle(.borderedProminent)
                         .disabled(!session.modified || !draft.isValid)
                 }
