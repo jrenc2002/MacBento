@@ -133,6 +133,10 @@ Changing the toggle or range leaves the image untouched. The combined slider adj
 
 **亮度快捷键 / Brightness shortcuts**
 
+在“快捷键与启动”中，可把提示放在鼠标所在屏幕、主屏或受调节屏幕。没有单一目标时，提示跟随鼠标。可选顶部居中、右上角或底部居中，可切换连续与 16 段进度条，并单独隐藏百分比。提示位置不会改变调节对象。
+
+In Shortcuts, show feedback on the pointer, main or adjusted display. The adjusted-display option falls back to the pointer when no single display applies. Choose top center, top right or bottom center, a continuous or 16-segment bar and an optional percentage. Placement does not change the adjustment target.
+
 在“快捷键与启动”选择调节目标。默认跟随鼠标。焦点模式仅在多屏按键时查询窗口。读取其他应用窗口需要辅助功能权限。跨屏时选覆盖面积最大的屏幕。无法定位时不调节。选择所有屏幕时，按各自亮度调整一次。选择单屏时沿用显示器组同步。分辨率、刷新率和 HiDPI 快捷键仍跟随鼠标。
 
 Choose a brightness target in Shortcuts. The default follows the pointer. With multiple displays, focus mode queries the window only on a key press. Other apps’ windows require Accessibility access. The largest overlap wins. Missing focus leaves all displays unchanged. All-display mode adjusts each display once from its own level. Single-display operations keep group synchronization. Resolution, refresh rate and HiDPI keys still follow the pointer.

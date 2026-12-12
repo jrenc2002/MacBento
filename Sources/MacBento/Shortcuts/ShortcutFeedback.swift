@@ -1,33 +1,51 @@
 /**
- * [INPUT]: ShortcutController 给出图标、动作名称和可选读数。
- * [OUTPUT]: ShortcutFeedback 在指针所在屏幕短暂显示读数。
- * [POS]: Shortcuts 唯一的浮窗。连按时复用无焦点面板。隐藏时释放计时任务、面板和托管视图。
+ * [INPUT]: ShortcutController 提供标题、图标、可选读数和受调节屏幕。FeedbackOptions 提供选屏、位置及外观规则。
+ * [OUTPUT]: ShortcutFeedback 在所选屏幕短暂显示原始标题与可选读数，复用 toolSurface 的系统玻璃和辅助功能外观。
+ * [POS]: Shortcuts 唯一的浮窗。仅在请求时选屏，连按复用无焦点面板。隐藏时释放计时任务、面板和托管视图。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
+
+struct FeedbackReading {
+    static let segments = 16
+    let value: Double
+    var filled: Int { Int((value * Double(Self.segments)).rounded()) }
+
+    init?(_ value: Double?) {
+        guard let value, value.isFinite else { return nil }
+        self.value = min(1, max(0, value))
+    }
+}
 
 @MainActor
 final class ShortcutFeedback {
     private var panel: NSPanel?
     private var dismissal: Task<Void, Never>?
 
-    func show(symbol: String, title: String, value: Double?) {
-        let point = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? NSScreen.main else {
+    func show(symbol: String, title: String, value: Double?, displayID: CGDirectDisplayID? = nil) {
+        let defaults = UserDefaults.standard
+        let target = defaults.string(forKey: FeedbackTarget.key).flatMap(FeedbackTarget.init(rawValue:)) ?? .pointer
+        let placement = defaults.string(forKey: FeedbackPlacement.key).flatMap(FeedbackPlacement.init(rawValue:)) ?? .bottom
+        let screens = NSScreen.screens
+        let desktops = screens.map { screen in
+            (id: screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID, frame: screen.frame)
+        }
+        guard let index = target.index(in: desktops, pointer: NSEvent.mouseLocation, displayID: displayID),
+              let frame = placement.frame(in: screens[index].visibleFrame) else {
+            hide()
             return
         }
-        let window = panel ?? makePanel()
+        let window = panel ?? makePanel(frame: frame)
         panel = window
-        let reading = value.flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }
-        let view = FeedbackView(symbol: symbol, title: title, value: reading)
+        let view = FeedbackView(symbol: symbol, title: title, reading: FeedbackReading(value), size: frame.size)
         if let hosting = window.contentView as? NSHostingView<FeedbackView> {
             hosting.rootView = view
         } else {
-            window.contentView = NSHostingView(rootView: view)
+            let hosting = NSHostingView(rootView: view)
+            hosting.sizingOptions = []
+            window.contentView = hosting
         }
-        let bounds = screen.visibleFrame
-        window.setFrameOrigin(NSPoint(x: bounds.midX - window.frame.width / 2,
-                                      y: bounds.minY + bounds.height * 0.12))
+        window.setFrame(frame, display: true)
         window.orderFrontRegardless()
         dismissal?.cancel()
         dismissal = Task { [weak self] in
@@ -44,8 +62,8 @@ final class ShortcutFeedback {
         panel = nil
     }
 
-    private func makePanel() -> NSPanel {
-        let window = NSPanel(contentRect: CGRect(origin: .zero, size: FeedbackView.size),
+    private func makePanel(frame: CGRect) -> NSPanel {
+        let window = NSPanel(contentRect: frame,
                              styleMask: [.nonactivatingPanel, .borderless],
                              backing: .buffered, defer: false)
         window.backgroundColor = .clear
@@ -59,35 +77,50 @@ final class ShortcutFeedback {
 }
 
 private struct FeedbackView: View {
-    static let size = CGSize(width: 260, height: 78)
     let symbol: String
     let title: String
-    let value: Double?
+    let reading: FeedbackReading?
+    let size: CGSize
+    var appearance = FeedbackAppearance()
 
     var body: some View {
+        let ideal = FeedbackPlacement.size
+        let percentage = reading?.value.formatted(.percent.precision(.fractionLength(0)))
         HStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(.system(size: 24))
                 .frame(width: 32)
             VStack(spacing: 6) {
                 HStack {
-                    Text(title).lineLimit(1)
+                    Text(title).lineLimit(reading == nil ? 2 : 1).minimumScaleFactor(0.85)
                     Spacer()
-                    if let value {
-                        Text(value, format: .percent.precision(.fractionLength(0)))
-                            .monospacedDigit()
+                    if let percentage, appearance.percentage {
+                        Text(percentage).monospacedDigit().fixedSize()
                     }
                 }
                 .font(.headline)
-                if let value {
-                    ProgressView(value: value)
-                        .progressViewStyle(.linear)
-                        .accessibilityLabel(title)
+                if let reading {
+                    if appearance.segmented {
+                        HStack(spacing: 2) {
+                            ForEach(0..<FeedbackReading.segments, id: \.self) { index in
+                                RoundedRectangle(cornerRadius: 1.5)
+                                    .fill(index < reading.filled ? Color.accentColor : Color.primary.opacity(0.18))
+                            }
+                        }
+                        .frame(height: 6)
+                    } else {
+                        ProgressView(value: reading.value).progressViewStyle(.linear)
+                    }
                 }
             }
         }
         .padding(.horizontal, 20)
-        .frame(width: Self.size.width, height: Self.size.height)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .frame(width: ideal.width, height: ideal.height)
+        .toolSurface(radius: 20)
+        .scaleEffect(size.width / ideal.width)
+        .frame(width: size.width, height: size.height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(percentage ?? ""))
     }
 }

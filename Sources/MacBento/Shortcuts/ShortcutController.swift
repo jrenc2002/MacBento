@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Carbon 注册全局热键，AppKit 只在编辑时接收本窗口按键，UserDefaults 保留绑定。
- * [OUTPUT]: ShortcutController 判断是否有待注册的快捷键。单例路由已注册动作并显示反馈。
+ * [OUTPUT]: ShortcutController 判断启动需求，分发已注册动作，向提示窗传递标题、读数与受调节屏幕。
  * [POS]: Shortcuts 的注册边界。替换前先试注册新组合，失败时保留原组合。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -73,9 +73,9 @@ final class ShortcutController: ObservableObject {
         for (action, key) in bindings { register(key, for: action) }
     }
 
-    func showFeedback(symbol: String, title: String, value: Double?) {
+    func showFeedback(symbol: String, title: String, value: Double?, displayID: CGDirectDisplayID? = nil) {
         guard feedbackEnabled else { return }
-        feedback.show(symbol: symbol, title: title, value: value)
+        feedback.show(symbol: symbol, title: title, value: value, displayID: displayID)
     }
 
     // MARK: - 编辑时只监听当前应用

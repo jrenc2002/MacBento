@@ -42,6 +42,7 @@
 - ScalingDraftTests.swift 验证草稿隔离、确认快照、冲突下的只读预览、授权返回顺序和移除后保留编辑内容。
 - ScalingInstallationTests.swift 在临时目录内核对创建、更新、移除和冲突保护。全程不执行管理员授权。
 
+- FeedbackTests.swift 用合成桌面验证提示目标、离线回退、三种位置、极小屏幕和分段读数。
 - ShortcutTests.swift 验证四种亮度目标、焦点读取时机、指针屏模式、显示器睡眠、内建屏优先、背光连按和旧按键存档。
 
 - LidPolicyTests.swift 区分默认保持内屏与主动选择睡眠。模拟唤醒、外屏插拔、开盖恢复和失败重试。

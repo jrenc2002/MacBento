@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。亮度按偏好选屏，模式跟随指针。
- * [OUTPUT]: Workspace 按实际后台任务决定启动时机。协调每屏组合亮度，区分活动桌面和缺席的内建屏，路由快捷键。
+ * [OUTPUT]: Workspace 按后台任务决定启动时机。协调每屏组合亮度，分派快捷键并向提示窗传递单屏目标。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -178,7 +178,8 @@ final class Workspace: ObservableObject {
             if displays.count > 1, !results.isEmpty {
                 feedback.showFeedback(symbol: "sun.max.fill", title: "已调节 \(results.count) 块屏幕", value: nil)
             } else if let result = results.first {
-                feedback.showFeedback(symbol: "sun.max.fill", title: result.0, value: result.1)
+                feedback.showFeedback(symbol: "sun.max.fill", title: result.0, value: result.1,
+                                      displayID: displays.first?.id)
             } else if let failure {
                 feedback.showFeedback(symbol: "exclamationmark.triangle", title: failure, value: nil)
             }
@@ -220,7 +221,7 @@ final class Workspace: ObservableObject {
             trial.preview(mode, on: display)
             if trial.pending {
                 let title = mode.sameScale(as: display.current) ? mode.rate : mode.title
-                shortcuts.showFeedback(symbol: "display", title: title, value: nil)
+                shortcuts.showFeedback(symbol: "display", title: title, value: nil, displayID: display.id)
             }
         case .sleep:
             DisplayTrial.requestDisplaySleep { error in

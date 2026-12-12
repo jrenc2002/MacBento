@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ShortcutController 提供组合和错误，BrightnessTarget 提供选屏规则。按需检查焦点选屏权限。
- * [OUTPUT]: ShortcutsPanel 按功能筛选全局快捷键，说明动作范围，提供反馈预览与启动设置。
+ * [OUTPUT]: ShortcutsPanel 筛选全局快捷键，区分动作与提示的显示目标，提供预览和启动设置。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -32,6 +32,7 @@ struct ShortcutsPanel: View {
                     .disabled(!shortcuts.feedbackEnabled)
                 }
             }
+            if shortcuts.feedbackEnabled { FeedbackOptions() }
             Section("亮度快捷键") {
                 Picker("调节目标", selection: $target) {
                     ForEach(BrightnessTarget.allCases, id: \.self) { Text($0.title).tag($0) }
