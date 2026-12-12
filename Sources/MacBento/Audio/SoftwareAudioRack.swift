@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AudioController 提供输出编号、稳定标识与硬件音量。AudioProfile 提供软件参数。
- * [OUTPUT]: SoftwareAudioRack 只在明确启动后创建会话。故障保留原选择，停止后释放音频路径。
+ * [OUTPUT]: SoftwareAudioRack 只接管本次启动成功的会话。故障保留原选择，停止后释放音频路径。
  * [POS]: 每个输出拥有独立会话。切换默认输出不会把已授权的流改接到另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -113,11 +113,18 @@ final class SoftwareAudioRack: ObservableObject, Identifiable {
         generation = token
         state = .running
         do {
-            session = try factory(device, id, parameters) { [weak self] reason in
+            let playback = try factory(device, id, parameters) { [weak self] reason in
                 guard let self, self.generation == token else { return }
                 self.end(.failed(reason))
             }
-        } catch { end(.failed(error.localizedDescription)) }
+            guard generation == token else {
+                playback.stop()
+                return
+            }
+            session = playback
+        } catch {
+            if generation == token { end(.failed(error.localizedDescription)) }
+        }
     }
 
     private func end(_ next: State) {

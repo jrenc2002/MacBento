@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 隔离的偏好域、合成输出标识与内存会话。故障和计量由测试主动触发。
- * [OUTPUT]: 验证设备隔离、启动与恢复、旧通知、手动音量、不支持硬件时的衰减以及调音旁路。
+ * [OUTPUT]: 验证设备隔离、启动期间故障、恢复、旧通知、手动音量、纯软件衰减与调音旁路。
  * [POS]: 在控制器和 AudioDSP 间复核参数流。不创建系统音频设备或申请授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -131,6 +131,23 @@ final class SoftwareAudioRackTests: XCTestCase {
         XCTAssertEqual(rack.combinedPosition, 0.1)
         XCTAssertEqual(stream.last.volume, 0.125)
         XCTAssertTrue(rack.route(hardwareMute: false).missingHardware)
+    }
+
+    @MainActor func testFailureDuringStartDiscardsReturnedSession() async throws {
+        var playback: FakePlayback?
+        let rack = SoftwareAudioRack(device: 44, uid: "interrupted", name: "测试输出", defaults: defaults) {
+            _, _, parameters, failure in
+            let session = FakePlayback(parameters, failure: failure)
+            playback = session
+            failure("启动时断开")
+            return session
+        }
+        rack.start()
+        XCTAssertEqual(rack.failure, "启动时断开")
+        XCTAssertNil(rack.meters())
+        XCTAssertEqual(try XCTUnwrap(playback).stops, 1)
+        rack.stop()
+        XCTAssertEqual(playback?.stops, 1)
     }
 
     @MainActor func testStartFailurePreservesSoftwareRoutingAndNeverReportsRunning() async throws {

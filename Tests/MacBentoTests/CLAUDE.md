@@ -12,7 +12,7 @@
 - AudioTests.swift 验证声音属性与音量边界。
 - AudioDSPTests.swift 以合成波形核对频响、声道顺序、动态联动、跨块过渡、计量和并发换参。
 - AudioSessionTests.swift 从合成流验证时钟、通道布局、输入隔离、错误缓冲和回调生命周期。
-- SoftwareAudioRackTests.swift 用内存会话验证按设备保存、明确启动、失败隔离、系统睡眠恢复和组合调节。
+- SoftwareAudioRackTests.swift 用内存会话验证按设备保存、启动中断时释放、旧通知隔离、系统睡眠恢复和组合调节。
 - AudioRoutingTests.swift 验证独立选择音量与静音、软件失效、关闭后恢复硬件和零音量策略。
 - VolumeMappingTests.swift 核对组合音量两路分段曲线、最低硬件值、读数误差和正反换算。
 
