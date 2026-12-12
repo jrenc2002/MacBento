@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 将模拟桌面、内存配置与模拟连接传给 VirtualStore。
- * [OUTPUT]: 验证缩放极值、模式合并、旧配置恢复、实体屏关联、手动覆盖和失败重试。
+ * [OUTPUT]: 验证物理尺寸、模式生成、方向切换、旧配置恢复、实体屏关联与手动覆盖。
  * [POS]: 在无显示器的测试环境中验证配置生命周期，不触发系统屏幕变更。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -143,6 +143,108 @@ final class VirtualTests: XCTestCase {
         XCTAssertEqual(attempts, 2)
     }
 
+    // MARK: - 物理尺寸按首选渲染分辨率计算，不跟随其他档位。
+
+    func testInchesAndPPIUsePrimaryRenderedPixels() throws {
+        var profile = VirtualProfile(id: 2, name: "桌面")
+        profile.customModes = [VirtualMode(width: 3840, height: 2160, refreshRate: 30)]
+        profile.size = .inches(27)
+        let retina = try XCTUnwrap(profile.physicalSize)
+        XCTAssertEqual(retina.pixelsPerInch, hypot(3840, 2160) / 27, accuracy: 0.0001)
+        XCTAssertEqual(hypot(retina.millimeters.width, retina.millimeters.height), 27 * 25.4, accuracy: 0.0001)
+        profile.hiDPI = false
+        let standard = try XCTUnwrap(profile.physicalSize)
+        XCTAssertEqual(standard.millimeters, retina.millimeters)
+        XCTAssertEqual(standard.pixelsPerInch * 2, retina.pixelsPerInch, accuracy: 0.0001)
+        profile.size = .pixelsPerInch(160)
+        let fixed = try XCTUnwrap(profile.physicalSize)
+        XCTAssertEqual(fixed.millimeters.width, 1920 * 25.4 / 160, accuracy: 0.0001)
+        profile.hiDPI = true
+        let doubled = try XCTUnwrap(profile.physicalSize)
+        XCTAssertEqual(doubled.millimeters.width, 2 * fixed.millimeters.width, accuracy: 0.0001)
+        XCTAssertEqual(doubled.pixelsPerInch, 160)
+    }
+
+    func testInvalidSizeAndDraftUnitConversion() throws {
+        var profile = VirtualProfile(id: 7, name: "测试")
+        for invalid in [0, -1, Double.infinity, .nan, .leastNonzeroMagnitude, .greatestFiniteMagnitude] {
+            for setting in [VirtualSize.inches(invalid), .pixelsPerInch(invalid)] {
+                profile.size = setting
+                XCTAssertNil(profile.physicalSize)
+                XCTAssertNotNil(profile.problem)
+            }
+        }
+        profile.size = .inches(27)
+        var draft = VirtualDraft(profile)
+        draft.setUnit(.ppi)
+        let converted = try XCTUnwrap(draft.preview.physicalSize)
+        XCTAssertEqual(converted.inches, 27, accuracy: 0.0001)
+        draft.setUnit(.inches)
+        draft.amount = "24,5"
+        XCTAssertEqual(draft.preview.size, .inches(24.5))
+        draft.amount = ""
+        XCTAssertNotNil(draft.preview.problem)
+    }
+
+    func testCustomScaleRangeDeduplicatesPrimaryAndManualModes() throws {
+        var profile = VirtualProfile(id: 7, name: "大屏")
+        profile.refreshRate = 59.94
+        profile.scaleRange = VirtualScaleRange(start: 50, end: 150, step: 25)
+        profile.customModes = [VirtualMode(width: 1440, height: 810, refreshRate: 59.94)]
+        profile.size = .inches(31.5)
+        XCTAssertNil(profile.problem)
+        XCTAssertEqual(profile.automaticModes.map(\.width), [2880, 2400, 960])
+        XCTAssertTrue(profile.modes.allSatisfy { $0.refreshRate == 59.94 })
+        XCTAssertEqual(Set(profile.modes).count, profile.modes.count)
+        let encoded = try JSONEncoder().encode(profile)
+        XCTAssertEqual(try JSONDecoder().decode(VirtualProfile.self, from: encoded), profile)
+        profile.includeScaledModes = false
+        XCTAssertEqual(profile.modes.count, 2)
+    }
+
+    func testCustomRangeRejectsOversizedRequestsBeforeIteration() {
+        var profile = VirtualProfile(id: 9, name: "极值")
+        for range in [VirtualScaleRange(start: 125, end: 50, step: 20),
+                      VirtualScaleRange(start: 1, end: 100, step: 0),
+                      VirtualScaleRange(start: 1, end: .max, step: 1),
+                      VirtualScaleRange(start: 1, end: 65, step: 1)] {
+            profile.scaleRange = range
+            XCTAssertNotNil(profile.problem)
+            XCTAssertTrue(profile.automaticModes.isEmpty)
+        }
+        XCTAssertEqual(VirtualScaleRange(start: 1, end: 64, step: 1).fractions.count, 64)
+        let extreme = VirtualScaleRange(start: .max, end: .max, step: .max)
+        let huge = VirtualMode(width: .max, height: .max, refreshRate: 60)
+        XCTAssertTrue(huge.scaled(in: extreme).isEmpty)
+        profile.scaleRange = VirtualScaleRange(start: 5, end: 505, step: 100)
+        XCTAssertEqual(profile.automaticModes.map(\.width), [7776, 5856, 3936, 2016])
+    }
+
+    func testRotatingAllModesPreservesPhysicalDiagonalAndRate() throws {
+        var profile = VirtualProfile(id: 15, name: "方向")
+        profile.size = .pixelsPerInch(200)
+        profile.scaleRange = VirtualScaleRange(start: 60, end: 135, step: 15)
+        profile.customModes = [VirtualMode(width: 1600, height: 900, refreshRate: 120)]
+        let original = try XCTUnwrap(profile.physicalSize)
+        var draft = VirtualDraft(profile)
+        draft.rotate()
+        XCTAssertEqual(draft.preview.modes, profile.modes.map {
+            VirtualMode(width: $0.height, height: $0.width, refreshRate: $0.refreshRate)
+        })
+        let rotated = try XCTUnwrap(draft.preview.physicalSize)
+        XCTAssertEqual(rotated.inches, original.inches, accuracy: 0.0001)
+        XCTAssertEqual(rotated.millimeters.width, original.millimeters.height)
+        draft.rotate()
+        XCTAssertEqual(draft.preview, profile)
+        draft.setPrimary(width: 1080, height: 1920)
+        XCTAssertEqual(draft.preview.customModes.first?.width, 900)
+        draft.setPrimary(width: 720, height: 1280)
+        XCTAssertEqual(draft.preview.customModes.first?.width, 900)
+        draft.additions[0].width = ""
+        draft.rotate()
+        XCTAssertEqual(draft.additions[0].height, "")
+    }
+
     func testHiDPIUsesLogicalDimensions() {
         var profile = VirtualProfile(id: 1, name: "测试")
         XCTAssertNil(profile.problem)
@@ -224,6 +326,10 @@ final class VirtualTests: XCTestCase {
         let previous = VirtualStore(defaults: defaults, connect: connect)
         var profile = try XCTUnwrap(previous.profiles.first)
         XCTAssertFalse(profile.link.configured)
+        XCTAssertNil(profile.scaleRange)
+        XCTAssertEqual(profile.size, .automatic)
+        XCTAssertEqual(profile.physicalSize?.millimeters,
+                       CGSize(width: 1920.0 * 25.4 / 110, height: 1080.0 * 25.4 / 110))
         previous.restore()
         XCTAssertEqual(requested, [[profile.primary]])
         previous.disconnect(profile.id)

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 推送屏幕快照。AdvancedDisplayAPI 识别外接实体屏。VirtualBridge 负责虚拟屏连接。
+ * [INPUT]: Workspace 推送快照。AdvancedDisplayAPI 识别实体屏。VirtualBridge 接收模式和毫米尺寸。
  * [OUTPUT]: VirtualStore 持久保存配置，向面板提供在线实体屏、连接来源与失败原因。
  * [POS]: 仅在关联条件变化时执行规则。条件失效时只释放该规则建立的连接。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -25,10 +25,12 @@ final class VirtualStore: ObservableObject {
     }
 
     private static func connectSystem(_ profile: VirtualProfile) throws -> VirtualConnection {
+        guard let size = profile.physicalSize else { throw CocoaError(.validationMissingMandatoryProperty) }
         let modes = profile.modes.map {
             OBDVirtualMode(width: $0.width, height: $0.height, refreshRate: $0.refreshRate)
         }
-        return try OBDVirtualConnection(name: profile.name, serial: profile.id, modes: modes, hiDPI: profile.hiDPI)
+        return try OBDVirtualConnection(name: profile.name, serial: profile.id, modes: modes,
+                                        hiDPI: profile.hiDPI, millimeters: size.millimeters)
     }
 
     @Published private(set) var profiles: [VirtualProfile]

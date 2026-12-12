@@ -14,7 +14,7 @@
 
 - ColorTests.swift 核对五个独立的色彩收藏位、暂停调色、夜览、曲线、ICC 变换和撤回条件。
 
-- VirtualTests.swift 验证虚拟屏配置、关联条件、手动接管和断开。
+- VirtualTests.swift 验证英寸与像素密度换算、同比例范围、横竖切换、关联条件与手动接管。
 - LiveVirtualTests.swift 仅在显式启用后创建临时虚拟屏，驱动 AppKit 事件，核对模式切换、还原和断开后的读数。
 
 - DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。

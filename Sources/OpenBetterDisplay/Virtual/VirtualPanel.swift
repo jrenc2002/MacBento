@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 VirtualStore 的配置、实体屏快照、连接来源和创建失败原因。
- * [OUTPUT]: VirtualPanel 提供启动恢复、关联状态与手动接管入口。
+ * [OUTPUT]: VirtualPanel 显示首选模式和物理尺寸，提供启动恢复、关联状态与手动接管入口。
  * [POS]: 面板区分手动和规则建立的连接，离线编辑交给 VirtualEditor。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -69,6 +69,9 @@ struct VirtualPanel: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(profile.name).font(.headline)
                     Text(description(profile)).foregroundStyle(.secondary).monospacedDigit()
+                    if profile.size != .automatic, let size = profile.physicalSize {
+                        Text(size.summary).font(.caption).foregroundStyle(.secondary)
+                    }
                     if let connection {
                         let kind = !profile.link.configured ? "已连接" :
                             (store.automaticConnections.contains(profile.id) ? "已自动连接" : "已手动连接")

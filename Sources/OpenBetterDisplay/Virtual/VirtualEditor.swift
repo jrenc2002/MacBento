@@ -1,36 +1,14 @@
 /**
- * [INPUT]: 按 VirtualProfile 生成本地草稿，合并 VirtualStore 的在线实体屏与已保存成员。
- * [OUTPUT]: VirtualEditor 提交显示模式、关联条件和手动连接意图。
- * [POS]: 表单支持移除离线成员。保存前不改变已有连接规则。
+ * [INPUT]: 通过 VirtualDraft 编辑显示模式和物理尺寸，读取 VirtualStore 的在线实体屏。
+ * [OUTPUT]: VirtualEditor 预览缩放序列并提交显示参数、关联条件和手动连接意图。
+ * [POS]: 首选模式的方向切换作用于全部模式。附加模式可单独旋转。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
-// MARK: - 保存输入原文，避免无效数字被替换为上一次输入。
-
-private struct ModeDraft: Identifiable {
-    let id = UUID()
-    var width: String
-    var height: String
-    var rate: String
-
-    init(_ mode: VirtualMode) {
-        width = String(mode.width)
-        height = String(mode.height)
-        rate = String(mode.refreshRate)
-    }
-
-    var mode: VirtualMode {
-        VirtualMode(width: UInt32(width) ?? 0, height: UInt32(height) ?? 0,
-                    refreshRate: Double(rate.replacingOccurrences(of: ",", with: ".")) ?? 0)
-    }
-}
-
 struct VirtualEditor: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var profile: VirtualProfile
-    @State private var primary: ModeDraft
-    @State private var additions: [ModeDraft]
+    @State private var draft: VirtualDraft
     private let creating: Bool
     private let save: (VirtualProfile, Bool) -> Void
 
@@ -46,42 +24,31 @@ struct VirtualEditor: View {
     ]
 
     init(profile: VirtualProfile, creating: Bool, save: @escaping (VirtualProfile, Bool) -> Void) {
-        _profile = State(initialValue: profile)
-        _primary = State(initialValue: ModeDraft(profile.primary))
-        _additions = State(initialValue: profile.customModes.map(ModeDraft.init))
+        _draft = State(initialValue: VirtualDraft(profile))
         self.creating = creating
         self.save = save
     }
 
-    private var draft: VirtualProfile {
-        var result = profile
-        result.name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let mode = primary.mode
-        result.width = mode.width
-        result.height = mode.height
-        result.refreshRate = mode.refreshRate
-        result.customModes = additions.map(\.mode)
-        return result
-    }
-
     var body: some View {
-        let value = draft
+        let value = draft.preview
         VStack(spacing: 0) {
             Form {
                 Section(creating ? "添加虚拟显示器" : "编辑虚拟显示器") {
-                    TextField("名称", text: $profile.name)
-                    modeRow("首选模式", $primary)
-                    Toggle("高分辨率缩放（HiDPI）", isOn: $profile.hiDPI)
-                    if !profile.link.configured {
-                        Toggle("启动时连接", isOn: $profile.restoreOnLaunch)
+                    TextField("名称", text: $draft.profile.name)
+                    modeRow("首选模式", $draft.primary, primary: true)
+                    Toggle("高分辨率缩放（HiDPI）", isOn: $draft.profile.hiDPI)
+                    sizeControls(value)
+                    if !value.link.configured {
+                        Toggle("启动时连接", isOn: $draft.profile.restoreOnLaunch)
                     }
                 }
 
-                VirtualLinkSection(link: $profile.link)
+                VirtualLinkSection(link: $draft.profile.link)
 
                 Section("其他模式") {
-                    Toggle("自动添加同宽高比的分辨率", isOn: $profile.includeScaledModes)
+                    Toggle("自动添加同宽高比的分辨率", isOn: $draft.profile.includeScaledModes)
                     if value.includeScaledModes {
+                        scaleControls
                         if value.automaticModes.isEmpty {
                             Text("当前尺寸没有其他可用的同比例模式。").foregroundStyle(.secondary)
                         } else {
@@ -93,18 +60,18 @@ struct VirtualEditor: View {
                             }
                         }
                     }
-                    ForEach($additions) { $row in
+                    ForEach($draft.additions) { $row in
                         HStack {
                             modeRow("自定模式", $row)
                             Button("移除", systemImage: "minus.circle") { [id = row.id] in
-                                additions.removeAll { $0.id == id }
+                                draft.additions.removeAll { $0.id == id }
                             }
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
                         }
                     }
                     Button("添加自定模式", systemImage: "plus") {
-                        additions.append(ModeDraft(primary.mode))
+                        draft.additions.append(VirtualModeDraft(draft.primary.mode))
                     }
                 }
             }
@@ -136,10 +103,60 @@ struct VirtualEditor: View {
             }
             .padding()
         }
-        .frame(width: 575, height: 570)
+        .frame(width: 580, height: 620)
     }
 
-    private func modeRow(_ title: String, _ input: Binding<ModeDraft>) -> some View {
+    private func sizeControls(_ value: VirtualProfile) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Picker("物理尺寸", selection: Binding(get: { draft.unit }, set: { draft.setUnit($0) })) {
+                    ForEach(VirtualDraft.Unit.allCases, id: \.self) { unit in
+                        Text(unit.rawValue).tag(unit)
+                    }
+                }
+                if draft.unit != .automatic {
+                    TextField(draft.unit.rawValue, text: $draft.amount)
+                        .labelsHidden().frame(width: 105).multilineTextAlignment(.trailing)
+                }
+            }
+            if let size = value.physicalSize {
+                Text("按首选模式计算 · " + size.summary)
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var scaleControls: some View {
+        Picker("缩放档位", selection: $draft.useRange) {
+            Text("常用").tag(false)
+            Text("自定范围").tag(true)
+        }
+        if draft.useRange {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("起点")
+                    percentInput("起点", $draft.start)
+                    Spacer()
+                    Text("终点")
+                    percentInput("终点", $draft.end)
+                    Spacer()
+                    Text("步长")
+                    percentInput("步长", $draft.step)
+                }
+                Text("按首选尺寸的百分比生成，最多 \(VirtualScaleRange.limit) 档。略过重复和超出尺寸范围的模式。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func percentInput(_ title: String, _ value: Binding<String>) -> some View {
+        HStack(spacing: 4) {
+            TextField(title, text: value).labelsHidden().frame(width: 64).multilineTextAlignment(.trailing)
+            Text("%").foregroundStyle(.secondary)
+        }
+    }
+
+    private func modeRow(_ title: String, _ input: Binding<VirtualModeDraft>, primary: Bool = false) -> some View {
         LabeledContent(title) {
             HStack(spacing: 6) {
                 TextField("宽度", text: input.width).frame(width: 62)
@@ -148,14 +165,13 @@ struct VirtualEditor: View {
                 TextField("刷新率", text: input.rate).frame(width: 66)
                 Text("Hz")
                 Button {
-                    let previous = input.wrappedValue
-                    input.width.wrappedValue = previous.height
-                    input.height.wrappedValue = previous.width
+                    if primary { draft.rotate() }
+                    else { input.wrappedValue.rotate() }
                 } label: {
-                    Label("交换宽高", systemImage: "arrow.triangle.2.circlepath")
+                    Label(primary ? "旋转全部模式" : "交换宽高", systemImage: "arrow.triangle.2.circlepath")
                 }
                 .labelStyle(.iconOnly)
-                .help("交换宽高")
+                .help(primary ? "旋转全部模式" : "仅交换此模式的宽高")
                 Menu("比例预设") {
                     ForEach(presets.indices, id: \.self) { index in
                         let group = presets[index]
@@ -163,8 +179,12 @@ struct VirtualEditor: View {
                             ForEach(group.1.indices, id: \.self) { offset in
                                 let size = group.1[offset]
                                 Button("\(String(size.0)) × \(String(size.1))") {
-                                    input.width.wrappedValue = String(size.0)
-                                    input.height.wrappedValue = String(size.1)
+                                    if primary {
+                                        draft.setPrimary(width: size.0, height: size.1)
+                                    } else {
+                                        input.width.wrappedValue = String(size.0)
+                                        input.height.wrappedValue = String(size.1)
+                                    }
                                 }
                             }
                         }
@@ -178,7 +198,7 @@ struct VirtualEditor: View {
     }
 
     private func submit(_ connect: Bool) {
-        save(draft, connect)
+        save(draft.preview, connect)
         dismiss()
     }
 }

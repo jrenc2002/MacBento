@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 接收多个逻辑尺寸和刷新率，以及共享的缩放倍率和持久序列号。
+ * [INPUT]: 接收显示模式列表、共享缩放倍率、物理宽高（毫米）和持久序列号。
  * [OUTPUT]: OBDVirtualMode 传递首选和附加模式。OBDVirtualConnection 持有一个系统显示器。
  * [POS]: VirtualBridge 的唯一公开边界，将私有类型和异常留在 Objective-C 层。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -26,7 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
                                serial:(uint32_t)serial
                                 modes:(NSArray<OBDVirtualMode *> *)modes
                                 hiDPI:(BOOL)hiDPI
-                                error:(NSError **)error NS_SWIFT_NAME(init(name:serial:modes:hiDPI:));
+                          millimeters:(CGSize)millimeters
+                                error:(NSError **)error NS_SWIFT_NAME(init(name:serial:modes:hiDPI:millimeters:));
 @end
 
 NS_ASSUME_NONNULL_END

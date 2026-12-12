@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 CoreGraphics 运行时提供的虚拟屏幕类和 Objective-C 方法签名。
- * [OUTPUT]: 一次提交首选模式及附加模式，返回系统连接或可展示的 NSError。
+ * [OUTPUT]: 按 Swift 传入的物理宽高创建屏幕，一次提交全部模式并返回连接或 NSError。
  * [POS]: 隔离非公开接口。VirtualStore 释放连接时，系统回收对应的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -88,10 +88,14 @@ static id Failure(NSError **error, NSString *reason) {
 }
 
 - (instancetype)initWithName:(NSString *)name serial:(uint32_t)serial modes:(NSArray<OBDVirtualMode *> *)modes
-                       hiDPI:(BOOL)hiDPI error:(NSError **)error {
+                       hiDPI:(BOOL)hiDPI millimeters:(CGSize)millimeters error:(NSError **)error {
     self = [super init];
     if (!self) return nil;
     if (!modes.count) return Failure(error, @"请至少提供一个显示模式。");
+    if (!isfinite(millimeters.width) || !isfinite(millimeters.height) ||
+        millimeters.width <= 0 || millimeters.height <= 0) {
+        return Failure(error, @"虚拟显示器的物理尺寸无效。");
+    }
     if (!self.class.available) return Failure(error, @"此版 macOS 的虚拟显示器接口不兼容。");
 
     @try {
@@ -119,9 +123,7 @@ static id Failure(NSError **error, NSString *reason) {
         [descriptor setSerialNumber:serial];
         [descriptor setMaxPixelsWide:maxWidth * scale];
         [descriptor setMaxPixelsHigh:maxHeight * scale];
-        // 首选模式决定物理比例。其他模式可独立增大宽度或高度。
-        OBDVirtualMode *primary = modes.firstObject;
-        [descriptor setSizeInMillimeters:CGSizeMake(primary.width * 25.4 / 110, primary.height * 25.4 / 110)];
+        [descriptor setSizeInMillimeters:millimeters];
         [descriptor setWhitePoint:CGPointMake(0.3127, 0.3290)];
         [descriptor setRedPrimary:CGPointMake(0.64, 0.33)];
         [descriptor setGreenPrimary:CGPointMake(0.30, 0.60)];
