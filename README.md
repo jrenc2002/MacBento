@@ -1,29 +1,33 @@
-# OpenBetterDisplay
+# OpenTools
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.4.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.5.0 preview**
 
-在菜单栏调节显示器，在原生窗口配置多屏工作区。界面为简体中文。代码只依赖苹果系统框架。
+OpenTools 把常用 Mac 工具放在一个原生应用里。通过菜单栏调亮度、缩放和音量。在主窗口排列屏幕、创建虚拟桌面、打开画中画或设置快捷键。界面为简体中文。
 
-Adjust displays from the menu bar and arrange desktops in a native macOS window. The interface is in Simplified Chinese. The app uses Apple frameworks only.
+OpenTools brings everyday Mac utilities together in one native app. Adjust brightness, scaling and volume from the menu bar. Arrange displays, create virtual screens, open picture in picture or customize shortcuts in the main window. The interface is in Simplified Chinese.
 
-独立开源项目，与 BetterDisplay 及其开发者没有隶属关系。以 [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) 为功能对照。当前版本尚未覆盖全部功能。
+项目原名 OpenBetterDisplay。新版沿用原来的应用标识，保留模拟合盖、收藏、虚拟屏和快捷键设置。切换版本前请先退出旧版，避免两个进程同时控制设备。
 
-This independent project has no affiliation with BetterDisplay or its developer. [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) is the comparison target. Feature parity is incomplete.
+Formerly OpenBetterDisplay. OpenTools keeps the original bundle identifier to reuse lid preferences, favorites, virtual displays and shortcuts. Quit the older version before switching, so only one process controls your devices.
+
+显示器工具以 [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) 为功能对照。OpenTools 独立开发，尚未覆盖全部功能。
+
+The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. OpenTools is an independent project. Feature parity is incomplete.
 
 ## 安装与构建 / Install and build
 
-[预览版下载 / Preview downloads](https://github.com/jrenc2002/OpenBetterDisplay/releases) · [性能测试 / Benchmarks](Benchmarks/README.md) · [MIT 许可 / License](LICENSE)
+[预览版下载 / Preview downloads](https://github.com/jrenc2002/OpenTools/releases) · [性能测试 / Benchmarks](Benchmarks/README.md) · [MIT 许可 / License](LICENSE)
 
 预览包使用临时签名，未通过苹果公证。系统若拒绝打开，请在本机从源码构建。使用带 macOS 14 或更新版本 SDK 的 Xcode。开发环境已验证 Swift 6.4.2。
 
 The preview uses ad hoc signing and has no Apple notarization. If macOS blocks it, build locally from source. Use Xcode with the macOS 14 SDK or later. Development was tested with Swift 6.4.2.
 
 ```sh
-git clone https://github.com/jrenc2002/OpenBetterDisplay.git
-cd OpenBetterDisplay
+git clone https://github.com/jrenc2002/OpenTools.git
+cd OpenTools
 swift test
 bash Packaging/build.sh
-open dist/OpenBetterDisplay.app
+open dist/OpenTools.app
 ```
 
 运行 `bash Packaging/build.sh --universal` 可生成兼容 Apple 芯片和 Intel 的程序包。输出目录为 `dist/universal/`。
@@ -50,6 +54,8 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 快捷键与启动 / Shortcuts | 为内建屏或指针所在屏幕设置硬件亮度快捷键。软件调光可单独设置。 | Assign hardware brightness keys to the built-in display or the display under the pointer. Bind software dimming separately. |
 
 ### 快速操作 / Quick actions
+
+**0.5.0 新增 / New in 0.5.0**
 
 - 在“概览”点“浏览模式”。输入桌面尺寸或渲染尺寸，按清晰度、宽高比、刷新率和收藏筛选。点星标直接收藏。点“试用 15 秒”才会切换。
 - 在“快捷键与启动”设置上一个或下一个收藏、切换 HiDPI、提高或降低刷新率。按键作用于指针所在的屏幕。独立的睡眠快捷键作用于全部显示器。
@@ -100,7 +106,7 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 ## 自动化 / Automation
 
 ```sh
-app=dist/OpenBetterDisplay.app/Contents/MacOS/OpenBetterDisplay
+app=dist/OpenTools.app/Contents/MacOS/OpenTools
 "$app" --help
 "$app" --cli list
 "$app" --cli lid
@@ -120,7 +126,7 @@ Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to l
 
 `list_displays` · `list_modes` · `get_hardware` · `get_edid`
 
-[命令参数与示例 / Command reference and examples](Sources/OpenBetterDisplay/Commands/README.md)
+[命令参数与示例 / Command reference and examples](Sources/OpenTools/Commands/README.md)
 
 `set -UUID=… -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz` 立即切换指定屏幕。可省略任意一项以保留当前值。命令行不显示试用窗口。读回不符时尝试恢复原模式。
 
@@ -146,7 +152,7 @@ This command immediately switches the specified display. Omit individual mode op
 With the lid closed and an external monitor in use, run this read-only test to check lid detection. It sends no sleep commands.
 
 ```sh
-OBD_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithExternalDesktop
+OPENTOOLS_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithExternalDesktop
 ```
 
 默认测试不切换屏幕。下列命令短暂增加一个 27 英寸虚拟桌面。它核对设备类型、像素密度和首选模式，再切换和还原 HiDPI 模式，最后断开虚拟屏。桌面排列会短暂变化。
@@ -154,5 +160,5 @@ OBD_TEST_CLOSED_LID=1 swift test --filter AdvancedTests.testClosedLidWithExterna
 The default tests leave display modes alone. The command below briefly adds a 27-inch virtual desktop. It checks device type, pixel density and the preferred mode, switches and restores HiDPI modes and disconnects it. Desktop layout changes temporarily.
 
 ```sh
-OBD_TEST_VIRTUAL=1 swift test --filter LiveVirtualTests
+OPENTOOLS_TEST_VIRTUAL=1 swift test --filter LiveVirtualTests
 ```

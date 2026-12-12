@@ -18,7 +18,7 @@ if [[ "${1:-}" == "--universal" ]]; then
     arch=universal
     output=dist/universal
 fi
-app="$output/OpenBetterDisplay.app"
+app="$output/OpenTools.app"
 icons=.build/Display.iconset
 mkdir -p "$icons" "$app/Contents/MacOS" "$app/Contents/Resources"
 swift Packaging/Icon.swift "$icons"
@@ -26,15 +26,15 @@ iconutil -c icns "$icons" -o "$app/Contents/Resources/Display.icns"
 plutil -lint Packaging/Info.plist
 cp Packaging/Info.plist "$app/Contents/Info.plist"
 if [[ "$arch" == universal ]]; then
-    lipo -create "$bin/OpenBetterDisplay" "$cross/OpenBetterDisplay" -output "$app/Contents/MacOS/OpenBetterDisplay"
-    slices=$(lipo -archs "$app/Contents/MacOS/OpenBetterDisplay")
+    lipo -create "$bin/OpenTools" "$cross/OpenTools" -output "$app/Contents/MacOS/OpenTools"
+    slices=$(lipo -archs "$app/Contents/MacOS/OpenTools")
     [[ " $slices " == *" arm64 "* && " $slices " == *" x86_64 "* ]] || exit 1
 else
-    install -m 755 "$bin/OpenBetterDisplay" "$app/Contents/MacOS/OpenBetterDisplay"
+    install -m 755 "$bin/OpenTools" "$app/Contents/MacOS/OpenTools"
 fi
 codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
 codesign --verify --strict "$app"
 cd "$output"
-archive="OpenBetterDisplay-$arch.zip"
-ditto -c -k --norsrc --keepParent OpenBetterDisplay.app "$archive"
+archive="OpenTools-$arch.zip"
+ditto -c -k --norsrc --keepParent OpenTools.app "$archive"
 shasum -a 256 "$archive" > "$archive.sha256"

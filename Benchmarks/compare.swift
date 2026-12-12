@@ -1,6 +1,6 @@
 #!/usr/bin/env swift
 /**
- * [INPUT]: Darwin 提供进程路径、资源累计量和单调时钟。OBD_APP 可指定待测程序包。
+ * [INPUT]: Darwin 提供进程路径、资源累计量和单调时钟。OPENTOOLS_APP 可指定待测程序包。
  * [OUTPUT]: 对两个主进程按相同间隔采样，输出中英双语 Markdown 表格。
  * [POS]: 独立验收工具。只读系统计数器，不向应用注入计时代码。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,9 +8,9 @@
 import Darwin
 import Foundation
 
-let names = ["OpenBetterDisplay", "BetterDisplay"]
-let selectedPath = ProcessInfo.processInfo.environment["OBD_APP"].map {
-    URL(fileURLWithPath: $0).appendingPathComponent("Contents/MacOS/OpenBetterDisplay")
+let names = ["OpenTools", "BetterDisplay"]
+let selectedPath = ProcessInfo.processInfo.environment["OPENTOOLS_APP"].map {
+    URL(fileURLWithPath: $0).appendingPathComponent("Contents/MacOS/OpenTools")
         .resolvingSymlinksInPath().path
 }
 
@@ -27,7 +27,7 @@ func findProcesses() -> [String: [pid_t]] {
         let length = path.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
         guard length > 0, let name = String(cString: path).split(separator: "/").last else { continue }
         guard names.contains(String(name)) else { continue }
-        if name == "OpenBetterDisplay", let selectedPath {
+        if name == "OpenTools", let selectedPath {
             let executable = URL(fileURLWithPath: String(cString: path)).resolvingSymlinksInPath()
             guard executable.path == selectedPath else { continue }
         }

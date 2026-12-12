@@ -1,6 +1,6 @@
 #!/usr/bin/env swift
 /**
- * [INPUT]: 单屏环境，BetterDisplay 接受本地命令。OBD_APP 可指定待测程序包。
+ * [INPUT]: 单屏环境，BetterDisplay 接受本地命令。OPENTOOLS_APP 可指定待测程序包。
  * [OUTPUT]: 读取主屏逻辑分辨率，报告进程启动至退出的中位数、P95 和范围。
  * [POS]: 比较同一查询的端到端时间。结果不同或命令失败即停止对比。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,9 +9,9 @@ import Foundation
 import CoreGraphics
 
 enum ProbeError: Error { case requiresSingleDisplay, commandFailed, differentResult }
-let bundle = ProcessInfo.processInfo.environment["OBD_APP"] ?? "dist/OpenBetterDisplay.app"
+let bundle = ProcessInfo.processInfo.environment["OPENTOOLS_APP"] ?? "dist/OpenTools.app"
 let commands = [
-    URL(fileURLWithPath: bundle).appendingPathComponent("Contents/MacOS/OpenBetterDisplay").path,
+    URL(fileURLWithPath: bundle).appendingPathComponent("Contents/MacOS/OpenTools").path,
     "/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay"
 ]
 
