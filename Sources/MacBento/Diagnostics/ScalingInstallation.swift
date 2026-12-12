@@ -92,12 +92,18 @@ struct ScalingInstallation {
         }
     }
 
+    func state(for result: ScalingPlan.Result) throws -> State {
+        try model.validate(nil)
+        guard model.product > 0 else { throw Issue.invalid }
+        let data = try Self.marked(result.data)
+        guard classify(data) == .managed(data) else { throw Issue.invalid }
+        return .managed(data)
+    }
+
     func change(from state: State, to result: ScalingPlan.Result?) throws -> Change {
         try model.validate(nil)
         guard model.product > 0 else { throw Issue.invalid }
-        let next = try result.map { try Self.marked($0.data) }
-        if let next, classify(next) != .managed(next) { throw Issue.invalid }
-        let expected = next.map(State.managed) ?? .absent
+        let expected = try result.map { try self.state(for: $0) } ?? .absent
         guard state != expected else { throw Issue.noChange }
 
         // MARK: - 脚本只接受十六进制型号和 Base64。文件名、原始文本和用户路径不进入命令。
@@ -126,7 +132,7 @@ struct ScalingInstallation {
         [ ! -L "$file" ] && [ ! -L "$file.plist" ] && [ ! -e "$file.plist" ] || exit 1
 
         """
-        if let next {
+        if case let .managed(next) = expected {
             script += """
             /usr/bin/printf '%s' '\(next.base64EncodedString())' | /usr/bin/base64 -D > "$lock/new"
             /usr/bin/plutil -lint "$lock/new" > /dev/null
@@ -147,7 +153,7 @@ struct ScalingInstallation {
             /usr/bin/printf '%s' '\(previous.base64EncodedString())' | /usr/bin/base64 -D | /usr/bin/cmp -s - "$file"
 
             """
-            script += next == nil ? "/bin/rm \"$file\"" : "/bin/mv -f \"$lock/new\" \"$file\""
+            script += result == nil ? "/bin/rm \"$file\"" : "/bin/mv -f \"$lock/new\" \"$file\""
         case .conflict:
             throw Issue.conflict
         }

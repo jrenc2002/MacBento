@@ -7,6 +7,7 @@ CTAExtension.swift: 按声明边界解码 CTA 音频、色彩、HDR 和 HDMI 厂
 DisplayOverride.swift: 用数值型号确定安装路径，生成大端的标准分辨率、旧版兼容或高分辨率请求。保留旧版诊断导出格式。
 ScalingPlan.swift: 按原生宽高比裁剪缩放区间，合并自定义尺寸并去重。用系统模式独立判断当前可用性。
 ScalingTarget.swift: 比对桌面身份、驱动链和原生模式标志。排除虚拟屏与镜像，区分未旋转的面板尺寸和显示尺寸。
+ScalingDraft.swift: 按型号分开保存草稿与上次应用记录。仅当记录能还原磁盘文件时才用于撤销编辑。
 ScalingInstallation.swift: 以 XML 注释和摘要识别本工具写入的文件。授权后再次比对旧内容，按型号安装、替换或移除。系统文件与实际可用模式分开核对。
 DiagnosticsPanel.swift: 分开显示系统记录、显示通道和导入文件。仅按选定来源导出，不改系统配置。
 
