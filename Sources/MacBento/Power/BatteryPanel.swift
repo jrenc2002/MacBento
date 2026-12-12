@@ -1,0 +1,175 @@
+/**
+ * [INPUT]: BatterySnapshot 提供内建电池数据。IOKit 和 ProcessInfo 分发电量、节能模式和系统热状态变化。
+ * [OUTPUT]: BatteryPanel 显示电量和估时，区分供电、充电与健康状态。未发布的字段保留缺测提示。
+ * [POS]: Power 原生详情页。仅可见时接入主循环，离开后释放事件源，不保存历史。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import SwiftUI
+import IOKit.ps
+
+// MARK: - 系统持有事件源。回调只转发变更信号，不借用视图指针。
+private final class PowerEvents {
+    static let changed = Notification.Name("MacBento.PowerSourcesDidChange")
+    private let source: CFRunLoopSource?
+
+    init() {
+        source = IOPSNotificationCreateRunLoopSource({ _ in
+            NotificationCenter.default.post(name: PowerEvents.changed, object: nil)
+        }, nil)?.takeRetainedValue()
+        if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
+    }
+
+    var listening: Bool { source != nil }
+
+    deinit {
+        if let source { CFRunLoopSourceInvalidate(source) }
+    }
+}
+
+@MainActor
+struct BatteryPanel: View {
+    @State private var events: PowerEvents?
+    @State private var reading = BatterySnapshot(sources: nil)
+    @State private var cycles: Int?
+    @State private var lowPowerMode: Bool?
+    @State private var thermalState: ProcessInfo.ThermalState?
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 22) {
+                    BatteryGauge(reading: reading)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        if reading.hasBattery {
+                            Text(reading.percent.map { "\($0)%" } ?? "电量未提供")
+                                .font(.system(size: reading.percent == nil ? 22 : 42, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                        }
+                        Text(reading.status.rawValue).font(.headline)
+                        if let estimate = reading.estimate {
+                            Text(estimate).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
+                    refreshButton
+                }
+                .padding(.vertical, 16)
+                .padding(.horizontal, 8)
+                if events?.listening == false {
+                    Label("系统电量通知不可用。可手动刷新。", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+            }
+
+            if reading.hasBattery {
+                Section("内建电池") {
+                    row("电池健康状况", "heart", reading.health)
+                    row("循环次数", "arrow.triangle.2.circlepath", cycles.map { "\($0) 次" })
+                }
+            }
+
+            Section {
+                row("低电量模式", "leaf", lowPowerMode.map { $0 ? "已开启" : "已关闭" })
+                row("系统热状态", "thermometer.medium", thermalLabel)
+            } header: {
+                Text("系统")
+            } footer: {
+                Text("系统会根据当前负载调整估时。热状态反映整机散热压力。")
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            events = PowerEvents()
+            refresh()
+        }
+        .onDisappear { events = nil }
+        .onReceive(NotificationCenter.default.publisher(for: PowerEvents.changed)) { _ in refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            if events != nil { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            if events != nil { thermalState = ProcessInfo.processInfo.thermalState }
+        }
+    }
+
+    private func refresh() {
+        guard events != nil else { return }
+        reading = .current
+        cycles = reading.readCycleCount()
+        lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+        thermalState = ProcessInfo.processInfo.thermalState
+    }
+
+    private var thermalLabel: String? {
+        switch thermalState {
+        case .nominal: "正常"
+        case .fair: "略高"
+        case .serious: "较高"
+        case .critical: "极高"
+        default: nil
+        }
+    }
+
+    private func row(_ title: String, _ symbol: String, _ value: String?) -> some View {
+        LabeledContent {
+            Text(value ?? "未提供").monospacedDigit().foregroundStyle(value == nil ? .secondary : .primary)
+        } label: {
+            Label(title, systemImage: symbol)
+        }
+    }
+
+    @ViewBuilder private var refreshButton: some View {
+        let button = Button("刷新电量", systemImage: "arrow.clockwise", action: refresh)
+            .labelStyle(.iconOnly)
+            .help("刷新电量")
+            .controlSize(.large)
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            button.buttonStyle(.glass)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+        #else
+        button.buttonStyle(.bordered)
+        #endif
+    }
+}
+
+// MARK: - 以实际百分数绘制电量，未知值不呈现为零电量。
+private struct BatteryGauge: View {
+    let reading: BatterySnapshot
+
+    private var tint: Color {
+        if reading.status == .charging { return .green }
+        if let percentage = reading.percent, percentage <= 20 { return .orange }
+        return .green
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .strokeBorder(.secondary.opacity(0.5), lineWidth: 3)
+                if let percent = reading.percent {
+                    GeometryReader { proxy in
+                        Rectangle()
+                            .fill(tint.gradient)
+                            .frame(width: proxy.size.width * CGFloat(percent) / 100)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .padding(6)
+                    if reading.status == .charging {
+                        Image(systemName: "bolt.fill").font(.title).foregroundStyle(.primary)
+                    }
+                } else {
+                    Image(systemName: reading.status == .absent ? "minus" : "questionmark")
+                        .font(.title).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 118, height: 60)
+            Capsule().fill(.secondary.opacity(0.5)).frame(width: 5, height: 19)
+        }
+    }
+}

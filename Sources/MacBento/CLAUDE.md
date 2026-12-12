@@ -4,6 +4,8 @@
 - [Tiling/](Tiling/CLAUDE.md) 按窗口覆盖面积选择可用桌面，计算分屏和跨屏位置。
 - [Launcher/](Launcher/CLAUDE.md) 按需在后台检索本机应用，支持名称、拼音和首字母。仅收藏标识落盘。
 - [Pixel/](Pixel/CLAUDE.md) 接收系统取色器或手填色值，转换 sRGB 格式。最近颜色只保存在内存中。
+- [Power/](Power/CLAUDE.md) 按需读取内建电池与系统热状态。详情页随电源通知更新，菜单只取一次快照。
+- [TextScan/](TextScan/CLAUDE.md) 仅在用户选图或点击粘贴时读取图片。按图片方向缩小后在后台识别中英文。离开页面即取消并释放结果。
 
 - [Displays/](Displays/CLAUDE.md) 枚举显示器和显示模式，向窗口和菜单提供同一份状态。
 - [Groups/](Groups/CLAUDE.md) 按在线条件与调节来源同步多屏，匹配界面物理尺寸。
