@@ -5,11 +5,11 @@
 - [Launcher/](Launcher/CLAUDE.md) 按需在后台检索本机应用，支持名称、拼音和首字母。仅收藏标识落盘。
 - [Pixel/](Pixel/CLAUDE.md) 接收系统取色器或手填色值，转换 sRGB 格式。最近颜色只保存在内存中。
 - [Power/](Power/CLAUDE.md) 按需读取内建电池与系统热状态。详情页随电源通知更新，菜单只取一次快照。
-- [Activity/](Activity/CLAUDE.md) 只为可见的活动监控页采集进程、整机内存和网络读数。隐藏后清空快照。向内屏角度行提供窗口可见性。
+- [Activity/](Activity/CLAUDE.md) 只为可见的活动监控页采集进程、整机内存和网络读数。隐藏后清空快照。向铰链角度行和 HDR 检测提供窗口可见性。
 - [Capture/](Capture/CLAUDE.md) 关闭菜单并暂时隐藏主窗口后调用系统截屏工具。仅无声录屏期间提供停止按钮。
 - [TextScan/](TextScan/CLAUDE.md) 仅在用户选图或点击粘贴时读取图片。校正方向后在后台识别文字和二维码。也可在本机生成二维码。离开页面即取消并释放结果。
 
-- [Displays/](Displays/CLAUDE.md) 枚举显示器和显示模式，向窗口和菜单提供同一份状态。
+- [Displays/](Displays/CLAUDE.md) 枚举显示器、模式与缩放基准。窗口和菜单共用档位与比例。
 - [Groups/](Groups/CLAUDE.md) 按在线条件与调节来源同步多屏，匹配界面物理尺寸。
 
 - [Streaming/](Streaming/CLAUDE.md) 按采集请求共享画面，支持多路输出、窗口组、选区裁剪、像素映射和浮窗恢复。
@@ -20,11 +20,11 @@
 
 - [Layout/](Layout/CLAUDE.md) 支持拖动排列、镜像、主屏切换和布局恢复。
 
-- [Color/](Color/CLAUDE.md) 按屏调光、制作 ICC，独立调节系统夜览与原彩显示。
+- [Color/](Color/CLAUDE.md) 按屏调光、制作 ICC，独立调节系统夜览与原彩显示。按需绘制亮点，记录三秒内的 HDR 余量峰值。
 
 - [Virtual/](Virtual/CLAUDE.md) 按实体屏在线条件连接虚拟屏，保留手动控制。
 
-- [Diagnostics/](Diagnostics/CLAUDE.md) 对照两份 EDID，解码音频和色彩。按实体屏型号生成缩放配置，隔离导出与授权写入。
+- [Diagnostics/](Diagnostics/CLAUDE.md) 对照两份 EDID，解码音频和色彩。按实体屏型号生成缩放配置。区分草稿和已安装尺寸，分开执行核验、导出与授权写入。
 
 - [Shortcuts/](Shortcuts/CLAUDE.md) 注册全局快捷键。按指针切换模式，区分背光、软件调光和全屏睡眠。
 
@@ -35,6 +35,6 @@
 - DisplayApp.swift 分派无窗口命令。仅模拟合盖时独立启动控制器。桌面变化由应用委托通知控制器或工作区。注册快捷键前先安装主菜单。按需创建主窗口，退出时只还原已加载的临时状态。
 - [Interface/](Interface/CLAUDE.md) 侧栏和首页共用可搜索的工具索引。定义单屏概览与跨窗口共享状态。
 
-- [Commands/](Commands/CLAUDE.md) 命令行支持系统色彩、单屏硬件读写和模式切换。可查询缩放目标并导出 XML。本地 MCP 仅接收只读查询。
+- [Commands/](Commands/CLAUDE.md) 命令行支持系统色彩、单屏硬件读写和模式切换。可查系统余量、核验已安装缩放尺寸并导出 XML。本地 MCP 仅接收只读查询。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

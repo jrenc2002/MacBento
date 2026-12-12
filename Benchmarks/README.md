@@ -65,13 +65,52 @@ Run from the repository root. The default reference is a running BetterDisplay w
 
 ```sh
 swift Benchmarks/resolution.swift
-MACBENTO_APP=dist/0.11.1/MacBento.app swift Benchmarks/resolution.swift --main-display
-MACBENTO_APP=dist/0.11.1/MacBento.app MACBENTO_BASELINE=dist/0.11.0/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.12.0/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.12.0/MacBento.app MACBENTO_BASELINE=dist/0.11.1/MacBento.app swift Benchmarks/resolution.swift --main-display
 ```
 
 默认两边均执行 `get -resolution`。指定主屏时，两边均执行 `get -displayWithMainStatus -resolution`。两种查询分开比较。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统逻辑尺寸一致。若前后屏幕数、主屏编号或主屏分辨率不同，本轮作废。
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
+
+## MacBento 0.12.0 网格与缩放 / Grid tiling and scaling
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.12.0 (`b94d31b`) · MacBento 0.11.1 (`75987c8`) · BetterDisplay 5.3.3
+
+**主屏查询 / Primary display query**
+
+两款应用使用 `--main-display`。每款每轮测 20 次，均返回 1710 × 1107。表中列出中位数与第 95 百分位数，单位为毫秒。三轮中位数的中位数分别为 30.52 和 85.54 毫秒。BetterDisplay 有一个可见普通窗口，排除两款应用的空闲资源对比。
+
+With `--main-display`, all 20 timed calls per program per round returned 1710 × 1107. Cells give the median and 95th percentile in milliseconds. The medians of the round medians were 30.52 and 85.54 ms. BetterDisplay had one visible standard window, so the idle comparison below covers only MacBento builds.
+
+| 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---:|---:|---:|
+| MacBento 0.12.0 | 31.40 / 34.78 | 30.52 / 34.93 | 27.27 / 31.83 |
+| BetterDisplay 5.3.3 | 89.71 / 99.61 | 85.54 / 100.00 | 82.50 / 100.32 |
+
+**合盖时菜单栏空闲 / Menu bar idle with lid closed**
+
+两版使用独立标识和临时签名。启动参数为 `-MenuBarOnly YES -simulateClosedLid YES -sleepDisplayOnLidClose NO`。只有内屏在线，铰链为 0°，内屏保持唤醒。静置 30 秒后同步采样三轮，每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数和范围。
+
+Both versions used isolated identifiers, ad hoc signatures and the flags above. The only online display was the awake internal panel. The hinge read 0°. After 30 seconds, we sampled both processes at 1 Hz for three 20-second rounds. Both had zero standard windows at every boundary. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.12.0 | MacBento 0.11.1 |
+|---|---:|---:|
+| CPU (%) | 0.000 (0.000–0.000) | 0.000 (0.000–0.001) |
+| 系统记账内存 / Physical footprint (MiB) | 13.313 (13.313–13.313) | 13.532 (13.531–13.532) |
+| 驻留内存 / RSS (MiB) | 69.453 (69.453–69.453) | 69.688 (69.686–69.688) |
+| 中断唤醒 / Interrupt wakeups per second | 0.000 (0.000–0.050) | 0.000 (0.000–0.050) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+本次系统记账内存中位数下降 0.219 MiB。短时采样无法证明长期零开销。通用压缩包为 4,878,445 字节，增加 128,094 字节。
+
+The median physical footprint was 0.219 MiB lower in this run. A short sample cannot establish sustained zero overhead. The universal archive grew by 128,094 bytes to 4,878,445 bytes.
+
+**活动监控 / Activity**
+
+独立运行 `activity.swift`，每轮可读进程数为 508 至 520。首次使用前记账内存为 1.922 MiB。连续十轮显示、隐藏后再等一个刷新周期，读数为 2.594 MiB。每轮隐藏后快照和两条趋势均为空。采样程序仍多占 0.672 MiB。此测试未加载界面。
+
+A standalone `activity.swift` run saw 508–520 readable processes. Physical footprint rose from 1.922 MiB before first use to 2.594 MiB one refresh interval after the tenth visibility cycle. The frame and both histories cleared after every hide. The sampling process retained an extra 0.672 MiB. This test excludes UI rendering.
 
 ## MacBento 0.11.1 按需加载工作区 / On-demand workspace
 
