@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 以 VirtualProfile 构造首选和自定模式的本地草稿。
- * [OUTPUT]: VirtualEditor 预览缩放序列，按用户选择提交配置与连接请求。
- * [POS]: 原生表单只编辑逻辑尺寸。数据层统一校验、去重并生成最终模式。
+ * [INPUT]: 按 VirtualProfile 生成本地草稿，合并 VirtualStore 的在线实体屏与已保存成员。
+ * [OUTPUT]: VirtualEditor 提交显示模式、关联条件和手动连接意图。
+ * [POS]: 表单支持移除离线成员。保存前不改变已有连接规则。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -72,8 +72,12 @@ struct VirtualEditor: View {
                     TextField("名称", text: $profile.name)
                     modeRow("首选模式", $primary)
                     Toggle("高分辨率缩放（HiDPI）", isOn: $profile.hiDPI)
-                    Toggle("启动时连接", isOn: $profile.restoreOnLaunch)
+                    if !profile.link.configured {
+                        Toggle("启动时连接", isOn: $profile.restoreOnLaunch)
+                    }
                 }
+
+                VirtualLinkSection(link: $profile.link)
 
                 Section("其他模式") {
                     Toggle("自动添加同宽高比的分辨率", isOn: $profile.includeScaledModes)
@@ -117,15 +121,22 @@ struct VirtualEditor: View {
                 HStack {
                     Spacer()
                     Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                    Button("仅保存") { submit(false) }.disabled(value.problem != nil)
-                    Button("保存并连接") { submit(true) }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(value.problem != nil)
+                    if value.link.configured {
+                        Button("保存并手动连接") { submit(true) }.disabled(value.problem != nil)
+                        Button("保存并应用规则") { submit(false) }
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(value.problem != nil)
+                    } else {
+                        Button("仅保存") { submit(false) }.disabled(value.problem != nil)
+                        Button("保存并连接") { submit(true) }
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(value.problem != nil)
+                    }
                 }
             }
             .padding()
         }
-        .frame(width: 575, height: 530)
+        .frame(width: 575, height: 570)
     }
 
     private func modeRow(_ title: String, _ input: Binding<ModeDraft>) -> some View {
@@ -169,5 +180,42 @@ struct VirtualEditor: View {
     private func submit(_ connect: Bool) {
         save(draft, connect)
         dismiss()
+    }
+}
+
+// MARK: - 沿用显示器组的 UUID 选择方式，保留已离线的实体屏。
+
+private struct VirtualLinkSection: View {
+    @Binding var link: VirtualLink
+    @ObservedObject private var store = VirtualStore.shared
+
+    var body: some View {
+        let online = store.physicalScreens
+        let devices = link.members.merging(online) { _, current in current }
+        Section {
+            DisclosureGroup(link.configured ? "关联实体屏幕（\(link.members.count)）" : "关联实体屏幕") {
+                if devices.isEmpty {
+                    Text("没有检测到可关联的实体屏幕。").foregroundStyle(.secondary)
+                }
+                ForEach(devices.keys.sorted(), id: \.self) { id in
+                    let name = devices[id] ?? id
+                    let suffix = online[id] == nil ? "（离线）" : ""
+                    Toggle(name + " · " + id.suffix(6) + suffix, isOn: Binding(
+                        get: { link.members[id] != nil },
+                        set: { included in link.members[id] = included ? name : nil }
+                    ))
+                }
+                if link.members.count > 1 {
+                    Picker("自动连接条件", selection: $link.requireAll) {
+                        Text("任一关联屏在线").tag(false)
+                        Text("全部关联屏在线").tag(true)
+                    }
+                }
+            }
+        } footer: {
+            if link.configured {
+                Text("关联条件优先于启动偏好。条件失效时只断开自动连接。手动断开后，条件下次满足时再连接。")
+            }
+        }
     }
 }

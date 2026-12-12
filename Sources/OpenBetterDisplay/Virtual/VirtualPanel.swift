@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 读取 VirtualStore 的配置、连接和创建失败原因，调用 VirtualEditor 编辑多个模式。
- * [OUTPUT]: VirtualPanel 提供添加、编辑、连接、断开和启动恢复。
- * [POS]: 详情面板展示提交的模式数，保留离线配置与活动连接的边界。
+ * [INPUT]: 读取 VirtualStore 的配置、实体屏快照、连接来源和创建失败原因。
+ * [OUTPUT]: VirtualPanel 提供启动恢复、关联状态与手动接管入口。
+ * [POS]: 面板区分手动和规则建立的连接，离线编辑交给 VirtualEditor。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -34,7 +34,7 @@ struct VirtualPanel: View {
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("退出应用会断开所有虚拟显示器。重新打开应用时，只连接已开启启动恢复的屏幕。")
+                Text("退出应用会断开所有虚拟显示器。重新打开时，已关联的屏幕按在线条件连接，其他屏幕按启动偏好连接。")
             }
 
             ForEach(store.profiles) { profile in
@@ -45,8 +45,7 @@ struct VirtualPanel: View {
         .sheet(item: $editor) { profile in
             VirtualEditor(profile: profile, creating: !store.profiles.contains { $0.id == profile.id }) {
                 profile, connect in
-                store.save(profile)
-                if connect { store.connect(profile) }
+                store.save(profile, connectManually: connect)
             }
         }
         .confirmationDialog("删除虚拟显示器？", isPresented: Binding(
@@ -71,16 +70,22 @@ struct VirtualPanel: View {
                     Text(profile.name).font(.headline)
                     Text(description(profile)).foregroundStyle(.secondary).monospacedDigit()
                     if let connection {
-                        Text("已连接 · ID \(String(connection.displayID))").font(.caption)
+                        let kind = !profile.link.configured ? "已连接" :
+                            (store.automaticConnections.contains(profile.id) ? "已自动连接" : "已手动连接")
+                        Text("\(kind) · ID \(String(connection.displayID))").font(.caption)
                     }
                 }
                 Spacer()
                 if connection == nil {
-                    Button("连接") { store.connect(profile) }.disabled(!store.supported)
+                    Button(profile.link.configured ? "手动连接" : "连接") { store.connect(profile) }
+                        .disabled(!store.supported)
                 } else {
                     Button("断开") { store.disconnect(profile.id) }
                 }
                 Menu {
+                    if store.automaticConnections.contains(profile.id) {
+                        Button("改为手动连接", systemImage: "hand.raised") { store.connect(profile) }
+                    }
                     Button("编辑…", systemImage: "pencil") { editor = profile }
                         .disabled(connection != nil)
                     Button("删除…", systemImage: "trash", role: .destructive) { deleting = profile }
@@ -92,15 +97,38 @@ struct VirtualPanel: View {
                 .fixedSize()
                 .help(connection == nil ? "更多操作" : "断开后可编辑")
             }
-            Toggle("启动时连接", isOn: Binding(
-                get: { profile.restoreOnLaunch },
-                set: { store.setRestore($0, for: profile.id) }
-            ))
+            if profile.link.configured {
+                linkSummary(profile)
+            } else {
+                Toggle("启动时连接", isOn: Binding(
+                    get: { profile.restoreOnLaunch },
+                    set: { store.setRestore($0, for: profile.id) }
+                ))
+            }
             if let message = store.failures[profile.id] {
                 Label(message, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
             }
         }
+    }
+
+    private func linkSummary(_ profile: VirtualProfile) -> some View {
+        let link = profile.link
+        let online = store.physicalScreens
+        let count = link.members.keys.filter { online[$0] != nil }.count
+        let names = link.members.values.sorted().joined(separator: "、")
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("关联屏幕 · \(count)/\(link.members.count) 在线")
+            Text(names).foregroundStyle(.secondary)
+            if store.connections[profile.id] != nil && !store.automaticConnections.contains(profile.id) {
+                Text("手动连接会保留至主动断开或退出应用。")
+            } else if link.matches(online) && store.connections[profile.id] == nil {
+                Text("自动连接已暂停。条件下次满足时重试。")
+            } else {
+                Text(link.requireAll ? "全部关联屏在线时自动连接。" : "任一关联屏在线时自动连接。")
+            }
+        }
+        .font(.callout)
     }
 
     private func description(_ profile: VirtualProfile) -> String {

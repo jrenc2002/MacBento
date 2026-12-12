@@ -1,5 +1,5 @@
 /**
- * [INPUT]: AppKit 发送屏幕变化，快捷键、菜单和窗口请求切换显示设置。
+ * [INPUT]: AppKit 发送屏幕变化，VirtualStore 按实体屏在线状态选择连接，快捷键、菜单和窗口请求切换显示设置。
  * [OUTPUT]: Workspace 分开保管活动桌面与未显示的内建屏，统一分派导航和快捷动作。
  * [POS]: 应用级状态只保留一个实例。启动布局保护时避开模式与高级选项试用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -40,7 +40,7 @@ final class Workspace: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
-        VirtualStore.shared.restore()
+        VirtualStore.shared.restore(screens: screens)
         LayoutSession.shared.startProtection { [weak self] in
             self?.trial.pending == true || DisplayTrial.shared.busy
         }
@@ -50,6 +50,7 @@ final class Workspace: ObservableObject {
     func refresh() {
         let previous = missingPanel?.target
         screens = DisplayCatalog.screens()
+        if started { VirtualStore.shared.update(screens: screens) }
         missingPanel = AdvancedDisplayAPI.missingBuiltIn(among: screens)
         for display in screens {
             favorites[display.uuid] = Set(UserDefaults.standard.stringArray(forKey: display.favoriteKey) ?? [])

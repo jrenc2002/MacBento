@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 读取 VirtualProfile 模式列表，依赖 UserDefaults 持久化与 VirtualBridge 连接系统。
- * [OUTPUT]: VirtualStore 向面板提供配置、连接状态和每台屏幕的失败原因。
- * [POS]: 主线程持有连接。配置的序列号跨启动保留，系统分配的屏幕编号只在本次连接有效。
+ * [INPUT]: Workspace 推送屏幕快照。AdvancedDisplayAPI 识别外接实体屏。VirtualBridge 负责虚拟屏连接。
+ * [OUTPUT]: VirtualStore 持久保存配置，向面板提供在线实体屏、连接来源与失败原因。
+ * [POS]: 仅在关联条件变化时执行规则。条件失效时只释放该规则建立的连接。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Combine
@@ -34,6 +34,8 @@ final class VirtualStore: ObservableObject {
     @Published private(set) var profiles: [VirtualProfile]
     @Published private(set) var connections: [UInt32: VirtualConnection] = [:]
     @Published private(set) var failures: [UInt32: String] = [:]
+    @Published private(set) var physicalScreens: [String: String] = [:]
+    @Published private(set) var automaticConnections = Set<UInt32>()
     var supported: Bool { OBDVirtualConnection.available }
 
     private static let key = "virtualDisplays.v1"
@@ -49,8 +51,33 @@ final class VirtualStore: ObservableObject {
         profiles = saved.filter { ids.insert($0.id).inserted }
     }
 
-    func restore() {
-        for profile in profiles where profile.restoreOnLaunch { connect(profile) }
+    func restore(screens: [DisplayInfo] = []) {
+        update(screens: screens)
+        for profile in profiles where !profile.link.configured && profile.restoreOnLaunch { connect(profile) }
+    }
+
+    // MARK: - 条件从不满足变为满足时只尝试一次。失败或手动断开后，重复通知不会重连。
+
+    func update(screens: [DisplayInfo]) {
+        let virtualIDs = Set(connections.values.map(\.displayID))
+        var online: [String: String] = [:]
+        for screen in screens where !virtualIDs.contains(screen.id) {
+            if screen.builtIn || AdvancedDisplayAPI.signalPath(screen.id) != nil {
+                online[screen.uuid] = screen.name
+            }
+        }
+        let previous = physicalScreens
+        guard online != previous else { return }
+        physicalScreens = online
+        for profile in profiles where profile.link.configured {
+            let matches = profile.link.matches(online)
+            guard matches != profile.link.matches(previous) else { continue }
+            if matches {
+                connect(profile, automatic: true)
+            } else if automaticConnections.contains(profile.id) {
+                disconnect(profile.id)
+            }
+        }
     }
 
     func draft() -> VirtualProfile {
@@ -59,7 +86,7 @@ final class VirtualStore: ObservableObject {
         return VirtualProfile(id: id, name: "虚拟显示器 \(profiles.count + 1)")
     }
 
-    func save(_ profile: VirtualProfile) {
+    func save(_ profile: VirtualProfile, connectManually: Bool = false) {
         guard profile.problem == nil, connections[profile.id] == nil else { return }
         if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
             profiles[index] = profile
@@ -68,6 +95,11 @@ final class VirtualStore: ObservableObject {
         }
         failures[profile.id] = nil
         persist()
+        if connectManually {
+            connect(profile)
+        } else if profile.link.matches(physicalScreens) {
+            connect(profile, automatic: true)
+        }
     }
 
     func setRestore(_ enabled: Bool, for id: UInt32) {
@@ -82,18 +114,24 @@ final class VirtualStore: ObservableObject {
         persist()
     }
 
-    func connect(_ profile: VirtualProfile) {
-        guard connections[profile.id] == nil, profiles.contains(profile) else { return }
+    func connect(_ profile: VirtualProfile, automatic: Bool = false) {
+        guard profiles.contains(profile) else { return }
+        if !automatic, automaticConnections.contains(profile.id) {
+            automaticConnections.remove(profile.id)
+        }
+        guard connections[profile.id] == nil else { return }
         failures[profile.id] = profile.problem
         guard profile.problem == nil else { return }
         do {
             connections[profile.id] = try makeConnection(profile)
+            if automatic { automaticConnections.insert(profile.id) }
         } catch {
             failures[profile.id] = error.localizedDescription
         }
     }
 
     func disconnect(_ id: UInt32) {
+        automaticConnections.remove(id)
         connections[id] = nil
         failures[id] = nil
     }

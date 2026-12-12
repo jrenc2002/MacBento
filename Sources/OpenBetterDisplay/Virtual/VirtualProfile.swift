@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 读取虚拟屏逻辑尺寸、刷新率、缩放和用户模式。
- * [OUTPUT]: VirtualProfile 合并首选模式、自定模式和同宽高比模式，供编辑器预览和连接时使用。
- * [POS]: 纯数据层。旧配置保留单模式，新增配置默认启用自动缩放。
+ * [INPUT]: 读取虚拟屏模式、关联设备的 UUID 和在线条件。
+ * [OUTPUT]: VirtualProfile 合并显示模式。VirtualLink 按选定的实体屏判断连接条件。
+ * [POS]: 纯数据层。未关联的配置保留原有启动偏好，不受其他屏幕影响。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -48,6 +48,21 @@ struct VirtualMode: Codable, Hashable {
     }
 }
 
+// MARK: - UUID 决定关联关系。保留设备名称用于离线编辑。
+
+struct VirtualLink: Codable, Equatable {
+    var members: [String: String] = [:]
+    var requireAll = false
+
+    var configured: Bool { !members.isEmpty }
+
+    func matches(_ online: [String: String]) -> Bool {
+        guard configured else { return false }
+        if requireAll { return members.keys.allSatisfy { online[$0] != nil } }
+        return members.keys.contains { online[$0] != nil }
+    }
+}
+
 struct VirtualProfile: Identifiable, Codable, Equatable {
     let id: UInt32
     var name: String
@@ -58,6 +73,7 @@ struct VirtualProfile: Identifiable, Codable, Equatable {
     var restoreOnLaunch = false
     var includeScaledModes = true
     var customModes: [VirtualMode] = []
+    var link = VirtualLink()
 
     var scale: UInt32 { hiDPI ? 2 : 1 }
     var primary: VirtualMode { VirtualMode(width: width, height: height, refreshRate: refreshRate) }
@@ -101,5 +117,6 @@ extension VirtualProfile {
         restoreOnLaunch = try values.decode(Bool.self, forKey: .restoreOnLaunch)
         includeScaledModes = try values.decodeIfPresent(Bool.self, forKey: .includeScaledModes) ?? false
         customModes = try values.decodeIfPresent([VirtualMode].self, forKey: .customModes) ?? []
+        link = try values.decodeIfPresent(VirtualLink.self, forKey: .link) ?? VirtualLink()
     }
 }

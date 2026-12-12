@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 导入 VirtualStore 和 VirtualProfile，使用内存配置与模拟连接。
- * [OUTPUT]: 验证精确缩放和极值、模式合并、旧配置兼容、恢复、重试和释放。
+ * [INPUT]: 将模拟桌面、内存配置与模拟连接传给 VirtualStore。
+ * [OUTPUT]: 验证缩放极值、模式合并、旧配置恢复、实体屏关联、手动覆盖和失败重试。
  * [POS]: 在无显示器的测试环境中验证配置生命周期，不触发系统屏幕变更。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,6 +16,131 @@ final class VirtualTests: XCTestCase {
 
     private final class Connection: VirtualConnection {
         let displayID: UInt32 = 123
+    }
+
+    // MARK: - 使用内建屏标记跳过系统探测。所有编号、名称和连接均为测试数据。
+
+    private func screen(_ uuid: String, id: UInt32, name: String = "测试屏") -> DisplayInfo {
+        let mode = DisplayMode(width: 1920, height: 1080, pixelWidth: 3840, pixelHeight: 2160, milliHz: 60_000)
+        return DisplayInfo(id: id, uuid: uuid, name: name, builtIn: true, primary: false,
+                           current: mode, modes: [mode])
+    }
+
+    @MainActor
+    func testAnyLinkedScreenOwnsOneConnectionAndIgnoresVirtualFeedback() async {
+        var attempts = 0
+        weak var connection: Connection?
+        let store = VirtualStore(defaults: MemoryDefaults()) { _ in
+            attempts += 1
+            let result = Connection()
+            connection = result
+            return result
+        }
+        var profile = store.draft()
+        profile.link.members = ["A": "左", "B": "右"]
+        store.save(profile)
+        let a = screen("A", id: 1)
+        let b = screen("B", id: 2)
+        store.update(screens: [a])
+        XCTAssertEqual(store.automaticConnections, [profile.id])
+        let own = screen("virtual", id: 123)
+        store.update(screens: [a, own])
+        XCTAssertNil(store.physicalScreens["virtual"])
+        store.update(screens: [b, a, own])
+        store.update(screens: [b])
+        XCTAssertEqual(attempts, 1)
+        XCTAssertNotNil(connection)
+        store.update(screens: [own])
+        XCTAssertNil(connection)
+        XCTAssertTrue(store.automaticConnections.isEmpty)
+        store.update(screens: [screen("A", id: 42, name: "改名")])
+        XCTAssertEqual(attempts, 2)
+    }
+
+    @MainActor
+    func testAllLinkedScreensTakePrecedenceOverLaunchAndRestoreByUUID() async {
+        let defaults = MemoryDefaults()
+        let original = VirtualStore(defaults: defaults) { _ in Connection() }
+        var profile = original.draft()
+        profile.restoreOnLaunch = true
+        profile.link = VirtualLink(members: ["A": "同名", "B": "同名"], requireAll: true)
+        original.save(profile)
+        let store = VirtualStore(defaults: defaults) { _ in Connection() }
+        let a = screen("A", id: 1)
+        let b = screen("B", id: 2)
+        store.restore(screens: [a, screen("C", id: 3, name: "同名")])
+        XCTAssertEqual(store.profiles.first?.link, profile.link)
+        XCTAssertTrue(store.connections.isEmpty)
+        store.update(screens: [a, b])
+        XCTAssertEqual(store.automaticConnections, [profile.id])
+        store.update(screens: [b])
+        XCTAssertTrue(store.connections.isEmpty)
+        let onlineAtLaunch = VirtualStore(defaults: defaults) { _ in Connection() }
+        onlineAtLaunch.restore(screens: [a, b])
+        XCTAssertEqual(onlineAtLaunch.automaticConnections, [profile.id])
+    }
+
+    @MainActor
+    func testManualDisconnectPausesUntilNextMatchAndManualConnectSurvivesRemoval() async {
+        var attempts = 0
+        let store = VirtualStore(defaults: MemoryDefaults()) { _ in
+            attempts += 1
+            return Connection()
+        }
+        var profile = store.draft()
+        profile.link.members = ["A": "左", "B": "右"]
+        let a = screen("A", id: 1)
+        let b = screen("B", id: 2)
+        store.update(screens: [a])
+        store.save(profile)
+        XCTAssertEqual(attempts, 1)
+        store.disconnect(profile.id)
+        store.update(screens: [a])
+        store.update(screens: [b, a])
+        store.update(screens: [b])
+        XCTAssertTrue(store.connections.isEmpty)
+        store.update(screens: [])
+        store.update(screens: [b])
+        XCTAssertEqual(attempts, 2)
+        store.connect(profile)
+        XCTAssertTrue(store.automaticConnections.isEmpty)
+        store.update(screens: [])
+        XCTAssertNotNil(store.connections[profile.id])
+        XCTAssertEqual(attempts, 2)
+        store.disconnect(profile.id)
+        store.save(profile, connectManually: true)
+        store.update(screens: [a])
+        store.update(screens: [])
+        XCTAssertEqual(attempts, 3)
+        XCTAssertNotNil(store.connections[profile.id])
+    }
+
+    @MainActor
+    func testFailedRuleDoesNotRetryUntilConditionReactivates() async {
+        var attempts = 0
+        let store = VirtualStore(defaults: MemoryDefaults()) { _ in
+            attempts += 1
+            if attempts == 1 { throw CocoaError(.featureUnsupported) }
+            return Connection()
+        }
+        var profile = store.draft()
+        profile.link.members = ["A": "左"]
+        store.save(profile)
+        let a = screen("A", id: 1)
+        store.update(screens: [a])
+        XCTAssertNotNil(store.failures[profile.id])
+        store.update(screens: [a, screen("C", id: 3)])
+        store.update(screens: [a])
+        XCTAssertEqual(attempts, 1)
+        store.update(screens: [])
+        store.update(screens: [a])
+        XCTAssertEqual(attempts, 2)
+        XCTAssertNil(store.failures[profile.id])
+        store.remove(profile.id)
+        store.update(screens: [])
+        store.update(screens: [a])
+        XCTAssertTrue(store.connections.isEmpty)
+        XCTAssertEqual(attempts, 2)
     }
 
     func testHiDPIUsesLogicalDimensions() {
@@ -98,6 +223,7 @@ final class VirtualTests: XCTestCase {
         }
         let previous = VirtualStore(defaults: defaults, connect: connect)
         var profile = try XCTUnwrap(previous.profiles.first)
+        XCTAssertFalse(profile.link.configured)
         previous.restore()
         XCTAssertEqual(requested, [[profile.primary]])
         previous.disconnect(profile.id)

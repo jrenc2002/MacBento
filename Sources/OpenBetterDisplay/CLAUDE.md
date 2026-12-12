@@ -14,7 +14,7 @@
 
 - [Color/](Color/CLAUDE.md) 支持调光、曲线、色彩配置切换与三维色表生成 ICC。
 
-- [Virtual/](Virtual/CLAUDE.md) 创建自定义虚拟屏幕并按需恢复连接。
+- [Virtual/](Virtual/CLAUDE.md) 按实体屏在线条件连接虚拟屏，保留手动控制。
 
 - [Diagnostics/](Diagnostics/CLAUDE.md) 读取和校验屏幕识别数据，导出自定义显示覆盖文件。
 
