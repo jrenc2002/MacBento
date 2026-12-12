@@ -207,12 +207,14 @@ Layouts use the space available around the menu bar and Dock. Set gaps from 0 to
 **内建屏与恢复 / Built-in displays and recovery**
 
 - “模拟合盖”默认关闭。在侧栏选内建屏，打开“高级”。如果内屏没有独立桌面，直接在内建屏页面操作。
-- 开启后，应用持续读取铰链角度。连续两次读到 0° 才按合盖执行。连接独立且已点亮的外接实体屏时，只断开内建屏。镜像、休眠或无法确认身份的外屏会让自动关屏暂停。
+- 开启后，应用读取铰链角度。连续两次读到 0° 才按合盖执行。连接独立且已点亮的外接实体屏时，只断开内建屏。镜像、休眠或无法确认身份的外屏会让自动关屏暂停。
 - “无外接屏时让内屏睡眠”默认不勾选。从旧版升级也要单独选择。只有内屏时，默认保持屏幕原状。若勾选，合盖只让显示器睡眠，电脑继续运行。收到屏幕唤醒通知后，应用重新核对角度和屏幕状态。
+- 只有内屏在线、未勾选睡眠且角度页不可见时，确认开合状态并完成恢复后，应用会释放传感器。屏幕配置变化、打开角度页、切换睡眠选项或手动检测时，应用重新取样。
 - 开盖或停用时，只恢复本功能关闭的屏幕。合盖时拔掉最后一台外屏，应用先恢复自己关闭的内屏。只有勾选睡眠选项后，才会请求内屏睡眠。角度缺失时不自动关屏。该功能只在应用运行时生效，不修改系统睡眠策略。
 - Simulated lid closure is off by default. Select the built-in display in the sidebar and open Advanced. If the panel has no independent desktop, use the switch directly on its page.
 - Two consecutive 0° readings trigger the rule. With an active independent physical monitor, the app disconnects only the built-in panel. Mirrored, sleeping or unidentified external displays suspend automatic shutoff.
 - Sleep the internal display without an external monitor is a separate checkbox. It starts unchecked, including on upgrades. With only the internal panel, closing the lid leaves its state unchanged by default. Opt in to request display sleep while the Mac keeps running. After a display wake, MacBento rechecks the hinge and display state.
+- With only the built-in panel online, sleep unchecked and the angle view hidden, the app releases the sensor after confirming the lid state and completing any restoration. A display change, opening the angle view, changing the sleep option or a manual check triggers fresh readings.
 - Opening the lid or disabling the feature restores only what this feature turned off. Unplugging the last external monitor while closed restores the panel if this feature disconnected it. Only the separate opt-in permits a subsequent sleep request. Missing angles never trigger shutoff. The app must be running. System sleep preferences are unchanged.
 
 - 应用只在你点“重新连接”后尝试点亮原本离线的内建屏。系统必须仍能识别屏幕。重连会改变桌面布局。应用退出后，系统可撤销此次重连。

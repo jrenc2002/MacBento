@@ -2,7 +2,7 @@
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
 - Workspace.swift 按后台任务决定启动时机。分发桌面变化与工具动作。亮度键按需查询焦点，模式键跟随指针。单屏动作回传受调节屏幕。组合亮度按屏核实身份。
-- LidModeSection.swift 展示铰链角度与电源标志差异。分列模拟合盖开关与无外屏睡眠复选框。偏好交给 LidModeController。
+- LidModeSection.swift 展示铰链角度与电源标志差异。分列模拟合盖开关与无外屏睡眠复选框。把窗口可见性和偏好交给 LidModeController。
 - BuiltInPanel.swift 承载模拟合盖设置，引导用户开盖、取消镜像或重连。待系统确认后切回内建屏概览。
 - ControlWindow.swift 用 ToolGroup 生成侧栏。按选择挂载详情。活动监控的采样会话归该页所有。切换屏幕时重建详情。
 - ToolsPanel.swift 组合常用入口、设备和固定工具。按名称或功能筛选。只给控件背景分组渲染液态玻璃，深色文字沿用系统配色。

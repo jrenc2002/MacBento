@@ -45,7 +45,7 @@
 - FeedbackTests.swift 用合成桌面验证提示目标、离线回退、三种位置、极小屏幕和分段读数。
 - ShortcutTests.swift 验证四种亮度目标、焦点读取时机、指针屏模式、显示器睡眠、内建屏优先、背光连按和旧按键存档。
 
-- LidPolicyTests.swift 区分默认保持内屏与主动选择睡眠。模拟唤醒、外屏插拔、开盖恢复和失败重试。
+- LidPolicyTests.swift 验证仅内屏时按需停读、两次确认和独立睡眠选项。模拟唤醒、外屏插拔、开盖恢复和失败重试。
 - AdvancedTests.swift 核对铰链与电源标志冲突、摄像头模式和设备分类。分别启用外屏合盖、独立内屏保持唤醒与睡眠的只读实测。
 
 - NetworkTests.swift 验证私网地址和协议请求。

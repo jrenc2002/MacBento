@@ -1,7 +1,7 @@
 /**
- * [INPUT]: LidSensor 提供角度。桌面变化与可选唤醒通知触发重新判断。LidPolicy 根据实况选动作。
- * [OUTPUT]: LidModeController 分别保存模拟合盖和无外屏睡眠开关，核验内屏连接与睡眠结果。
- * [POS]: 仅开启模拟合盖时保留传感器。仅另选睡眠时订阅唤醒事件，由 DisplayTrial 请求关屏。
+ * [INPUT]: LidSensor 提供角度。桌面、角度页、睡眠选项与唤醒事件触发重新取样。
+ * [OUTPUT]: LidModeController 按 LidPolicy 启停单个采样任务，核验内屏连接与睡眠结果。
+ * [POS]: 仅内屏且无监测需求时释放传感器。仅另选睡眠时订阅唤醒事件，由 DisplayTrial 请求关屏。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -34,7 +34,7 @@ final class LidModeController: ObservableObject {
             observeWake()
             message = nil
             policy.retry()
-            needsUpdate = true
+            recheck()
             if !sleepWhenAlone && policy.sleeping && !applying { perform(.wake) }
         }
     }
@@ -43,6 +43,8 @@ final class LidModeController: ObservableObject {
     private var policy = LidPolicy()
     private var monitor: Task<Void, Never>?
     private var wakeObserver: AnyCancellable?
+    private var showingAngle = false
+    private var revision: UInt = 0
     private var applying = false
     private var needsUpdate = true
     private var previous: Bool?
@@ -58,7 +60,8 @@ final class LidModeController: ObservableObject {
     func start() {
         guard defaults.bool(forKey: Self.preference) else { return }
         enabled = true
-        watch()
+        observeWake()
+        recheck()
     }
 
     func refresh() {
@@ -66,12 +69,19 @@ final class LidModeController: ObservableObject {
         reading = sample
         if enabled {
             policy.retry()
-            needsUpdate = true
+            recheck()
         }
         onChange?()
     }
 
-    func screensChanged() { needsUpdate = true }
+    func screensChanged() { recheck() }
+
+    func setShowingAngle(_ visible: Bool) {
+        guard showingAngle != visible else { return }
+        showingAngle = visible
+        if enabled { recheck() }
+        else if visible { refresh() }
+    }
 
     func setEnabled(_ enabled: Bool) {
         guard self.enabled != enabled else { return }
@@ -85,13 +95,10 @@ final class LidModeController: ObservableObject {
         self.enabled = enabled
         defaults.set(enabled, forKey: Self.preference)
         message = nil
-        if enabled { watch() }
+        observeWake()
+        if enabled { recheck() }
         else {
-            monitor?.cancel()
-            monitor = nil
-            wakeObserver = nil
-            previous = nil
-            _ = policy.sample(nil)
+            stopMonitoring()
             policy.retry()
             restoreIfNeeded()
         }
@@ -102,29 +109,38 @@ final class LidModeController: ObservableObject {
         guard enabled && sleepWhenAlone else { return }
         wakeObserver = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                // 开盖与唤醒可先后到达。等待两次新读数，再决定是否还需要关屏。
-                _ = self?.policy.sample(nil)
-                self?.screensChanged()
-            }
+            .sink { [weak self] _ in self?.recheck() }
     }
 
-    private func watch() {
-        observeWake()
-        monitor?.cancel()
+    // MARK: - 复用已有任务。外屏插拔、唤醒或切换睡眠偏好后，丢弃正在读取的旧样本。
+    private func recheck() {
+        guard enabled else { return }
+        revision &+= 1
+        policy.resetSamples()
         needsUpdate = true
+        guard monitor == nil else { return }
         monitor = Task { [weak self] in
             let hinge = HingeMonitor()
             while !Task.isCancelled {
+                guard let revision = self?.revision else { return }
                 let angle = await hinge.sample()
                 guard !Task.isCancelled, self != nil else { return }
+                guard self?.revision == revision else { continue }
                 self?.receive(angle)
+                guard !Task.isCancelled else { return }
                 do {
                     try await Task.sleep(for: angle == nil ? .seconds(4) : .milliseconds(650),
                                          tolerance: .milliseconds(100))
                 } catch { return }
             }
         }
+    }
+
+    private func stopMonitoring() {
+        monitor?.cancel()
+        monitor = nil
+        previous = nil
+        policy.resetSamples()
     }
 
     private func receive(_ angle: Int?) {
@@ -138,13 +154,13 @@ final class LidModeController: ObservableObject {
         if angle == nil {
             message = "暂时读不到铰链角度，已暂停自动关屏。"
             needsUpdate = true
-            if policy.owned != nil, Self.external() == .none { restoreIfNeeded() }
+            if policy.owned != nil, Self.displays().external == .none { restoreIfNeeded() }
             return
         }
         guard let closed = stable, previous != closed || needsUpdate else { return }
         needsUpdate = false
         previous = closed
-        let external = Self.external()
+        let (external, online) = Self.displays()
         let active = Self.currentPanel()
         let asleep = active.flatMap { panel -> Bool? in
             switch CGDisplayIsAsleep(panel.id) {
@@ -156,6 +172,11 @@ final class LidModeController: ObservableObject {
         if let action = policy.next(closed: closed, active: active, external: external,
                                     sleepWhenAlone: sleepWhenAlone, panelAsleep: asleep) {
             perform(action)
+        } else if policy.canPause(active: active, online: online, external: external,
+                                  sleepWhenAlone: sleepWhenAlone, showingAngle: showingAngle) {
+            stopMonitoring()
+            reading = nil
+            message = nil
         } else if closed && active == nil && external == .independent {
             message = "内建屏已关闭，外接屏保持使用。"
         } else if closed && external == .unavailable {
@@ -175,22 +196,23 @@ final class LidModeController: ObservableObject {
         return nil
     }
 
-    private static func external() -> LidPolicy.External {
+    private static func displays() -> (external: LidPolicy.External, online: [CGDirectDisplayID]) {
         var count: UInt32 = 0
         var ids = [CGDirectDisplayID](repeating: 0, count: 128)
         // 内屏已由本功能断开时，拔掉外屏会短暂留下空清单。此时仍须恢复内屏。
-        guard CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success else {
-            return .unavailable
+        guard CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success, count <= ids.count else {
+            return (.unavailable, [])
         }
+        ids.removeLast(ids.count - Int(count))
         var result = LidPolicy.External.none
-        for id in ids.prefix(Int(count)) where CGDisplayIsBuiltin(id) == 0 {
+        for id in ids where CGDisplayIsBuiltin(id) == 0 {
             let virtual = API.isVirtual(id)
             if virtual == true { continue }
             result = .unavailable
             if virtual == false, CGDisplayIsAsleep(id) == 0, CGDisplayIsActive(id) == 1,
-               CGDisplayIsInMirrorSet(id) == 0 { return .independent }
+               CGDisplayIsInMirrorSet(id) == 0 { return (.independent, ids) }
         }
-        return result
+        return (result, ids)
     }
 
     private func restoreIfNeeded() {
@@ -207,7 +229,7 @@ final class LidModeController: ObservableObject {
             let restoring = action == .restore(target)
             do {
                 if !restoring {
-                    guard Self.currentPanel() == target, Self.external() == .independent,
+                    guard Self.currentPanel() == target, Self.displays().external == .independent,
                           CGDisplayIsBuiltin(target.id) == 1 else {
                         throw AdvancedDisplayError("屏幕已变化，已取消断开内建屏。")
                     }
@@ -218,7 +240,7 @@ final class LidModeController: ObservableObject {
                 }
             } catch { finish(action, error: error.localizedDescription) }
         case .sleep:
-            guard enabled, sleepWhenAlone, Self.external() == .none, let active = Self.currentPanel(),
+            guard enabled, sleepWhenAlone, Self.displays().external == .none, let active = Self.currentPanel(),
                   CGDisplayIsAsleep(active.id) == 0 else { applying = false; return }
             DisplayTrial.requestDisplaySleep { [weak self] error in
                 if let error { self?.finish(action, error: error); return }

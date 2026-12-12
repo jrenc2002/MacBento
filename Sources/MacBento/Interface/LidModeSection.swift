@@ -1,7 +1,7 @@
 /**
- * [INPUT]: Workspace 持有 LidModeController，LidReading 区分铰链角度与系统电源标志。
+ * [INPUT]: Workspace 持有 LidModeController。WindowVisibility 报告角度行所在窗口的可见性。
  * [OUTPUT]: LidModeSection 分开显示模拟合盖开关与无外屏睡眠复选框，并提供角度与手动检测。
- * [POS]: Interface 只观察控制器。关闭功能时进入页面单次检测，持续检测和屏幕操作归控制器。
+ * [POS]: Interface 只报告可见性。控制器决定单次检测或持续采样，离页与窗口隐藏均撤销显示需求。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -29,6 +29,8 @@ private struct LidModeControls: View {
                 Text(status).monospacedDigit()
                 Button("重新检测") { mode.refresh() }
             }
+            .background(WindowVisibility { mode.setShowingAngle($0) })
+            .onDisappear { mode.setShowingAngle(false) }
             if let reading = mode.reading, reading.angle != nil,
                let powerClosed = reading.powerClosed, powerClosed != reading.closed {
                 Label(powerClosed ? "系统电源标志为合盖，以角度为准。" : "系统电源标志为开盖，以角度为准。",
@@ -43,7 +45,6 @@ private struct LidModeControls: View {
         } footer: {
             Text("外接屏独立显示时，合盖只关闭内建屏。没有外接屏时，默认保持内屏原状。勾选后仅让内屏睡眠，电脑继续运行。")
         }
-        .onAppear { if !mode.enabled { mode.refresh() } }
     }
 
     private var status: String {

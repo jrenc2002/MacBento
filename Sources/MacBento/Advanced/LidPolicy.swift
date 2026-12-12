@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 连续铰链角度、内屏睡眠实况、外屏状态与用户独立选择的无外屏睡眠偏好。
- * [OUTPUT]: LidPolicy 在外屏可用时切换内屏连接。无外屏时仅按明确选择请求睡眠，只恢复自己的操作。
+ * [INPUT]: 连续铰链角度、在线清单、内屏睡眠实况、外屏状态、角度页可见性与睡眠偏好。
+ * [OUTPUT]: LidPolicy 决定内屏连接、睡眠和恢复。仅内屏在线且没有待办时允许暂停采样。
  * [POS]: 独立于 AppKit 和硬件。角度失效不触发合盖，外接屏离线时保留内建屏连接。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,13 +13,26 @@ struct LidPolicy {
     private(set) var owned: DisplayEndpoint?
     private(set) var sleeping = false
     private var lastClosed: Bool?
+    private var confirmed = false
     private var attempted: Action?
 
     // MARK: - 连续两个样本确认开合。失去信号时不能把电源标志当作角度。
     mutating func sample(_ degrees: Int?) -> Bool? {
         let closed = degrees.map { $0 == 0 }
-        defer { lastClosed = closed }
-        return closed == lastClosed ? closed : nil
+        confirmed = closed != nil && closed == lastClosed
+        lastClosed = closed
+        return confirmed ? closed : nil
+    }
+
+    // 桌面变化后只丢弃角度。保留失败记录和待恢复的屏幕，手动重试仍由 retry 负责。
+    mutating func resetSamples() { _ = sample(nil) }
+
+    func canPause(active: DisplayEndpoint?, online: [UInt32], external: External,
+                  sleepWhenAlone: Bool, showingAngle: Bool) -> Bool {
+        guard confirmed, !sleepWhenAlone, !showingAngle, owned == nil, !sleeping,
+              attempted == nil, external == .none, let active else { return false }
+        // 外屏分类跳过虚拟屏。暂停采样还要核实原始清单中只有这块内屏。
+        return online.count == 1 && online.first == active.id
     }
 
     mutating func next(closed: Bool, active: DisplayEndpoint?, external: External,
