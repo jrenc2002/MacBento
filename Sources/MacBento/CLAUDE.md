@@ -8,7 +8,7 @@
 
 - [Hardware/](Hardware/CLAUDE.md) 按设备身份匹配外接屏并实现硬件控制协议。
 
-- [Audio/](Audio/CLAUDE.md) 接入系统声音输出、音量、静音与平衡。
+- [Audio/](Audio/CLAUDE.md) 按设备绑定系统输出和音效。主音量与静音分别选择来源。音频样本仅在本机回调中传递。
 
 - [Layout/](Layout/CLAUDE.md) 支持拖动排列、镜像、主屏切换和布局恢复。
 

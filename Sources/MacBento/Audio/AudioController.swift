@@ -1,9 +1,10 @@
 /**
- * [INPUT]: 依赖 CoreAudioOutput 提供系统输出变更、声道属性与可写性
+ * [INPUT]: CoreAudioOutput 提供系统属性。SoftwareAudioRack 按设备保存用户选择的音效。
  * [OUTPUT]: 提供 AudioController.shared，供音量快捷键、菜单与声音面板共用
- * [POS]: 绑定当前默认输出，切换设备时丢弃旧监听，写入前再次核对目标
+ * [POS]: 主音量跟随默认输出。软件会话留在原设备，身份变化时停止。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import AppKit
 import AudioToolbox
 import Combine
 import Foundation
@@ -62,19 +63,62 @@ final class AudioController: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private var controls: AudioControls?
 
+    @Published private(set) var currentRack: SoftwareAudioRack?
+    private var racks = [String: SoftwareAudioRack]()
+    private var observers = Set<AnyCancellable>()
+    private var rackUpdates: AnyCancellable?
+
     private let defaultOutput = AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice)
     private var systemObservers: [AudioObservation] = []
     private var deviceObservers: [AudioObservation] = []
 
     var outputName: String { outputs.first { $0.id == outputID }?.name ?? "未识别音频输出" }
-    var volume: Double? { controls?.volume }
-    var muted: Bool? { controls?.muted }
+    var nativeVolume: Double? { controls?.volume }
+    var nativeMuted: Bool? { controls?.muted }
+    var nativeWritable: Bool { controls?.canSetVolume == true }
     var balance: Double? { controls?.balance }
-    var canSetVolume: Bool { controls?.canSetVolume == true }
-    var canMute: Bool { controls?.canMute == true }
     var canBalance: Bool { controls?.canBalance == true }
+    var canSetVolume: Bool { route.volumeAvailable }
+    var canMute: Bool { route.muteAvailable }
+    var route: AudioRoute {
+        let mute = controls?.canMute == true
+        return currentRack?.route(hardwareMute: mute) ?? AudioRouting().resolve(
+            requested: false, running: false, hardwareVolume: nativeWritable, hardwareMute: mute)
+    }
+
+    var volume: Double? {
+        switch route.volume {
+        case .hardware: nativeVolume
+        case .software: canSetVolume ? currentRack?.profile.level : nil
+        case .combined: canSetVolume ? currentRack?.combinedPosition : nil
+        }
+    }
+
+    var muted: Bool? {
+        route.softwareMute ? (canMute ? currentRack?.profile.muted : nil) : nativeMuted
+    }
+
+    var warning: String? {
+        if let message = currentRack?.failure ?? errorMessage { return message }
+        if route.missingHardware { return "无法写入硬件音量。组合调节只改变软件音量。" }
+        if route.volume == .combined && canSetVolume && volume == nil {
+            return "两路音量已单独调节。移动组合滑块后重新同步。"
+        }
+        return nil
+    }
 
     private init() {
+        let center = NSWorkspace.shared.notificationCenter
+        center.publisher(for: NSWorkspace.willSleepNotification).sink { [weak self] _ in
+            self?.racks.values.forEach { $0.suspend() }
+        }.store(in: &observers)
+        center.publisher(for: NSWorkspace.didWakeNotification).sink { [weak self] _ in
+            self?.refresh()
+            self?.racks.values.forEach { $0.resume() }
+        }.store(in: &observers)
+        NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification).sink { [weak self] _ in
+            self?.racks.values.forEach { $0.stop() }
+        }.store(in: &observers)
         systemObservers = [defaultOutput, .system(kAudioHardwarePropertyDevices)].compactMap { property in
             AudioObservation(property) { [weak self] in self?.refresh() }
         }
@@ -84,6 +128,7 @@ final class AudioController: ObservableObject {
     func refresh() {
         let next = defaultOutput.word ?? kAudioObjectUnknown
         outputs = AudioOutput.discover(current: next)
+        updateRacks(current: next)
         if next != outputID {
             deviceObservers.removeAll()
             errorMessage = nil
@@ -104,11 +149,44 @@ final class AudioController: ObservableObject {
                 let property = AudioProperty(next, key, element: kAudioObjectPropertyElementWildcard)
                 return AudioObservation(property) { [weak self] in
                     guard let self, self.outputID == next else { return }
-                    self.controls = AudioControls(device: next)
+                    self.readControls(next)
                 }
             }
         }
-        controls = AudioControls(device: next)
+        readControls(next)
+    }
+
+    // MARK: - 音效只跟随唯一的设备标识。设备编号可在拔插后被复用。
+    func rack(for device: AudioOutput) -> SoftwareAudioRack? {
+        guard let uid = device.uid, outputs.filter({ $0.uid == uid }).count == 1,
+              outputs.contains(device) else { return nil }
+        if let rack = racks[uid] { return rack }
+        let rack = SoftwareAudioRack(device: device.id, uid: uid, name: device.name)
+        racks[uid] = rack
+        return rack
+    }
+
+    private func updateRacks(current: AudioDeviceID) {
+        racks = racks.filter { uid, rack in
+            let matches = outputs.filter { $0.uid == uid }
+            guard matches.count == 1, matches.first?.id == rack.device else {
+                rack.stop()
+                return false
+            }
+            return true
+        }
+        let next = outputs.first { $0.id == current }.flatMap { rack(for: $0) }
+        guard next !== currentRack else { return }
+        currentRack = next
+        rackUpdates = next?.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }
+    }
+
+    private func readControls(_ id: AudioDeviceID) {
+        let snapshot = AudioControls(device: id)
+        controls = snapshot
+        currentRack?.syncHardware(level: snapshot.volume, writable: snapshot.canSetVolume)
     }
 
     func selectOutput(_ id: AudioDeviceID) {
@@ -119,18 +197,55 @@ final class AudioController: ObservableObject {
     }
 
     func setVolume(_ value: Double) {
+        guard value.isFinite, canSetVolume, verifyCurrent() else { return }
+        let position = min(1, max(0, value))
+        errorMessage = nil
+        let rack = currentRack
+        switch route.volume {
+        case .hardware: setNativeVolume(position)
+        case .software: rack?.profile.level = position
+        case .combined:
+            if let hardware = rack?.applyCombined(position) { setNativeVolume(hardware) }
+        }
+        if rack === currentRack, rack?.running == true,
+           let desired = rack?.profile.routing.muteChange(at: position),
+           let muted, muted != desired, canMute {
+            setMuted(desired)
+        }
+    }
+
+    func setNativeVolume(_ value: Double) {
         guard let controls, controls.canSetVolume, let word = AudioLevel.encode(value) else { return }
         write(word, to: controls.volumeKey)
     }
 
     func adjustVolume(by delta: Double) {
-        guard let volume else { return }
+        guard let volume else {
+            if route.volume == .combined { errorMessage = "请先用组合滑块同步音量。" }
+            return
+        }
         setVolume(volume + delta)
     }
 
     func toggleMute() {
-        guard let controls, controls.canMute, let muted else { return }
-        write(muted ? 0 : 1, to: controls.muteKey)
+        guard let muted else { return }
+        setMuted(!muted)
+    }
+
+    private func setMuted(_ value: Bool) {
+        guard canMute, verifyCurrent() else { return }
+        if route.softwareMute { currentRack?.profile.muted = value }
+        else if let controls { write(value ? 1 : 0, to: controls.muteKey) }
+    }
+
+    private func verifyCurrent() -> Bool {
+        guard defaultOutput.word == outputID,
+              currentRack == nil || SoftwareAudioSession.uid(of: outputID) == currentRack?.id else {
+            refresh()
+            errorMessage = "输出设备已变化，请重新调整。"
+            return false
+        }
+        return true
     }
 
     func setBalance(_ value: Double) {
@@ -139,13 +254,13 @@ final class AudioController: ObservableObject {
     }
 
     private func write(_ word: UInt32, to property: AudioProperty) {
-        guard defaultOutput.word == property.object else {
+        guard property.object == outputID, verifyCurrent() else {
             refresh()
             errorMessage = "音频输出已切换，请重新调整。"
             return
         }
         let result = property.write(word)
-        controls = AudioControls(device: outputID)
+        readControls(outputID)
         errorMessage = result == noErr ? nil : "设备拒绝了声音调整（\(result)）。"
     }
 }

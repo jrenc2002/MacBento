@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 CoreAudio 读取设备属性和通知，依赖 AudioToolbox 提供主音量与平衡选择器
  * [OUTPUT]: 向 AudioController 提供输出列表、属性读写和可释放的监听
- * [POS]: 唯一直接访问音频设备的边界，隔离属性作用域与 Core Foundation 所有权
+ * [POS]: 设备属性读取边界。复用音效会话的 UID 查询，排除内部回放路径。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AudioToolbox
@@ -10,6 +10,7 @@ import Foundation
 
 struct AudioOutput: Identifiable, Equatable {
     let id: AudioDeviceID
+    let uid: String?
     let name: String
     let selectable: Bool
 
@@ -28,12 +29,14 @@ struct AudioOutput: Identifiable, Equatable {
         return ids.prefix(Int(size) / stride).compactMap { id -> Self? in
             let eligible = AudioProperty(id, kAudioDevicePropertyDeviceCanBeDefaultDevice).word == 1
             guard id != kAudioObjectUnknown, eligible || id == current else { return nil }
+            let uid = SoftwareAudioSession.uid(of: id)
+            guard uid?.hasPrefix(SoftwareAudioSession.aggregateUIDPrefix) != true else { return nil }
             var property = AudioProperty(id, kAudioObjectPropertyName, scope: kAudioObjectPropertyScopeGlobal).address
             var name: Unmanaged<CFString>?
             var bytes = UInt32(MemoryLayout.size(ofValue: name))
             let result = AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, &name)
             let title = result == noErr ? name?.takeRetainedValue() as String? : nil
-            return Self(id: id, name: title ?? "输出设备 \(id)", selectable: eligible)
+            return Self(id: id, uid: uid, name: title ?? "输出设备 \(id)", selectable: eligible)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }

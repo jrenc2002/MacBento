@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
 [INPUT]: macOS 使用本清单识别应用、版本与用途。
-[OUTPUT]: 以 MacBento 向系统注册窗口程序。保留初始应用标识，沿用偏好与登录项。
+[OUTPUT]: 以 MacBento 注册窗口程序，沿用偏好与登录项，按需说明系统音频访问用途。
 [POS]: 打包脚本复制到应用根目录的 Contents。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
@@ -20,6 +20,7 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+    <key>NSAudioCaptureUsageDescription</key><string>你启用软件音效后，MacBento 在本机调整所选输出的音量和音色。音频只在内存中传递，不保存、不上传。</string>
     <key>NSLocalNetworkUsageDescription</key><string>按你输入的局域网地址控制电视和接收机。</string>
     <key>NSAppTransportSecurity</key>
     <dict>
