@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从父视图接收 CGDirectDisplayID，从 DisplayHardware 读取真实硬件能力。
- * [OUTPUT]: 提供 HardwarePanel(displayID:) 原生分组表单。
+ * [OUTPUT]: 提供硬件表单，按需探测输入、颜色和只读 VCP 控制码。
  * [POS]: Hardware 的用户入口。按屏幕隔离草稿，合并连续拖动，写入后重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,10 @@ private struct HardwareForm: View {
     @State private var busy = false
     @State private var message: String?
     @State private var input: UInt16?
+    @State private var capabilities: DDCCapabilities?
+    @State private var colors: [DDCFeature: DDCReading]?
+    @State private var query = "10"
+    @State private var answer: String?
 
     var body: some View {
         Form {
@@ -42,6 +46,9 @@ private struct HardwareForm: View {
             if let snapshot {
                 controls(snapshot).disabled(busy)
             }
+            if CGDisplayIsBuiltin(id) == 0 {
+                advanced.disabled(busy)
+            }
         }
         .formStyle(.grouped)
         .task { await reload() }
@@ -53,7 +60,7 @@ private struct HardwareForm: View {
             }
             Button("取消", role: .cancel) {}
         } message: { target in
-            Text("切换到 \(Self.name(target)) 后，这台 Mac 的画面会消失。请用显示器上的按键切回。")
+            Text("切换到 \(DDCInput.name(target)) 后，这台 Mac 的画面会消失。请用显示器上的按键切回。")
         }
     }
 
@@ -89,11 +96,12 @@ private struct HardwareForm: View {
         }
         if let current = state.controls[.input]?.current {
             Section {
-                LabeledContent("当前输入源", value: Self.name(current))
-                LabeledContent("手动切换") {
+                LabeledContent("当前输入源", value: DDCInput.name(current))
+                let reported = capabilities?.inputs ?? []
+                LabeledContent(reported.isEmpty ? "手动切换" : "显示器报告的接口") {
                     Menu("选择接口") {
-                        ForEach(Self.inputs, id: \.0) { code, name in
-                            Button(name) { input = code }.disabled(current == code)
+                        ForEach(reported.isEmpty ? DDCInput.standard : reported, id: \.self) { code in
+                            Button(DDCInput.name(code)) { input = code }.disabled(current == code)
                         }
                     }
                     .fixedSize()
@@ -101,7 +109,11 @@ private struct HardwareForm: View {
             } header: {
                 Text("输入源")
             } footer: {
-                Text("列表采用标准接口编号。请按显示器上的接口标识选择。")
+                if capabilities == nil {
+                    Text("手动列表使用标准编号。点按下方「读取能力」查看此屏报告的接口。")
+                } else if capabilities?.inputs.isEmpty == true {
+                    Text("此屏未报告接口列表。请按显示器标识手动选择。")
+                }
             }
         }
     }
@@ -112,31 +124,124 @@ private struct HardwareForm: View {
         }
     }
 
+    @ViewBuilder
+    private var advanced: some View {
+        Section("显示器能力") {
+            HStack {
+                Button("读取能力", systemImage: "list.bullet.rectangle") {
+                    Task {
+                        await perform {
+                            capabilities = nil
+                            capabilities = try await DisplayHardware.capabilities(for: id)
+                        }
+                    }
+                }
+                Button("读取硬件颜色", systemImage: "paintpalette") {
+                    Task {
+                        await perform {
+                            colors = nil
+                            colors = try await DisplayHardware.colorLevels(for: id)
+                        }
+                    }
+                }
+            }
+            if let caps = capabilities {
+                if let model = caps.model { LabeledContent("显示器型号", value: model) }
+                if let version = caps.version { LabeledContent("MCCS 协议版本", value: version) }
+                if !caps.inputs.isEmpty {
+                    LabeledContent("输入接口", value: caps.inputs.map(DDCInput.name).joined(separator: "、"))
+                }
+                DisclosureGroup("控制码与原始声明") {
+                    Text(caps.codes.map { String(format: "%02X", $0) }.joined(separator: " "))
+                    Text(caps.raw)
+                }
+                .font(.system(.callout, design: .monospaced))
+                .textSelection(.enabled)
+            }
+            if colors?.isEmpty == true {
+                Text("未读到硬件增益或黑电平。").foregroundStyle(.secondary)
+            }
+        }
+        if let colors {
+            colorSection("增益", DDCFeature.gains, colors)
+            colorSection("黑电平", DDCFeature.blackLevels, colors)
+        }
+        Section {
+            HStack {
+                Text("控制码")
+                Spacer()
+                Text("0x").foregroundStyle(.secondary)
+                TextField("10", text: $query)
+                    .labelsHidden()
+                    .frame(width: 55)
+                    .monospaced()
+                    .onChange(of: query) { answer = nil }
+                Button("只读查询") {
+                    guard let code = UInt8(query, radix: 16) else { return }
+                    Task {
+                        await perform {
+                            answer = nil
+                            let value = try await DisplayHardware.readVCP(code, for: id)
+                            answer = "当前值 \(value.current) · 最大值字段 \(value.maximum)"
+                        }
+                    }
+                }
+                .disabled(query.count != 2 || !query.allSatisfy(\.isHexDigit))
+            }
+            if let answer { Text(answer).monospacedDigit().textSelection(.enabled) }
+        } header: {
+            Text("手动查询 VCP")
+        } footer: {
+            Text("输入两位十六进制控制码。10 代表亮度，60 代表输入源。")
+        }
+    }
+
+    @ViewBuilder
+    private func colorSection(_ title: String, _ features: [DDCFeature], _ readings: [DDCFeature: DDCReading]) -> some View {
+        if features.contains(where: { readings[$0] != nil }) {
+            Section("硬件\(title)") {
+                ForEach(Array(features.enumerated()), id: \.element) { index, feature in
+                    if let value = readings[feature]?.fraction {
+                        let channel = ["红色", "绿色", "蓝色"][index]
+                        HardwareLevel(title: channel, icon: "circle.fill", value: value) { draft in
+                            await perform {
+                                try await DisplayHardware.setLevel(draft, feature: feature, for: id)
+                                colors = try await DisplayHardware.colorLevels(for: id)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @MainActor
     private func reload(_ change: (() async throws -> Void)? = nil) async {
+        await perform {
+            try await change?()
+            do { snapshot = try await DisplayHardware.snapshot(for: id) }
+            catch {
+                snapshot = nil
+                colors = nil
+                capabilities = nil
+                answer = nil
+                throw error
+            }
+            if change == nil, colors != nil {
+                colors = try await DisplayHardware.colorLevels(for: id)
+            }
+        }
+    }
+
+    @MainActor
+    private func perform(_ work: () async throws -> Void) async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
         message = nil
-        do {
-            try await change?()
-            snapshot = try await DisplayHardware.snapshot(for: id)
-        } catch is CancellationError {
-            return
-        } catch {
-            message = error.localizedDescription
-            if change == nil { snapshot = nil }
-        }
-    }
-
-    private static let inputs: [(UInt16, String)] = [
-        (0x0F, "DisplayPort 1"), (0x10, "DisplayPort 2"),
-        (0x11, "HDMI 1"), (0x12, "HDMI 2"),
-        (0x03, "DVI 1"), (0x04, "DVI 2"), (0x01, "VGA 1"), (0x02, "VGA 2")
-    ]
-
-    private static func name(_ code: UInt16) -> String {
-        inputs.first { $0.0 == code }?.1 ?? String(format: "接口 0x%02X", code)
+        do { try await work() }
+        catch is CancellationError { return }
+        catch { message = error.localizedDescription }
     }
 }
 

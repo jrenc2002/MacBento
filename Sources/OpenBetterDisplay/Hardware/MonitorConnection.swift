@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 CoreGraphics 的在线清单、IOKit 设备树与 DDC 报文。
- * [OUTPUT]: 提供 MonitorConnection 的 EDID、单项读取及写入。
+ * [OUTPUT]: 提供 MonitorConnection 的 EDID、分段能力查询、VCP 只读与受限写入。
  * [POS]: Hardware 的系统边界。只有唯一匹配的外接屏才能接收命令。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -55,7 +55,7 @@ struct MonitorIdentity: Equatable {
 
 private protocol MonitorBus {
     var edid: Data { get }
-    func exchange(_ request: [UInt8], expectsReply: Bool) throws -> [UInt8]
+    func exchange(_ request: [UInt8], replySize: Int) throws -> [UInt8]
 }
 
 struct MonitorConnection {
@@ -76,13 +76,24 @@ struct MonitorConnection {
     }
 
     func read(_ feature: DDCFeature) throws -> DDCReading {
-        let bytes = try bus.exchange(DDC.request(feature), expectsReply: true)
+        let bytes = try bus.exchange(DDC.request(feature), replySize: DDC.replySize)
         return try DDC.decode(bytes, for: feature)
+    }
+
+    func readVCP(_ code: UInt8) throws -> DDCReading {
+        let bytes = try bus.exchange(DDC.query(code), replySize: DDC.replySize)
+        return try DDC.decodeValue(bytes, code: code)
+    }
+
+    func capabilityFragment(offset: UInt16) throws -> [UInt8] {
+        let request = DDCCapabilities.request(offset: offset)
+        let bytes = try bus.exchange(request, replySize: DDCCapabilities.replySize)
+        return try DDCCapabilities.fragment(bytes, offset: offset)
     }
 
     func write(_ value: UInt16, to feature: DDCFeature) throws {
         try identity.check(id)
-        _ = try bus.exchange(DDC.request(feature, value: value), expectsReply: false)
+        _ = try bus.exchange(DDC.request(feature, value: value), replySize: 0)
     }
 }
 
@@ -121,21 +132,21 @@ private struct AVBus: MonitorBus {
         return match
     }
 
-    func exchange(_ request: [UInt8], expectsReply: Bool) throws -> [UInt8] {
+    func exchange(_ request: [UInt8], replySize: Int) throws -> [UInt8] {
         guard let library = Self.library, let send = dlsym(library, "IOAVServiceWriteI2C"),
               let receive = dlsym(library, "IOAVServiceReadI2C") else { throw HardwareError.unavailable }
         let address = UInt32(DDC.target >> 1)
         let write = unsafeBitCast(send, to: Transfer.self)
         var packet = request
         guard write(service, address, UInt32(DDC.host), &packet, UInt32(request.count)) == KERN_SUCCESS else {
-            throw expectsReply ? HardwareError.noReply : HardwareError.writeFailed
+            throw replySize > 0 ? HardwareError.noReply : HardwareError.writeFailed
         }
         // 规范要求发送后留出至少 40 ms 查询时间或 50 ms 写入时间。
         Thread.sleep(forTimeInterval: 0.055)
-        guard expectsReply else { return [] }
+        guard replySize > 0 else { return [] }
         let read = unsafeBitCast(receive, to: Transfer.self)
-        var reply = [UInt8](repeating: 0, count: DDC.replySize)
-        guard read(service, address, 0, &reply, UInt32(DDC.replySize)) == KERN_SUCCESS else {
+        var reply = [UInt8](repeating: 0, count: replySize)
+        guard read(service, address, 0, &reply, UInt32(replySize)) == KERN_SUCCESS else {
             throw HardwareError.noReply
         }
         return reply
@@ -162,12 +173,12 @@ private final class FramebufferBus: MonitorBus {
         edid = data
     }
 
-    func exchange(_ request: [UInt8], expectsReply: Bool) throws -> [UInt8] {
+    func exchange(_ request: [UInt8], replySize: Int) throws -> [UInt8] {
         var count: UInt32 = 0
         guard IOFBGetI2CInterfaceCount(framebuffer, &count) == KERN_SUCCESS else {
             throw HardwareError.unavailable
         }
-        if !expectsReply && selected == nil { throw HardwareError.writeFailed }
+        if replySize == 0 && selected == nil { throw HardwareError.writeFailed }
         for index in 0..<count where selected == nil || selected == index {
             var interface: io_service_t = 0
             guard IOFBCopyI2CInterfaceForBus(framebuffer, index, &interface) == KERN_SUCCESS else { continue }
@@ -175,41 +186,42 @@ private final class FramebufferBus: MonitorBus {
             var channel: IOI2CConnectRef?
             guard IOI2CInterfaceOpen(interface, 0, &channel) == KERN_SUCCESS, let channel else { continue }
             defer { IOI2CInterfaceClose(channel, 0) }
-            if let result = transfer(channel, request, expectsReply) {
+            if let result = transfer(channel, request, replySize) {
                 selected = index
                 return result
             }
         }
-        throw expectsReply ? HardwareError.noReply : HardwareError.writeFailed
+        throw replySize > 0 ? HardwareError.noReply : HardwareError.writeFailed
     }
 
-    private func transfer(_ channel: IOI2CConnectRef, _ payload: [UInt8], _ query: Bool) -> [UInt8]? {
+    private func transfer(_ channel: IOI2CConnectRef, _ payload: [UInt8], _ replySize: Int) -> [UInt8]? {
         let packet = [DDC.host] + payload
-        var reply = [UInt8](repeating: 0, count: DDC.replySize)
+        var reply = [UInt8](repeating: 0, count: replySize)
         var request = IOI2CRequest()
         request.sendAddress = UInt32(DDC.target)
         request.sendBytes = UInt32(packet.count)
         request.sendTransactionType = IOOptionBits(kIOI2CSimpleTransactionType)
-        if query {
+        if replySize > 0 {
             request.replyAddress = UInt32(DDC.target | 1)
-            request.replyBytes = UInt32(DDC.replySize)
+            request.replyBytes = UInt32(replySize)
             request.replyTransactionType = IOOptionBits(kIOI2CDDCciReplyTransactionType)
             request.minReplyDelay = 55_000_000
         }
         let status = packet.withUnsafeBytes { send in
             reply.withUnsafeMutableBytes { receive in
                 request.sendBuffer = vm_address_t(UInt(bitPattern: send.baseAddress))
-                if query { request.replyBuffer = vm_address_t(UInt(bitPattern: receive.baseAddress)) }
+                if replySize > 0 { request.replyBuffer = vm_address_t(UInt(bitPattern: receive.baseAddress)) }
                 return IOI2CSendRequest(channel, 0, &request)
             }
         }
         guard status == KERN_SUCCESS, request.result == KERN_SUCCESS else { return nil }
-        if !query {
+        if replySize == 0 {
             Thread.sleep(forTimeInterval: 0.055)
             return []
         }
-        guard request.replyBytes == DDC.replySize, reply[0] == DDC.target,
-              reply.reduce(UInt8(0x50), ^) == 0 else { return nil }
-        return reply
+        guard request.replyBytes >= 3, request.replyBytes <= replySize, reply[0] == DDC.target else { return nil }
+        let size = Int(reply[1] & 0x7F) + 3
+        guard size <= request.replyBytes, reply.prefix(size).reduce(UInt8(0x50), ^) == 0 else { return nil }
+        return Array(reply.prefix(size))
     }
 }

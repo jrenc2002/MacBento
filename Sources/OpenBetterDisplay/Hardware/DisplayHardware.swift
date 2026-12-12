@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 DisplayServices、MonitorConnection 和设备实际返回的量程。
- * [OUTPUT]: 提供 DisplayHardware 异步亮度接口、EDID、硬件快照和单项写入。
+ * [OUTPUT]: 提供 DisplayHardware 异步亮度接口、EDID、硬件快照、按需控制查询和单项写入。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,6 +30,29 @@ enum DisplayHardware {
         try await perform { try MonitorConnection(display: id).edid }
     }
 
+    static func readVCP(_ code: UInt8, for id: CGDirectDisplayID) async throws -> DDCReading {
+        try await perform { try MonitorConnection(display: id).readVCP(code) }
+    }
+
+    static func capabilities(for id: CGDirectDisplayID) async throws -> DDCCapabilities {
+        let monitor = try await perform { try MonitorConnection(display: id) }
+        // 每个分段单独排队，允许快捷键在长报文之间执行。
+        return try await DDCCapabilities.fetch { offset in
+            try await perform { try monitor.capabilityFragment(offset: offset) }
+        }
+    }
+
+    static func colorLevels(for id: CGDirectDisplayID) async throws -> [DDCFeature: DDCReading] {
+        try await perform {
+            let monitor = try MonitorConnection(display: id)
+            var values: [DDCFeature: DDCReading] = [:]
+            for feature in DDCFeature.gains + DDCFeature.blackLevels {
+                values[feature] = try? monitor.read(feature)
+            }
+            return values
+        }
+    }
+
     static func brightness(for id: CGDirectDisplayID) async throws -> Double {
         try await perform {
             if let value = AppleBacklight.read(id) { return value }
@@ -45,7 +68,7 @@ enum DisplayHardware {
     }
 
     static func setLevel(_ value: Double, feature: DDCFeature, for id: CGDirectDisplayID) async throws {
-        guard (0...1).contains(value), [.brightness, .contrast, .volume].contains(feature) else {
+        guard (0...1).contains(value), feature.isContinuous else {
             throw HardwareError.range
         }
         try await perform {
@@ -91,7 +114,7 @@ enum DisplayHardware {
                 guard result.appleBrightness != nil else { throw error }
                 return result
             }
-            for feature in DDCFeature.allCases {
+            for feature in DDCFeature.standard {
                 if feature == .brightness, result.appleBrightness != nil { continue }
                 result.controls[feature] = try? monitor.read(feature)
             }

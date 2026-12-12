@@ -1,9 +1,10 @@
 # Hardware/
 > L2 | 父级: [OpenBetterDisplay](../CLAUDE.md)
 
-DDC.swift: 编解码显示器控制报文。校验目标、长度与校验和。拒绝无效读数。
+DDC.swift: 校验地址、长度、控制码和校验和。任意控制码只允许查询，写入限定在已知功能。
+DDCCapabilities.swift: 按偏移拼接能力字符串。仅从 VCP 的 60 子项提取输入源，保留设备声明原文。
 MonitorConnection.swift: 将系统显示器与硬件标识唯一配对。封装 Apple 芯片与 Intel 的总线差异。
-DisplayHardware.swift: 串行探测设备和写入设置。为界面与命令行提供归一化亮度和原始 EDID。
-HardwarePanel.swift: 按实测能力展示控件。切换信号源前让用户确认，防止意外断画。
+DisplayHardware.swift: 串行收发。默认快照只读五项，能力声明、RGB 增益与黑电平按需查询。
+HardwarePanel.swift: 按实测能力展示控件。区分手动编号与实测输入源，切换前请求确认。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

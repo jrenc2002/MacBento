@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖显示器返回的 DDC/CI 原始报文。
- * [OUTPUT]: 提供 DDCFeature、DDCReading 和 DDC 数据报编解码。
+ * [OUTPUT]: 提供受限写入枚举、任意 VCP 只读查询和按量程校验的读数。
  * [POS]: Hardware 的协议边界。总线层只收发字节，界面只消费校验过的读数。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,24 @@ enum DDCFeature: UInt8, CaseIterable {
     case volume = 0x62
     case mute = 0x8D
     case input = 0x60
+    case redGain = 0x16
+    case greenGain = 0x18
+    case blueGain = 0x1A
+    case redBlackLevel = 0x6C
+    case greenBlackLevel = 0x6E
+    case blueBlackLevel = 0x70
+
+    static let standard: [Self] = [.brightness, .contrast, .volume, .mute, .input]
+    static let gains: [Self] = [.redGain, .greenGain, .blueGain]
+    static let blackLevels: [Self] = [.redBlackLevel, .greenBlackLevel, .blueBlackLevel]
+
+    var isContinuous: Bool {
+        switch self {
+        case .brightness, .contrast, .volume, .redGain, .greenGain, .blueGain,
+             .redBlackLevel, .greenBlackLevel, .blueBlackLevel: return true
+        case .input, .mute: return false
+        }
+    }
 }
 
 struct DDCReading: Equatable {
@@ -52,31 +70,30 @@ enum DDC {
     static let replySize = 11
 
     static func request(_ feature: DDCFeature, value: UInt16? = nil) -> [UInt8] {
-        var bytes: [UInt8]
-        if let value {
-            bytes = [0x84, 0x03, feature.rawValue, UInt8(value >> 8), UInt8(truncatingIfNeeded: value)]
-        } else {
-            bytes = [0x82, 0x01, feature.rawValue]
-        }
-        bytes.append(bytes.reduce(target ^ host, ^))
-        return bytes
+        guard let value else { return query(feature.rawValue) }
+        return packet([0x84, 0x03, feature.rawValue, UInt8(value >> 8), UInt8(truncatingIfNeeded: value)])
+    }
+
+    static func query(_ code: UInt8) -> [UInt8] { packet([0x82, 0x01, code]) }
+
+    static func packet(_ bytes: [UInt8]) -> [UInt8] {
+        bytes + [bytes.reduce(target ^ host, ^)]
+    }
+
+    static func decodeValue(_ bytes: [UInt8], code: UInt8) throws -> DDCReading {
+        guard bytes.count == replySize, bytes[0] == target, bytes[1] == 0x88,
+              bytes[2] == 0x02, bytes[4] == code,
+              bytes.reduce(UInt8(0x50), ^) == 0 else { throw HardwareError.noReply }
+        guard bytes[3] == 0 else { throw HardwareError.unsupported }
+        return DDCReading(current: UInt16(bytes[8]) << 8 | UInt16(bytes[9]),
+                          maximum: UInt16(bytes[6]) << 8 | UInt16(bytes[7]))
     }
 
     static func decode(_ bytes: [UInt8], for feature: DDCFeature) throws -> DDCReading {
-        guard bytes.count == replySize, bytes[0] == target, bytes[1] == 0x88,
-              bytes[2] == 0x02, bytes[4] == feature.rawValue,
-              bytes.reduce(UInt8(0x50), ^) == 0 else { throw HardwareError.noReply }
-        guard bytes[3] == 0 else { throw HardwareError.unsupported }
-        let reading = DDCReading(current: UInt16(bytes[8]) << 8 | UInt16(bytes[9]),
-                                 maximum: UInt16(bytes[6]) << 8 | UInt16(bytes[7]))
-        switch feature {
-        case .brightness, .contrast, .volume:
-            guard reading.fraction != nil else { throw HardwareError.unsupported }
-        case .mute:
-            guard [1, 2].contains(reading.current) else { throw HardwareError.unsupported }
-        case .input:
-            guard reading.current != 0 else { throw HardwareError.unsupported }
-        }
+        let reading = try decodeValue(bytes, code: feature.rawValue)
+        if feature.isContinuous, reading.fraction == nil { throw HardwareError.unsupported }
+        if feature == .mute, ![1, 2].contains(reading.current) { throw HardwareError.unsupported }
+        if feature == .input, reading.current == 0 { throw HardwareError.unsupported }
         return reading
     }
 }
