@@ -1,6 +1,6 @@
 /**
  * [INPUT]: BatterySnapshot 和 ProcessInfo 提供系统状态。BatteryDetail 只在打开页面或手动刷新时读取。
- * [OUTPUT]: BatteryPanel 分开系统健康状况和带时间的驱动读数。以图文按钮刷新容量与功率。
+ * [OUTPUT]: BatteryPanel 嵌入防休眠设置。分开系统健康状况和带时间的驱动读数。以图文按钮刷新容量与功率。
  * [POS]: Power 原生详情页。仅可见时接入主循环，离开后释放事件源，不保存历史。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -63,6 +63,7 @@ struct BatteryPanel: View {
                 }
             }
 
+            AwakeControls(session: .shared)
             if reading.hasBattery {
                 Section("内建电池") {
                     row("系统健康状况", "heart", reading.health)

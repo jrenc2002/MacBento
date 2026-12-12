@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 提供纯文本等入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
+ * [OUTPUT]: ShortcutAction 提供临时防休眠、纯文本等入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
  * [POS]: Shortcuts 的值类型边界。按物理键码识别功能键。录入命令不改变原有存档字段。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,7 +23,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case combinedUp, combinedDown
     case fineBrighter, fineDimmer, fineVolumeUp, fineVolumeDown
     case fineBacklightUp, fineBacklightDown, finePanelUp, finePanelDown, fineCombinedUp, fineCombinedDown
-    case openPlainText
+    case openPlainText, toggleAwake
 
     var windowTile: WindowTile? { WindowTile(rawValue: rawValue) }
     var captureAction: CaptureAction? { CaptureAction(rawValue: rawValue) }
@@ -79,6 +79,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .refreshRateUp: "提高刷新率"
         case .refreshRateDown: "降低刷新率"
         case .sleepDisplays: "立即让所有显示器睡眠"
+        case .toggleAwake: "开始一小时防休眠或结束本次"
         case .restore: "恢复显示"
         case .showWindow: "显示主窗口"
         case .openLauncher: "快速启动"

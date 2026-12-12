@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取设备、信号和摄像头区域。EDRProbe 按需检测余量。Workspace 提供模拟合盖、内屏与模式试用。
+ * [INPUT]: 读取设备、信号和摄像头区域。EDRProbe 按需检测余量。Workspace 提供模拟合盖、内屏与模式试用。AwakeSession 按 UUID 保存防休眠规则。
  * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
  * [POS]: Advanced 的原生界面。按设备暴露操作，在任一在线屏幕上提供重新连接入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -39,6 +39,7 @@ struct AdvancedPanel: View {
             if let signal { signalSection(signal) }
             connection
             Section("睡眠") {
+                if let display { DisplayAwakeToggle(display: display, session: .shared) }
                 LabeledContent {
                     Button("全部睡眠…") { showSleep = true }
                 } label: {

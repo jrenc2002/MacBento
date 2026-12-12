@@ -139,6 +139,20 @@ Only uniquely identified current desktops are listed. A disconnected or ambiguou
 
 Type `(12.5 + 3.5) × 4` or `200 × 15%` on the home page or in the launcher. Press Return or click 复制结果 to copy plain text. A percent sign divides the preceding value by 100. Date-like text stays in search unless prefixed with `=`. Input accepts full-width symbols, up to 256 Unicode scalars, 16 nested parentheses and 38 digits per number. Calculations run locally without a history.
 
+**防休眠 / Prevent idle sleep**
+
+默认关闭。右键点菜单栏图标，选“临时防休眠”。可选“仅 Mac”或“Mac 和显示器”。可设为 15 分钟、30 分钟、1 小时、2 小时、4 小时或直到退出。运行时图标变成咖啡杯。防休眠快捷键可以开始一小时亮屏，也可以结束当前临时请求。
+
+在“电池状态”可开启每次运行时防休眠。在显示器的“高级 → 睡眠”可设为连接这台屏幕时防休眠。两项单独保存。按屏规则要求设备身份唯一。全局或按屏规则生效时会请求保持所有屏幕唤醒。临时计时独立结束。要关闭所有请求并删除离线屏幕的规则，点“清除全部…”。
+
+使用[系统电源请求](https://developer.apple.com/documentation/iokit/iopmlib_h/iopmassertiontypes)。只阻止空闲休眠。主动睡眠和模拟合盖独立生效。系统在低电量或过热时仍可进入睡眠。
+
+Off by default. Right-click the menu bar icon and choose 临时防休眠 (Keep Awake). Choose the Mac alone or the Mac and displays for 15 minutes, 30 minutes, 1, 2 or 4 hours, or until quit. A coffee cup indicates an active request. A configurable shortcut starts a one-hour display session or ends the current temporary session.
+
+Battery Status can enable prevention at every launch. Under a display’s Advanced → Sleep section, enable it while that display is connected. These rules persist separately. A display rule requires a unique online identity. Either rule keeps all screens awake even when a temporary session ends. Clear All ends every request and removes rules for disconnected displays, too.
+
+The app requests idle sleep prevention through IOKit. Manual sleep and simulated lid closure remain independent. Low battery or thermal conditions can still put the system to sleep.
+
 **电池容量与功率 / Battery capacity and power**
 
 “电池状态”在打开和手动刷新时读取剩余、满充与设计容量。满充与设计容量的比值独立于系统报告的健康状况。电池端功率按电压与电流估算。电流与供电状态冲突时不估算。适配器标称功率单独显示。

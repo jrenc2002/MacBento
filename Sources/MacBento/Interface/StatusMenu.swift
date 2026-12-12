@@ -1,5 +1,5 @@
 /**
- * [INPUT]: NSStatusItem 区分左右键和 Control 点击。MenuIcon 切换系统图标。用户操作时才取得工作区。
+ * [INPUT]: NSStatusItem 区分左右键和 Control 点击。MenuIcon 和防休眠状态决定系统图标。用户操作时才取得工作区。
  * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键按需读取分屏预设与电量，分发分屏、截录屏、图片置顶、文本和二维码动作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -19,8 +19,8 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         super.init()
         guard let button = item.button else { return }
         NotificationCenter.default.addObserver(self, selector: #selector(refreshIcon), name: MenuIcon.changed, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshIcon), name: AwakeSession.changed, object: nil)
         refreshIcon()
-        button.toolTip = "MacBento · 右键显示快捷操作"
         button.target = self
         button.action = #selector(toggle)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -28,7 +28,10 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
 
     @objc private func refreshIcon() {
         let icon = UserDefaults.standard.string(forKey: MenuIcon.key).flatMap(MenuIcon.init(rawValue:)) ?? .grid
-        item.button?.image = NSImage(systemSymbolName: icon.rawValue, accessibilityDescription: "MacBento")
+        let awake = AwakeSession.current?.active
+        let image = awake == nil ? icon.rawValue : "cup.and.saucer.fill"
+        item.button?.image = NSImage(systemSymbolName: image, accessibilityDescription: "MacBento")
+        item.button?.toolTip = awake.map { "MacBento · " + $0.rawValue + "防休眠中" } ?? "MacBento · 右键显示快捷操作"
     }
 
     @objc private func toggle() {
@@ -88,6 +91,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             capture.submenu = captureMenu
             let battery = BatterySnapshot.current.menuTitle ?? "电源状态"
             menu.addItem(withTitle: battery, action: #selector(power), keyEquivalent: "").target = self
+            menu.addItem(AwakeSession.shared.menuItem())
             menu.addItem(withTitle: "活动监控", action: #selector(activity), keyEquivalent: "").target = self
             menu.addItem(.separator())
             menu.addItem(withTitle: "排列与镜像", action: #selector(arrange), keyEquivalent: "").target = self

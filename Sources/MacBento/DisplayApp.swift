@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口和菜单事件。
- * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 按需创建合盖控制器、工作区和主窗口。快捷指令可只读试用状态。
+ * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 独立恢复防休眠规则。按需创建合盖控制器、工作区和主窗口。快捷指令可只读试用状态。
  * [POS]: 桌面变更只订阅一次。工作区接管原有控制器和恢复记录。注册快捷键前先安装主菜单。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -49,6 +49,8 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(menuOnly ? .accessory : .regular)
         status = StatusMenu { [unowned self] in self.workspace }
+        AwakeSession.resumeIfNeeded()
+        if let awake = AwakeSession.current, !awake.displays.isEmpty { observeScreens() }
         if Workspace.needsLaunch(menuOnly: menuOnly, defaults: .standard) {
             _ = workspace
         } else if LidModeController.needsLaunch(in: .standard) {
@@ -65,6 +67,7 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
+                if let awake = AwakeSession.current, !awake.displays.isEmpty { awake.refresh() }
                 if let activeWorkspace { activeWorkspace.refresh() }
                 else { lidMode.screensChanged() }
             }
@@ -76,7 +79,10 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-    func applicationWillTerminate(_ notification: Notification) { activeWorkspace?.restore() }
+    func applicationWillTerminate(_ notification: Notification) {
+        AwakeSession.current?.shutdown()
+        activeWorkspace?.restore()
+    }
 
     // MARK: - 窗口关闭时清理托管视图，保留当前设备和页面选择。
     @objc private func showWindow() {

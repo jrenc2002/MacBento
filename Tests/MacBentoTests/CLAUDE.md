@@ -11,6 +11,7 @@
 - ContrastTests.swift 验证相对亮度、两色交换、最近两色与四项门槛，临界值不先舍入。
 - PixelTests.swift 验证 HEX、RGB、HSL 换算、异常输入、八位量化及最近颜色去重。
 - PowerDetailTests.swift 验证容量来源、比例、带符号电流、功率方向及读数冲突时的缺测提示。
+- AwakeSessionTests.swift 用内存电源句柄验证默认不申请、限时取消、全局和按屏重叠、身份重复、错误恢复、菜单与退出。
 - PowerTests.swift 验证内建电池筛选、容量换算、充放电估时与缺测显示。
 - DiskActivityTests.swift 用合成计数验证每进程只读一次、时基换算、编号复用、溢出与缺测排序、暂停恢复和隐藏清空。
 - ProcessMeterTests.swift 验证多核百分比、进程编号复用、缺测和消失后的记录释放。

@@ -56,8 +56,8 @@ struct ToolGroup: Identifiable {
                       "pip stream 窗口 画面")
         ]),
         ToolGroup(id: "控制", entries: [
-            ToolEntry(.battery, "电池状态", "电量、估时与循环次数", "battery.75percent", .green,
-                      "power battery 电源 健康 充电 低电量 热状态 监控"),
+            ToolEntry(.battery, "电池状态", "电量、估时与防休眠", "battery.75percent", .green,
+                      "power battery 电源 健康 充电 低电量 热状态 监控 循环次数 保持唤醒 防止睡眠 常亮 清醒 awake caffeine amphetamine"),
             ToolEntry(.activity, "活动监控", "进程、磁盘读写和网速", "waveform.path.ecg", .mint,
                       "活动监视器 监控器 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,
