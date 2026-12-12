@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 通知报告当前页面所属窗口的遮挡、最小化和关闭。
- * [OUTPUT]: WindowVisibility 向活动监控页和铰链角度行报告窗口是否可见。
+ * [OUTPUT]: WindowVisibility 向活动监控、铰链角度和 HDR 余量检测报告窗口是否可见。
  * [POS]: 仅挂载期间监听本窗口。视图离开时注销监听，避免在后台持续采样。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

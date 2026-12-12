@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式的属性。另行分派缩放、合盖、色彩与 MCP。
- * [OUTPUT]: 主屏模式查询按请求顺序输出同一份快照。导出保留原始 XML。错误只送到标准错误。
+ * [OUTPUT]: 帮助列出余量等只读命令。主屏模式查询共用一份快照。导出保留原始 XML。错误只送到标准错误。
  * [POS]: 无窗口入口。带额外条件的主屏请求仍交给桌面枚举。MCP 只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -97,6 +97,7 @@ enum DisplayCommand {
       get [TARGET] -displayModeList | -refreshRateList
       set TARGET -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz
       get [TARGET] -hdr -rotation -identifier=name
+      get [TARGET] -edrHeadroom -potentialEDRHeadroom
       get [TARGET] -colorProfileURL | -xdrPreset | -xdrPresetList
       get -installedColorProfileURLs
       get [TARGET] -hardwareBrightness -volume -hardwareContrast

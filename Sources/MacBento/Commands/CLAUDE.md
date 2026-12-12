@@ -8,7 +8,7 @@
 - DisplayRequest.swift 按系统判定的类型、桌面和硬件条件取交集。离线内建屏仍可查身份。单次写入只接受一台活动桌面的一项硬件值或一组模式条件。
 - ModeCommand.swift 对照 DisplayCatalog 精确选取逻辑尺寸、HiDPI 和固定刷新率。写入和恢复前核对身份，读回不符时复用原模式对象。
 - DisplayLevel.swift 将 min、max 和 offset 转换为硬件比例，按量程起点区分绝对值和增量。
-- DisplayProperty.swift 用 ModeMetric 统一主屏直读和桌面枚举的输出。按需读取色彩配置、参考模式、背光、HDR、DDC 和双来源 EDID。只为身份一致的在线屏幕读取睡眠状态。
+- DisplayProperty.swift 用 ModeMetric 统一主屏直读和桌面枚举的输出。按需读取色彩、背光、HDR、DDC 和 EDID。只为身份一致的在线屏幕读取睡眠状态和系统余量。查询不点亮测试像素。
 - DisplayQuery.swift 复用显示器快照与硬件读数。命令行和 MCP 输出相同的 JSON 数据。
 - DisplayMCP.swift 按行收发标准输入输出。仅公开 DisplayQuery 定义的查询，不开放写入和网络端口。
 - README.md 解释脚本、缩放方案 JSON、兼容命令和 MCP 的参数、量纲与限制。

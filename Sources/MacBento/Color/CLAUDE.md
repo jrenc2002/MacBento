@@ -9,5 +9,7 @@ RetouchProfile.swift: 复用串流的 StreamCube。以矩阵 RGB 配置为基准
 SystemColor.swift: 按运行时签名串行读写系统夜览和原彩显示。无法读取时返回未知，写后重新读取。
 SystemColorSection.swift: 原生控件独立于分组。按需刷新可用选项，不轮询系统设置。
 ColorPanel.swift: 按通道选择参数路径，共用分组同步与单屏暂停。接收系统配置变化，提供收藏、试用和另存 ICC。
+EDRProbe.swift: 高级页点击后才启动三秒采样。逐次核对目标身份、桌面、模式与唤醒状态。取消、失焦或离页立即关闭亮点。
+EDRSurface.swift: 检测期间使用浮点 Metal 图层提交一帧亮点。窗口不接收鼠标，不读取桌面内容。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

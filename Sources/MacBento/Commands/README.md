@@ -165,6 +165,7 @@ Unknown device types do not match `-type`. Only display records are supported. U
 | --- | --- |
 | `resolution`, `pixelResolution`, `hiDPI`, `refreshRate` | 逻辑尺寸、渲染尺寸、HiDPI 与刷新率 / Logical size, render size, HiDPI and refresh rate |
 | `hdr`, `rotation`, `main`, `connected`, `placement` | 系统状态，布尔值为 `on` 或 `off` / System state. Boolean values are `on` or `off` |
+| `edrHeadroom`, `potentialEDRHeadroom` | 当前与理论最大余量，以标准白色为 1。只读取系统值 / Current and potential headroom relative to SDR white. Passive read only. |
 | `asleep` | 在线屏幕的睡眠状态。已睡眠为 `on`，清醒为 `off`。离线时查询失败。 / Display sleep state. An online display returns `on` while asleep or `off` while awake. Offline queries fail. |
 | `name`, `UUID`, `displayID`, `vendor`, `model`, `serial` | 设备标识。也可用 `get -identifier=name` / Device identifiers. Also accepts `get -identifier=name` |
 | `identifiers` | 逗号分隔的设备对象。`get -identifiers` 列出活动桌面和系统仍能识别的离线内建屏 / Comma-separated objects include active desktops and a missing built-in panel if macOS still identifies it |

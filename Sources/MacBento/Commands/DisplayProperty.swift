@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 从 DisplayMode 读取当前模式。其余属性使用 CommandDisplay 快照、ColorSync 配置与 DisplayLevel 量程。
+ * [INPUT]: 从 DisplayMode 读取模式，从 NSScreen 取动态余量。其余属性使用 CommandDisplay、ColorSync 与 DisplayLevel。
  * [OUTPUT]: ModeMetric 统一格式化逻辑尺寸、渲染尺寸、像素密度与刷新率。离线面板只报告身份和连接。
  * [POS]: 主屏直读和桌面枚举共用属性解析及输出格式。分开报告连接和睡眠。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,7 +8,7 @@ import CoreGraphics
 import Foundation
 
 enum DisplayProperty: Equatable {
-    case mode(ModeMetric), rotation, hdr, main, connected, asleep, placement
+    case mode(ModeMetric), rotation, hdr, edrHeadroom, potentialEDRHeadroom, main, connected, asleep, placement
     case name, displayID, uuid, vendor, model, serial, identifiers, modes, rates
     case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
     case level(DDCFeature), mute, input, apple(AppleMetric)
@@ -90,6 +90,8 @@ enum DisplayProperty: Equatable {
         switch key {
         case "rotation": self = .rotation
         case "hdr": self = .hdr
+        case "edrheadroom": self = .edrHeadroom
+        case "potentialedrheadroom": self = .potentialEDRHeadroom
         case "colorprofileurl": self = .colorProfileURL
         case "xdrpreset": self = .preset
         case "xdrpresetlist": self = .presetList
@@ -190,6 +192,13 @@ enum DisplayProperty: Equatable {
             let point = CGDisplayBounds(id).origin
             return "\(Int(point.x))x\(Int(point.y))"
         case .rotation: return String(Int(CGDisplayRotation(id).rounded()))
+        case .edrHeadroom, .potentialEDRHeadroom:
+            guard DisplayCatalog.isOnline(id), DisplayCatalog.identity(id) == screen.uuid,
+                  let panel = AdvancedDisplayAPI.screen(id) else { throw HardwareError.noDevice }
+            let value = self == .edrHeadroom ? panel.maximumExtendedDynamicRangeColorComponentValue
+                : panel.maximumPotentialExtendedDynamicRangeColorComponentValue
+            guard value.isFinite, value >= 1 else { throw HardwareError.unsupported }
+            return String(Double(value))
         case .hdr:
             let endpoint = DisplayEndpoint(id: id, uuid: screen.uuid, name: screen.name)
             guard case .hdr(let value) = AdvancedDisplayAPI.current(.hdr(false), on: endpoint) else {

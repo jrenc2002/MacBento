@@ -23,6 +23,7 @@
 - StreamingTests.swift 验证离页后释放来源、丢弃迟到的结果并保留输出。覆盖窗口组、裁剪映射、浮窗恢复、色表和滤镜。
 
 - HardwareTests.swift 验证自动亮度、尼特读数、离线报错、控制报文与设备匹配。
+- EDRSurfaceTests.swift 用合成屏幕验证亮点坐标、目标身份、休眠和镜像过滤、采样期限与峰值。
 - CombinedBrightnessTests.swift 核对 15,015 个位置的单调性和往返换算。覆盖按屏存储、背光量化、延迟读回、离线中止与重复写入。
 
 - AudioTests.swift 验证声音属性与音量边界。
@@ -56,6 +57,6 @@
 
 - NetworkTests.swift 验证私网地址和协议请求。
 
-- CommandTests.swift 验证主屏直读、已安装缩放状态与离线 XML、模式组合与回退、合盖与睡眠、选屏、色彩命令和 MCP 只读边界。
+- CommandTests.swift 验证主屏直读、已安装缩放状态与离线 XML、模式组合与回退、合盖与睡眠、选屏、色彩、余量只读和 MCP 边界。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取设备、信号和摄像头区域。Workspace 提供模拟合盖、内建屏快照与模式试用。
+ * [INPUT]: 读取设备、信号和摄像头区域。EDRProbe 按需检测余量。Workspace 提供模拟合盖、内屏与模式试用。
  * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
  * [POS]: Advanced 的原生界面。按设备暴露操作，在任一在线屏幕上提供重新连接入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -33,6 +33,9 @@ struct AdvancedPanel: View {
             }
             presentation
             if display?.builtIn == true { LidModeSection() }
+            if let display, let peak = status.peakHeadroom, peak.isFinite, peak > 1 {
+                EDRProbe(display: display)
+            }
             if let signal { signalSection(signal) }
             connection
             Section("睡眠") {
@@ -103,7 +106,7 @@ struct AdvancedPanel: View {
                 LabeledContent("高动态范围（HDR）", value: "当前模式未提供开关")
             }
             if let headroom = status.peakHeadroom, headroom > 0 {
-                LabeledContent("最大扩展亮度", value: String(format: "%.2f ×", headroom))
+                LabeledContent("理论最大 HDR 余量", value: String(format: "%.2f 倍", headroom))
                     .help("高光可达到标准白色亮度的最大倍数。")
             }
             if let selected = status.selectedMode, status.referenceModes.contains(where: { $0.id == selected }) {

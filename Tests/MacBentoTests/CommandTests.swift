@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 模拟主屏模式、缩放目标、方案文件、模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
- * [OUTPUT]: 验证主屏直读、已安装缩放逐项核验、草稿导出、模式回退、合盖与睡眠、选屏、色彩、量程和 MCP 只读约束。
+ * [OUTPUT]: 验证主屏直读、缩放核验与导出、模式回退、合盖、余量只读、选屏、色彩、量程和 MCP 只读约束。
  * [POS]: Commands 回归。缩放测试在内存中核对 XML，不安装配置或改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -178,7 +178,7 @@ final class CommandTests: XCTestCase {
         let json = try await inventory.read(desktops: [], panel: panel)
         let device = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
         XCTAssertEqual(device?["UUID"] as? String, "Panel")
-        for key in ["resolution", "brightness", "hdr", "osEDID", "asleep"] {
+        for key in ["resolution", "brightness", "hdr", "edrHeadroom", "potentialEDRHeadroom", "osEDID", "asleep"] {
             let unsupported = try XCTUnwrap(DisplayRequest(["get", "-uuid=panel", "-" + key]))
             do {
                 _ = try await unsupported.read(desktops: [], panel: panel)
@@ -188,6 +188,17 @@ final class CommandTests: XCTestCase {
             }
         }
         XCTAssertThrowsError(try DisplayTarget.secondary.matching([CommandDisplay(panel)]))
+    }
+
+    func testHeadroomIsReadOnlyAndRoutesThroughDesktopSelection() throws {
+        let query = try XCTUnwrap(DisplayRequest(["get", "-displayWithMainStatus",
+                                                 "-edrHeadroom", "-potentialEDRHeadroom"]))
+        XCTAssertEqual(query.properties, [.edrHeadroom, .potentialEDRHeadroom])
+        XCTAssertEqual(CommandAction(["--cli", "read", "main", "edrHeadroom", "potentialEDRHeadroom"]),
+                       .request(query))
+        for key in ["edrHeadroom", "potentialEDRHeadroom"] {
+            XCTAssertNil(DisplayRequest(["set", "-displayID=1", "-\(key)=2"]))
+        }
     }
 
     func testPointerAndHardwareSelectors() {

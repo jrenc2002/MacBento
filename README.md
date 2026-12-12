@@ -122,6 +122,16 @@ The launcher scans application directories only when opened or refreshed. Only f
 
 In Color, choose all channels or red, green or blue. Channel gamma multiplies the overall gamma. Highlights and shadows add separately with a ±100% limit. Each change starts from the original curves. Groups sync only the edited parameter. Suspending color adjustments keeps the settings and software brightness. The curves use an independent algorithm and are not calibrated to other apps' slider values.
 
+**HDR 余量 / HDR headroom**
+
+在“高级”查看屏幕的理论最大余量。超过 1 倍时，可点击“检测 3 秒”。屏幕左下角会短暂显示 2 × 2 像素的亮点。每 125 毫秒读取系统余量，结束后显示本次峰值。取消、离开、失焦或切换模式会终止检测。
+
+1 倍代表标准白色。系统报告的倍数无法直接换算成实测尼特。检测不读取桌面、不改变背光设置。只读查询 `--cli read main edrHeadroom potentialEDRHeadroom` 不显示亮点。
+
+In Advanced, check the panel’s potential headroom. Above 1×, click 检测 3 秒 (Test for 3 seconds). A 2 × 2 pixel highlight appears near the lower left. MacBento samples system headroom every 125 ms and shows the peak. Canceling, leaving the page, losing focus or changing modes ends the test.
+
+The reference at 1× is SDR white. This ratio alone cannot determine luminance in nits. The test leaves backlight settings untouched and reads no desktop content. The passive query `--cli read main edrHeadroom potentialEDRHeadroom` draws no highlight.
+
 **组合亮度 / Combined brightness**
 
 选择显示器，打开“概览”。设备提供背光读数时，可开启“组合亮度”。默认关闭。概览和菜单栏共用这块屏幕的配置。单独调节硬件或软件亮度后，若两个读数无法对应同一位置，组合滑块显示“手动”。移动该滑块即可同步两路亮度。
