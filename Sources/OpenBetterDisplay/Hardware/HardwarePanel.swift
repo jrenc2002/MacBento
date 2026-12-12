@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从父视图接收 CGDirectDisplayID 和 Workspace 分组控制，从 DisplayHardware 读取真实硬件能力。
- * [OUTPUT]: 提供硬件表单，按需探测输入、颜色和只读 VCP 控制码。
+ * [OUTPUT]: 提供硬件表单，按真实读数展示 Apple 自动亮度、物理亮度、环境光和 DDC 控制。
  * [POS]: Hardware 的用户入口。按屏幕隔离草稿，合并连续拖动，写入后重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,6 +18,7 @@ private struct HardwareForm: View {
     @EnvironmentObject private var workspace: Workspace
     let id: CGDirectDisplayID
     @State private var snapshot: HardwareSnapshot?
+    @State private var appleReport: AppleBrightnessReport?
     @State private var busy = false
     @State private var message: String?
     @State private var input: UInt16?
@@ -47,6 +48,9 @@ private struct HardwareForm: View {
             if let snapshot {
                 controls(snapshot).disabled(busy)
             }
+            if let appleReport {
+                appleControls(appleReport).disabled(busy)
+            }
             if CGDisplayIsBuiltin(id) == 0 {
                 advanced.disabled(busy)
             }
@@ -69,6 +73,47 @@ private struct HardwareForm: View {
         guard let snapshot else { return busy ? "正在读取显示器" : "硬件控制不可用" }
         if snapshot.appleBrightness == nil { return "外接显示器 · DDC/CI" }
         return snapshot.controls.isEmpty ? "Apple 背光" : "Apple 背光与 DDC/CI"
+    }
+
+    @ViewBuilder
+    private func appleControls(_ report: AppleBrightnessReport) -> some View {
+        if let enabled = report.autoBrightness {
+            Section {
+                if report.canSetAutoBrightness {
+                    Toggle("自动调节亮度", isOn: Binding(get: { enabled }, set: { next in
+                        Task { await reload { try await DisplayHardware.setAutoBrightness(next, for: id) } }
+                    }))
+                } else {
+                    LabeledContent("自动调节亮度", value: enabled ? "已开启" : "已关闭")
+                }
+            } footer: {
+                Text("开启后，macOS 会根据环境光调节这台显示器的背光。")
+            }
+        }
+        if report.nits != nil || report.ambientLux != nil || report.edrHeadroom != nil ||
+            report.linearBrightness != nil || (snapshot?.appleBrightness == nil && report.brightness != nil) {
+            Section {
+                if snapshot?.appleBrightness == nil, let brightness = report.brightness {
+                    LabeledContent("系统亮度", value: brightness.formatted(.percent.precision(.fractionLength(1))))
+                }
+                if let linear = report.linearBrightness {
+                    LabeledContent("线性亮度", value: linear.formatted(.percent.precision(.fractionLength(1))))
+                }
+                if let nits = report.nits {
+                    LabeledContent("物理亮度", value: "\(nits.formatted(.number.precision(.fractionLength(0...2)))) 尼特")
+                }
+                if let lux = report.ambientLux {
+                    LabeledContent("环境光照度", value: "\(lux.formatted(.number.precision(.fractionLength(0...2)))) 勒克斯")
+                }
+                if let headroom = report.edrHeadroom {
+                    LabeledContent("扩展动态范围余量", value: "\(headroom.formatted(.number.precision(.fractionLength(0...2)))) 倍")
+                }
+            } header: {
+                Text("Apple 亮度报告")
+            } footer: {
+                Text("读数来自系统。点按「重新读取」更新报告。")
+            }
+        }
     }
 
     @ViewBuilder
@@ -219,7 +264,12 @@ private struct HardwareForm: View {
     @MainActor
     private func reload(_ change: (() async throws -> Void)? = nil) async {
         await perform {
-            try await change?()
+            do { try await change?() }
+            catch {
+                await refreshAppleReport()
+                throw error
+            }
+            await refreshAppleReport()
             do { snapshot = try await DisplayHardware.snapshot(for: id) }
             catch {
                 snapshot = nil
@@ -232,6 +282,15 @@ private struct HardwareForm: View {
                 colors = try await DisplayHardware.colorLevels(for: id)
             }
         }
+    }
+
+    @MainActor
+    private func refreshAppleReport() async {
+        guard AppleBacklight.accepts(id) else {
+            appleReport = nil
+            return
+        }
+        appleReport = try? await DisplayHardware.appleBrightnessReport(for: id)
     }
 
     @MainActor

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用无效屏幕编号、构造的 DDC/CI 报文和 EDID 字节。
- * [OUTPUT]: 验证设备配对、校验、量程、能力分段、输入源与只读查询。
+ * [INPUT]: 使用无效屏幕编号、模拟背光状态、DDC/CI 报文和 EDID 字节。
+ * [OUTPUT]: 验证自动亮度回读、实测单位、设备配对、校验、量程、能力分段和输入源。
  * [POS]: Hardware 离线回归。测试不连接显示器，也不写入设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,73 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class HardwareTests: XCTestCase {
+    func testAmbientErrorsDoNotBecomeDisabledState() {
+        let ioError = Int32(bitPattern: 0xE00002BC)
+        XCTAssertNil(AppleAutoBrightness.decode(status: ioError, byte: 0))
+        XCTAssertNil(AppleAutoBrightness.decode(status: 0, byte: .max))
+        XCTAssertEqual(AppleAutoBrightness.decode(status: 0, byte: 0), false)
+        XCTAssertEqual(AppleAutoBrightness.decode(status: 0, byte: 1), true)
+    }
+
+    func testAutomaticControlChecksBeforeAndAfterWrite() throws {
+        var current = false
+        var writes = [Bool]()
+        let fixture = AppleAutoBrightness(read: { current }, write: {
+            writes.append($0)
+            current = $0
+            return 0
+        })
+        try fixture.set(false)
+        try fixture.set(true)
+        try fixture.set(true)
+        try fixture.set(false)
+        XCTAssertEqual(writes, [true, false])
+        XCTAssertEqual(fixture.read(), false)
+    }
+
+    func testAutomaticControlRejectsUnreadableOrUnconfirmedWrites() {
+        var attempts = 0
+        let unreadable = AppleAutoBrightness(read: { nil }, write: { _ in attempts += 1; return 0 })
+        XCTAssertThrowsError(try unreadable.set(true))
+        XCTAssertEqual(attempts, 0)
+        let readOnly = AppleAutoBrightness(read: { true }, write: nil)
+        XCTAssertThrowsError(try readOnly.set(false))
+        let stale = AppleAutoBrightness(read: { true }, write: { _ in 0 })
+        XCTAssertThrowsError(try stale.set(false))
+        let rejected = AppleAutoBrightness(read: { false }, write: { _ in Int32(bitPattern: 0xE00002BC) })
+        XCTAssertThrowsError(try rejected.set(true))
+    }
+
+    func testPhysicalNitsAreIndependentOfSliderAndAmbientFallback() throws {
+        let report = AppleBrightnessReport(brightness: 1, linearBrightness: 0.667,
+                                            autoBrightness: true, writable: true,
+                                            state: ["DisplayNitsKey": 600, "NitsPhysical": 400.2,
+                                                    "AggregatedLux": 0, "EDRHeadroom": 1.5],
+                                            ambient: 15)
+        XCTAssertEqual(report.nits, 400.2)
+        XCTAssertEqual(report.ambientLux, 0)
+        XCTAssertEqual(report.edrHeadroom, 1.5)
+        XCTAssertTrue(report.canSetAutoBrightness)
+        XCTAssertEqual(try JSONDecoder().decode(AppleBrightnessReport.self, from: JSONEncoder().encode(report)), report)
+    }
+
+    func testMissingOrInvalidMeasurementsStayUnknown() {
+        let unavailable = AppleBrightnessReport(brightness: 1, linearBrightness: 1,
+                                                 autoBrightness: nil, writable: true,
+                                                 state: ["DisplayNitsKey": 600, "NitsPhysical": true,
+                                                         "EDRHeadroom": 0, "AggregatedLux": -1], ambient: Double.nan)
+        XCTAssertNil(unavailable.nits)
+        XCTAssertNil(unavailable.ambientLux)
+        XCTAssertNil(unavailable.edrHeadroom)
+        XCTAssertFalse(unavailable.canSetAutoBrightness)
+        let fallback = AppleBrightnessReport(brightness: nil, linearBrightness: nil,
+                                             autoBrightness: false, writable: false,
+                                             state: ["NitsPhysical": Double.infinity], ambient: 17.5)
+        XCTAssertNil(fallback.nits)
+        XCTAssertEqual(fallback.ambientLux, 17.5)
+        XCTAssertFalse(fallback.canSetAutoBrightness)
+    }
+
     func testRemovedPanelBrightnessReportsDisconnect() async throws {
         do {
             _ = try await DisplayHardware.brightness(for: .max)

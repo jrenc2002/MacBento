@@ -1,6 +1,6 @@
 /**
- * [INPUT]: DisplayCatalog 核实在线状态。依赖 DisplayServices、MonitorConnection 和设备实际返回的量程。
- * [OUTPUT]: 提供 DisplayHardware 异步亮度接口、EDID、硬件快照、按需控制查询和单项写入。
+ * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection 和设备实际返回的量程。
+ * [OUTPUT]: 统一提供亮度、自动亮度、Apple 亮度报告、EDID、硬件快照与单项写入。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,20 @@ enum DisplayHardware {
                 values[feature] = try? monitor.read(feature)
             }
             return values
+        }
+    }
+
+    static func appleBrightnessReport(for id: CGDirectDisplayID) async throws -> AppleBrightnessReport {
+        try await perform {
+            guard DisplayCatalog.isOnline(id) else { throw HardwareError.noDevice }
+            return try AppleBacklight.report(id)
+        }
+    }
+
+    static func setAutoBrightness(_ enabled: Bool, for id: CGDirectDisplayID) async throws {
+        try await perform {
+            guard DisplayCatalog.isOnline(id) else { throw HardwareError.noDevice }
+            try AppleBacklight.automatic(id).set(enabled)
         }
     }
 
@@ -123,31 +137,5 @@ enum DisplayHardware {
             guard result.brightness != nil || !result.controls.isEmpty else { throw HardwareError.noReply }
             return result
         }
-    }
-}
-
-// --- 内建屏和苹果外接屏。先核实背光能力，避免将系统占位值当作实测亮度。 ---
-private enum AppleBacklight {
-    private typealias CanChange = @convention(c) (CGDirectDisplayID) -> Bool
-    private typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
-    private typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
-    private static let library = dlopen(
-        "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY
-    )
-
-    static func read(_ id: CGDirectDisplayID) -> Double? {
-        guard CGDisplayIsBuiltin(id) == 1 || CGDisplayVendorNumber(id) == 0x0610,
-              let library, let supported = dlsym(library, "DisplayServicesCanChangeBrightness"),
-              let get = dlsym(library, "DisplayServicesGetBrightness"),
-              dlsym(library, "DisplayServicesSetBrightness") != nil,
-              unsafeBitCast(supported, to: CanChange.self)(id) else { return nil }
-        var value = Float.nan
-        guard unsafeBitCast(get, to: Get.self)(id, &value) == 0, (0...1).contains(value) else { return nil }
-        return Double(value)
-    }
-
-    static func set(_ value: Double, for id: CGDirectDisplayID) throws {
-        guard let library, let set = dlsym(library, "DisplayServicesSetBrightness"),
-              unsafeBitCast(set, to: Set.self)(id, Float(value)) == 0 else { throw HardwareError.writeFailed }
     }
 }
