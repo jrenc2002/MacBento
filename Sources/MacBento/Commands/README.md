@@ -28,6 +28,21 @@ Replace `DISPLAY` with an ID or UUID from `--cli list`. IDs can change after rec
 | `--cli edid DISPLAY` | 含 Base64 字段的 JSON 对象 / JSON object with a `base64` field |
 | `--cli read DISPLAY KEY [KEY ...]` | 接受下表属性，亦可用 `main` 选主屏。按顺序用逗号分隔 / Accepts the properties below and `main` for the primary screen. Outputs values in order, separated by commas |
 
+### 主屏当前模式 / Current mode of the main display
+
+`get` 省略目标或仅指定 `-displayWithMainStatus` 时，与 `--cli read main` 共用同一条读取路径。
+只查 `resolution`、`pixelResolution`、`hiDPI`、`refreshRate` 中的一项或多项时，命令只读取一次主屏当前模式，跳过桌面枚举。
+结果保留属性顺序和重复项。加入其他属性或额外选屏条件时，命令仍会枚举桌面。
+
+`get` with no selector or only `-displayWithMainStatus` uses the same lookup as `--cli read main`.
+Queries limited to `resolution`, `pixelResolution`, `hiDPI` and `refreshRate` read the current main display mode once and skip desktop enumeration.
+Output preserves order and repeated fields. Additional properties or selectors keep the full desktop lookup.
+
+```sh
+"$MACBENTO" get -displayWithMainStatus -resolution
+"$MACBENTO" --cli read main resolution pixelResolution hiDPI refreshRate
+```
+
 ## 缩放预览 / Scaling preview
 
 先选一台活动的直连屏。镜像、虚拟屏或无法核实的连接会报错。

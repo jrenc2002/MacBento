@@ -1,18 +1,32 @@
 /**
- * [INPUT]: 使用 CommandDisplay 的硬件与参考模式快照、ColorSync 当前配置和 DisplayLevel 数值量程。
- * [OUTPUT]: DisplayProperty 分开报告连接和睡眠。未连接的面板只报告身份和连接信息。
- * [POS]: 兼容 get 的属性名称和量纲，保留脚本 JSON 接口原有的百分数语义。
+ * [INPUT]: 从 DisplayMode 读取当前模式。其余属性使用 CommandDisplay 快照、ColorSync 配置与 DisplayLevel 量程。
+ * [OUTPUT]: ModeMetric 统一格式化逻辑尺寸、渲染尺寸、像素密度与刷新率。离线面板只报告身份和连接。
+ * [POS]: 主屏直读和桌面枚举共用属性解析及输出格式。分开报告连接和睡眠。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
 import Foundation
 
 enum DisplayProperty: Equatable {
-    case resolution, pixels, hiDPI, rate, rotation, hdr, main, connected, asleep, placement
+    case mode(ModeMetric), rotation, hdr, main, connected, asleep, placement
     case name, displayID, uuid, vendor, model, serial, identifiers, modes, rates
     case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
     case level(DDCFeature), mute, input, apple(AppleMetric)
     case colorProfileURL, preset, presetList
+
+    // MARK: - 这些属性只需要一份当前模式，不依赖设备身份或可选模式列表。
+    enum ModeMetric: String {
+        case resolution, pixels = "pixelresolution", hiDPI = "hidpi", rate = "refreshrate"
+
+        func value(_ mode: DisplayMode) -> String {
+            switch self {
+            case .resolution: return "\(mode.width)x\(mode.height)"
+            case .pixels: return "\(mode.pixelWidth)x\(mode.pixelHeight)"
+            case .hiDPI: return mode.hiDPI ? "on" : "off"
+            case .rate: return DisplayProperty.rateLabel(mode)
+            }
+        }
+    }
 
     enum AppleMetric: String {
         case auto = "autobrightness", nits = "brightnessnits", ambient = "ambientlight"
@@ -69,14 +83,11 @@ enum DisplayProperty: Equatable {
     }
 
     init?(key: String) {
+        if let metric = ModeMetric(rawValue: key) { self = .mode(metric); return }
         if let metric = AppleMetric(rawValue: key) { self = .apple(metric); return }
         if let field = Self.identifier(key) { self = field; return }
         if let level = Self.levels[key] { self = .level(level); return }
         switch key {
-        case "resolution": self = .resolution
-        case "pixelresolution": self = .pixels
-        case "hidpi": self = .hiDPI
-        case "refreshrate": self = .rate
         case "rotation": self = .rotation
         case "hdr": self = .hdr
         case "colorprofileurl": self = .colorProfileURL
@@ -169,12 +180,8 @@ enum DisplayProperty: Equatable {
     @MainActor
     private func readActive(_ screen: DisplayInfo) async throws -> String {
         let id = screen.id
-        let mode = screen.current
         switch self {
-        case .resolution: return "\(mode.width)x\(mode.height)"
-        case .pixels: return "\(mode.pixelWidth)x\(mode.pixelHeight)"
-        case .hiDPI: return mode.hiDPI ? "on" : "off"
-        case .rate: return Self.rateLabel(mode)
+        case .mode(let metric): return metric.value(screen.current)
         case .main: return screen.primary ? "on" : "off"
         case .colorProfileURL:
             guard let url = DisplayProfile.currentURL(id) else { throw HardwareError.unsupported }

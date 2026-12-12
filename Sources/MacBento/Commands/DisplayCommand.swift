@@ -1,14 +1,15 @@
 /**
- * [INPUT]: 从去掉可执行路径的参数区分单屏命令、缩放预览、合盖诊断、色彩与 MCP。
- * [OUTPUT]: DisplayCommand.run 保留缩放文件的原始 XML。错误单独送到标准错误。
- * [POS]: 无窗口入口。只有本地命令行读取缩放方案。MCP 路径只使用 DisplayQuery。
+ * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式的属性。另行分派缩放、合盖、色彩与 MCP。
+ * [OUTPUT]: 主屏模式查询按请求顺序输出同一份快照。导出保留原始 XML。错误只送到标准错误。
+ * [POS]: 无窗口入口。带额外条件的主屏请求仍交给桌面枚举。MCP 只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import CoreGraphics
 
 enum CommandAction: Equatable {
-    case help, server, resolution, installedProfiles
+    case help, server, installedProfiles
+    case mainMode([DisplayProperty.ModeMetric])
     case read(DisplayQuery, String?)
     case write(String, DDCFeature, UInt16)
     case request(DisplayRequest)
@@ -20,8 +21,8 @@ enum CommandAction: Equatable {
         let operation = args.first == "--cli" ? Array(args.dropFirst()) : args
         if args == ["--help"] || args == ["help"] || args == ["--cli", "--help"] || args == ["--cli"] {
             self = .help
-        } else if args == ["--cli", "resolution"] || args == ["get", "-resolution"] {
-            self = .resolution
+        } else if args == ["--cli", "resolution"] {
+            self = .mainMode([.resolution])
         } else if args == ["--mcp"] {
             self = .server
         } else if args == ["--cli", "lid"] {
@@ -53,14 +54,25 @@ enum CommandAction: Equatable {
         } else if args.count >= 4, args[0] == "--cli", args[1] == "read" {
             let target: DisplayTarget = args[2] == "main" ? .main : .script(args[2])
             guard let request = DisplayRequest(reading: Array(args.dropFirst(3)), from: target) else { return nil }
-            self = .request(request)
+            self = Self.route(request)
         } else if let global = SystemColorCommand(operation) {
             self = .systemColor(global)
         } else if let request = DisplayRequest(operation) {
-            self = .request(request)
+            self = Self.route(request)
         } else {
             return nil
         }
+    }
+
+    // MARK: - 完整解析后再选择读取方式。不能丢弃组合筛选条件或混合查询中的其他属性。
+    private static func route(_ request: DisplayRequest) -> Self {
+        guard request.target == .main, request.write == nil else { return .request(request) }
+        var metrics = [DisplayProperty.ModeMetric]()
+        for property in request.properties {
+            guard case .mode(let metric) = property else { return .request(request) }
+            metrics.append(metric)
+        }
+        return .mainMode(metrics)
     }
 }
 
@@ -119,6 +131,11 @@ enum DisplayCommand {
     Mode changes check readback. Verify hardware controls with a separate read.
     """
 
+    static func readMainMode(_ metrics: [DisplayProperty.ModeMetric], current: () -> DisplayMode?) throws -> String {
+        guard let mode = current() else { throw HardwareError.noDevice }
+        return metrics.map { $0.value(mode) }.joined(separator: ",")
+    }
+
     static func run(_ arguments: [String]) async -> Int32 {
         guard let action = CommandAction(arguments) else {
             let reason = "命令不受支持或参数无效。Unsupported command or invalid arguments.\n"
@@ -127,9 +144,11 @@ enum DisplayCommand {
         }
         do {
             switch action {
-            case .resolution:
-                guard let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()) else { throw HardwareError.noDevice }
-                print("\(mode.width)x\(mode.height)")
+            case .mainMode(let metrics):
+                let output = try readMainMode(metrics) {
+                    CGDisplayCopyDisplayMode(CGMainDisplayID()).map(DisplayMode.init)
+                }
+                print(output)
             case .installedProfiles:
                 print(DisplayProfile.installed().map { $0.id.absoluteString }.joined(separator: "\n"))
             case .help:

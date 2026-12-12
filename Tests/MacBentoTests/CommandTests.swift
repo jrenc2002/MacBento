@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 模拟缩放目标、方案文件、模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
- * [OUTPUT]: 验证缩放导出、模式回退、合盖与睡眠、选屏唯一性、色彩、量程和 MCP 只读约束。
+ * [INPUT]: 模拟主屏模式、缩放目标、方案文件、模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
+ * [OUTPUT]: 验证主屏读取绕过桌面枚举、缩放导出、模式回退、合盖与睡眠、选屏唯一性、色彩、量程和 MCP 只读约束。
  * [POS]: Commands 回归。缩放测试在内存中核对 XML，不安装配置或改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -275,9 +275,75 @@ final class CommandTests: XCTestCase {
     }
 
     func testResolutionQuery() {
-        XCTAssertEqual(CommandAction(["--cli", "resolution"]), .resolution)
-        XCTAssertEqual(CommandAction(["get", "-resolution"]), .resolution)
+        XCTAssertEqual(CommandAction(["--cli", "resolution"]), .mainMode([.resolution]))
+        XCTAssertEqual(CommandAction(["get", "-resolution"]), .mainMode([.resolution]))
+        XCTAssertEqual(CommandAction(["get", "-displayWithMainStatus", "-resolution"]), .mainMode([.resolution]))
+        XCTAssertEqual(CommandAction(["--cli", "read", "main", "resolution"]), .mainMode([.resolution]))
         XCTAssertNil(CommandAction(["get", "-resolution", "invalid"]))
+    }
+
+    func testMainModeReadsBypassDesktopEnumeration() throws {
+        // 仅检查命令分派。DisplayRequest.execute 会枚举桌面，不在测试中实际执行。
+        for args in [
+            ["get", "-displayWithMainStatus", "-resolution"],
+            ["--cli", "read", "main", "resolution"],
+            ["get", "--hiDPI", "-refreshRate", "-pixelResolution"],
+            ["--cli", "read", "main", "refreshRate", "resolution", "hiDPI"]
+        ] {
+            let action = try XCTUnwrap(CommandAction(args))
+            if case .request = action {
+                XCTFail("\(args.joined(separator: " ")) 仍走 DisplayRequest.execute 的全桌面枚举")
+            }
+        }
+    }
+
+    @MainActor
+    func testMainModeReadsOnceAndMatchesDesktopOutput() async throws {
+        let args = ["get", "--displayWithMainStatus", "-refreshRate", "--pixelResolution",
+                    "-hiDPI", "-resolution", "-hiDPI"]
+        let action = try XCTUnwrap(CommandAction(args))
+        let script = ["--cli", "read", "main", "refreshRate", "pixelResolution", "hiDPI", "resolution", "hiDPI"]
+        XCTAssertEqual(action, CommandAction(script))
+        guard case .mainMode(let metrics) = action else { return XCTFail("未使用主屏当前模式") }
+        let regular = try XCTUnwrap(DisplayRequest(args))
+        for (mode, expected) in [
+            (DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 59_940),
+             "59.94Hz,2560x1440,on,1280x720,on"),
+            (DisplayMode(width: 1920, height: 1080, pixelWidth: 1920, pixelHeight: 1080, milliHz: 0),
+             "auto,1920x1080,off,1920x1080,off")
+        ] {
+            let desktop = DisplayInfo(id: 1, uuid: "Main", name: "Desk", builtIn: false, primary: true,
+                                      current: mode, modes: [mode])
+            let original = try await regular.read(desktops: [desktop], panel: nil)
+            var reads = 0
+            let output = try DisplayCommand.readMainMode(metrics) {
+                reads += 1
+                return mode
+            }
+            XCTAssertEqual(reads, 1)
+            XCTAssertEqual(output, expected)
+            XCTAssertEqual(output, original)
+        }
+        XCTAssertThrowsError(try DisplayCommand.readMainMode(metrics) { nil }) {
+            XCTAssertEqual($0 as? HardwareError, .noDevice)
+        }
+    }
+
+    func testOtherTargetsMixedPropertiesAndWritesKeepDesktopSelection() throws {
+        for args in [
+            ["get", "-displayWithMainStatus", "-builtIn=on", "-resolution"],
+            ["get", "-displayWithMouse", "-hiDPI"],
+            ["get", "-displayID=2", "-refreshRate"],
+            ["--cli", "read", "2", "pixelResolution"],
+            ["--cli", "read", "main", "resolution", "name"],
+            ["get", "-displayWithMainStatus", "-resolution", "-refreshRateList"],
+            ["get", "-hiDPI", "-displayModeList"],
+            ["get", "-rotation", "-resolution"],
+            ["set", "-displayWithMainStatus", "-resolution=1920x1080"]
+        ] {
+            let action = try XCTUnwrap(CommandAction(args))
+            guard case .request = action else { return XCTFail(args.joined(separator: " ")) }
+        }
     }
 
     func testDisplayModeWriteSyntax() {
@@ -379,7 +445,7 @@ final class CommandTests: XCTestCase {
         let args = ["get", "--displayWithMainStatus", "-resolution", "-hiDPI", "--refreshRate", "-identifier=name"]
         let request = try XCTUnwrap(DisplayRequest(args))
         XCTAssertEqual(request.target, .main)
-        XCTAssertEqual(request.properties, [.resolution, .hiDPI, .rate, .name])
+        XCTAssertEqual(request.properties, [.mode(.resolution), .mode(.hiDPI), .mode(.rate), .name])
         XCTAssertEqual(CommandAction(args), CommandAction(["--cli", "read", "main", "resolution", "hiDPI", "refreshRate", "name"]))
         XCTAssertEqual(DisplayRequest(["get", "-identifiers"])?.target, .all)
         XCTAssertEqual(DisplayRequest(["get", "-displayID=2", "-hdr"])?.target, .id(2))
@@ -418,7 +484,7 @@ final class CommandTests: XCTestCase {
         XCTAssertThrowsError(try DisplayTarget.contains("desk").select(screens, requireUnique: true))
         XCTAssertEqual(try DisplayTarget.main.select(screens).first?.id, 2)
         XCTAssertEqual(try DisplayTarget.uuid("def").select(screens).first?.id, 3)
-        let fields: [DisplayProperty] = [.resolution, .pixels, .hiDPI, .rate, .name, .main]
+        let fields: [DisplayProperty] = [.mode(.resolution), .mode(.pixels), .mode(.hiDPI), .mode(.rate), .name, .main]
         var answer = [String]()
         for field in fields { answer.append(try await field.read(first)) }
         XCTAssertEqual(answer, ["1280x720", "2560x1440", "on", "59.94Hz", "Desk", "on"])
