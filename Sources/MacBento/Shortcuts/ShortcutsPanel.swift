@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 提供选屏规则。AdjustmentStepsSection 编辑按键步长。
- * [OUTPUT]: ShortcutsPanel 筛选全局快捷键，区分动作与提示的显示目标，提供预览和启动设置。
+ * [OUTPUT]: ShortcutsPanel 筛选全局快捷键，在录入行说明功能键和编辑操作，提供预览和启动设置。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -86,12 +86,15 @@ struct ShortcutsPanel: View {
                         .accessibilityLabel("清除\(action.title)快捷键")
                         .disabled(shortcuts.bindings[action] == nil && shortcuts.errors[action] == nil)
                     }
-                    if let error = shortcuts.errors[action] { warning(error) }
+                    if shortcuts.recording == action {
+                        Text("可单按 F1 至 F20。其他键请配合 ⌃、⌥ 或 ⌘。单按 Esc 取消，⌫ 或 ⌦ 清除，Tab 离开。")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else if let error = shortcuts.errors[action] { warning(error) }
                 }
             } header: {
                 Text("全局快捷键")
             } footer: {
-                Text("点击按钮，同时按住 ⌃、⌥ 或 ⌘ 和另一个键。按 Esc 取消。快捷键仅在应用运行时生效。")
+                Text("快捷键仅在应用运行时生效。若顶排按键控制亮度或音量，请按住 fn 再按功能键。")
             }
         }
         .formStyle(.grouped)
@@ -107,7 +110,7 @@ struct ShortcutsPanel: View {
     }
 
     private func label(_ action: ShortcutAction) -> String {
-        if shortcuts.recording == action { return "按下组合键…" }
+        if shortcuts.recording == action { return "按下快捷键…" }
         return shortcuts.bindings[action]?.label ?? "录制快捷键"
     }
 

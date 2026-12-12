@@ -1,7 +1,7 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 复用标准动作的选屏与方向，分别计算标准和微调幅度。ShortcutKey 转换系统热键。
- * [POS]: Shortcuts 的值类型边界。物理组合决定冲突，界面文字只用于显示。
+ * [OUTPUT]: ShortcutAction 复用标准动作的选屏与方向。ShortcutKey 区分录入命令和可注册按键，核对系统和菜单冲突。
+ * [POS]: Shortcuts 的值类型边界。按物理键码识别功能键。录入命令不改变原有存档字段。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -97,6 +97,10 @@ enum ShortcutAction: String, CaseIterable, Codable {
 }
 
 struct ShortcutKey: Codable, Equatable {
+    enum RecordingAction: Equatable {
+        case bind, cancel, clear, passThrough, reject
+    }
+
     let code: UInt16
     let modifiers: UInt32
     let keyName: String
@@ -104,6 +108,11 @@ struct ShortcutKey: Codable, Equatable {
     private static let flags: [(NSEvent.ModifierFlags, Int, String)] = [
         (.control, controlKey, "⌃"), (.option, optionKey, "⌥"),
         (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘")
+    ]
+    // Carbon 的功能键码不连续。方向键也会带有 AppKit 的 function 标志。
+    private static let functionKeys = [
+        kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+        kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20
     ]
 
     init(code: UInt16, flags: NSEvent.ModifierFlags, characters: String?) {
@@ -122,8 +131,32 @@ struct ShortcutKey: Codable, Equatable {
         Self.flags.filter { modifiers & UInt32($0.1) != 0 }.map { $0.2 }.joined() + keyName
     }
 
-    var valid: Bool {
-        modifiers & UInt32(cmdKey | controlKey | optionKey) != 0
+    var recordingAction: RecordingAction {
+        switch Int(code) {
+        case kVK_VolumeUp, kVK_VolumeDown, kVK_Mute:
+            return .passThrough
+        case kVK_Tab where modifiers == 0 || modifiers == UInt32(shiftKey):
+            return .passThrough
+        case kVK_Escape where modifiers == 0:
+            return .cancel
+        case kVK_Delete, kVK_ForwardDelete:
+            if modifiers == 0 { return .clear }
+        default: break
+        }
+        let modified = modifiers & UInt32(cmdKey | controlKey | optionKey) != 0
+        return modified || Self.functionKeys.contains(Int(code)) ? .bind : .reject
+    }
+
+    var valid: Bool { recordingAction == .bind }
+
+    func conflicts(withMenuKey equivalent: String, flags: NSEvent.ModifierFlags) -> Bool {
+        guard !equivalent.isEmpty,
+              Self(code: code, flags: flags, characters: equivalent).modifiers == modifiers else { return false }
+        // 菜单用连续的 Unicode 专用字符表示功能键，不使用 F1 等显示名称。
+        if let index = Self.functionKeys.firstIndex(of: Int(code)) {
+            return equivalent.utf16.count == 1 && equivalent.utf16.first == UInt16(NSF1FunctionKey) + UInt16(index)
+        }
+        return equivalent.uppercased() == keyName
     }
 
     func conflicts(with entries: [[String: Any]]) -> Bool {
@@ -138,6 +171,7 @@ struct ShortcutKey: Codable, Equatable {
     private static func name(of code: Int, characters: String?) -> String {
         switch code {
         case kVK_Space: return "空格"
+        case kVK_Escape: return "Esc"
         case kVK_Return: return "↩"
         case kVK_Tab: return "⇥"
         case kVK_Delete: return "⌫"
@@ -152,9 +186,6 @@ struct ShortcutKey: Codable, Equatable {
         case kVK_PageDown: return "⇟"
         default: break
         }
-        let functionKeys = [kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7,
-                            kVK_F8, kVK_F9, kVK_F10, kVK_F11, kVK_F12, kVK_F13, kVK_F14,
-                            kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20]
         if let index = functionKeys.firstIndex(of: code) { return "F\(index + 1)" }
         guard let characters, !characters.isEmpty else { return "键 \(code)" }
         return characters.uppercased()

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: Carbon 注册全局热键，AppKit 只在编辑时接收本窗口按键，UserDefaults 保留绑定。
- * [OUTPUT]: ShortcutController 判断启动需求，分发已注册动作，向提示窗传递标题、读数与受调节屏幕。
+ * [INPUT]: Carbon 注册全局热键，AppKit 只在编辑时接收本地按键。ShortcutKey 判定录入动作和冲突。
+ * [OUTPUT]: ShortcutController 判断启动需求，分发已注册动作，保存或清除绑定，向提示窗传递读数与受调节屏幕。
  * [POS]: Shortcuts 的注册边界。替换前先试注册新组合，失败时保留原组合。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -91,8 +91,18 @@ final class ShortcutController: ObservableObject {
                                   characters: event.characters(byApplyingModifiers: []))
             let handled = MainActor.assumeIsolated {
                 guard let self, self.recording == action else { return false }
-                self.cancelRecording()
-                if key.code != kVK_Escape {
+                switch key.recordingAction {
+                case .cancel:
+                    self.cancelRecording()
+                case .clear:
+                    self.clear(action)
+                case .passThrough:
+                    self.cancelRecording()
+                    return false
+                case .reject:
+                    NSSound.beep()
+                case .bind:
+                    self.cancelRecording()
                     self.register(key, for: action)
                 }
                 return true
@@ -141,7 +151,7 @@ final class ShortcutController: ObservableObject {
             return
         }
         guard key.valid else {
-            errors[action] = "请同时按住 ⌃、⌥ 或 ⌘。"
+            errors[action] = "请使用 F1 至 F20，或配合 ⌃、⌥、⌘ 录入。"
             return
         }
         guard !isReserved(key) else {
@@ -172,10 +182,7 @@ final class ShortcutController: ObservableObject {
         func contains(_ menu: NSMenu) -> Bool {
             for item in menu.items {
                 if let submenu = item.submenu, contains(submenu) { return true }
-                guard !item.keyEquivalent.isEmpty else { continue }
-                let shortcut = ShortcutKey(code: key.code, flags: item.keyEquivalentModifierMask,
-                                           characters: item.keyEquivalent)
-                if item.keyEquivalent.uppercased() == key.keyName && shortcut.modifiers == key.modifiers {
+                if key.conflicts(withMenuKey: item.keyEquivalent, flags: item.keyEquivalentModifierMask) {
                     return true
                 }
             }

@@ -134,6 +134,10 @@ Changing the toggle or range leaves the image untouched. The combined slider adj
 
 **亮度与音量快捷键 / Brightness and volume shortcuts**
 
+录制时可单按 F1 至 F20，或配合 ⌃、⌥、⌘ 录入。按 Esc 取消，按删除键清除，按 Tab 离开。键盘顶排若默认控制媒体，请配合 Fn 发送功能键。同一组合只能绑定一个动作，不能占用系统保留组合。
+
+Record F1 through F20 alone or use Control, Option or Command with another key. Escape cancels, Delete or Forward Delete clears, and Tab leaves the recorder. Use Fn if the top row normally controls media. Each shortcut binds one action. Reserved system shortcuts remain unavailable.
+
 在“快捷键与启动”展开“调节步长”。默认全程 64 格，标准键每次 4 格，微调键每次 1 格。可设置 2 到 1024 格。搜索“微调”后，分别录制亮度和音量按键。硬件实际步长取决于设备精度。组合亮度键只调节已启用的屏幕。若当前位置显示“手动”，先在概览移动组合亮度滑块。
 
 In Shortcuts, expand Adjustment Steps. The default range has 64 steps, with 4 per standard press and 1 per fine press. Choose 2 to 1024 steps. Search for 微调 to bind fine brightness and volume keys. Hardware precision varies. Combined brightness keys act only on enabled displays. If the position reads Manual, move the combined slider in Overview first.
