@@ -63,6 +63,59 @@ swift Benchmarks/resolution.swift
 
 Both executables receive `get -resolution`. The order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the current logical resolution. These times apply only to this command.
 
+## 0.4.0 本机样本 / Local measurements
+
+2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.4.0 universal Release (`1b422e4` app code) · BetterDisplay 5.3.3
+
+一台外接屏在线，逻辑尺寸 1920 × 1080，渲染尺寸 3840 × 2160，60 Hz。用独立标识重新签名测试副本。去掉签名后，可执行文件与发布包逐字节相同。旧版实例仍在后台。采样脚本按路径选中测试副本。BetterDisplay 沿用原会话。设置和运行时长不同。
+
+One external screen was online at 1920 × 1080 logical, 3840 × 2160 backing pixels and 60 Hz. A re-signed test copy used its own bundle ID. The executable matched the release byte for byte after stripping signatures from both copies. Older instances stayed in the background. Sampling selected the test copy by path. BetterDisplay kept its existing session. Settings and session ages differed.
+
+### 弹窗改动前后 / Menu implementation comparison
+
+两个版本都以仅菜单栏方式启动。0.4.0 默认关闭模拟合盖。两版使用的系统音频输出不同。各开关菜单三次，均未打开主窗口。等亮度、分辨率和音量控件出现。关闭后等待约 1.8 秒，再用 `vmmap -summary PID` 读取系统记账内存。三次在同一进程内连续进行。两版均在测试副本上测量。单位沿用 vmmap。
+
+Both releases launched in menu-bar-only mode. Simulated lid closure was off in 0.4.0. System audio output devices differed. Open and close the popover three times per process without opening the main window. Wait for brightness, resolution and volume controls. About 1.8 seconds after closing, read physical footprint with `vmmap -summary PID`. Each version used one test process. Units follow vmmap.
+
+| 版本 / Version | 第一次 / First | 第二次 / Second | 第三次 / Third | 中位数 / Median |
+|---|---:|---:|---:|---:|
+| 0.3.0 | 39.6M | 36.7M | 38.7M | 38.7M |
+| 0.4.0 | 29.1M | 28.9M | 30.0M | 29.1M |
+
+弹窗关闭后的中位数降低 24.8%。这组单点读数仅对比本项目两个版本。下表另用进程计数器连续采样。
+
+Median footprint after menu dismissal fell 24.8% across these two versions of OpenBetterDisplay. These are single snapshots. The following table uses continuous process counters.
+
+### 关闭内建屏窗口后 / After closing the built-in display window
+
+在 0.4.0 中，从菜单打开内建屏页面，关闭窗口。空闲 30 秒后采样三轮。约两分钟后再测三轮。每轮 20 秒。两组都关闭了模拟合盖。每轮首尾，本应用窗口数为零。BetterDisplay 的窗口数在 0 和 1 之间变化，无法做同场景对比。下表只列本应用的中位数和范围。
+
+In 0.4.0, open the built-in display page from the menu and close the window. Idle for 30 seconds, then sample three 20-second rounds. Repeat about two minutes later. Simulated lid closure stayed off. This app had no windows at any sample boundary. BetterDisplay's window count varied between zero and one, so the table lists medians and ranges for OpenBetterDisplay only.
+
+| 指标 / Metric | 第一组 / First set | 第二组 / Second set |
+|---|---:|---:|
+| 平均 CPU / Mean CPU (%) | 0.141 (0.015–0.175) | 0.028 (0.015–0.038) |
+| 平均驻留内存 / Mean RSS (MiB) | 67.807 (63.332–93.232) | 52.295 (51.656–52.435) |
+| 采样峰值 / Max sampled RSS (MiB) | 93.188 (64.641–93.953) | 52.641 (51.891–52.812) |
+| 平均内存占用 / Mean physical footprint (MiB) | 49.977 (49.955–49.994) | 46.800 (46.793–46.802) |
+| 采样峰值 / Max sampled footprint (MiB) | 50.017 (50.001–50.032) | 46.845 (46.845–46.860) |
+| 中断唤醒 / Interrupt wakeups (1/s) | 0.150 (0.100–0.150) | 0.100 (0.050–0.150) |
+| 处理器退出空闲 / Package idle wakeups (1/s) | 0 | 0 |
+| 磁盘读取 / Disk read (MiB) | 0.000 (0.000–0.238) | 0 |
+| 磁盘写入 / Disk written (MiB) | 0 | 0 |
+
+### 分辨率查询 / Resolution query
+
+直接调用发布包。每款每轮测 20 次，输出均为 1920x1080。查询耗时不代表实际切换显示模式的耗时。
+
+Using the release bundles, each app completed 20 timed calls per round, all returning 1920x1080. Query timing excludes the time to apply a display mode.
+
+| 轮次 / Round | OpenBetterDisplay 中位数 / Median (ms) | P95 (ms) | BetterDisplay 中位数 / Median (ms) | P95 (ms) |
+|---|---:|---:|---:|---:|
+| 1 | 26.01 | 35.39 | 80.98 | 118.23 |
+| 2 | 27.88 | 34.24 | 74.66 | 115.55 |
+| 3 | 25.33 | 29.66 | 73.28 | 84.32 |
+
 ## 0.3.0 本机样本 / Local measurements
 
 2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.3.0 arm64 Release (`6094847`) · BetterDisplay 5.3.3
