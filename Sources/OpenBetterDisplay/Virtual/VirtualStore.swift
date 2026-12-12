@@ -1,18 +1,12 @@
 /**
  * [INPUT]: Workspace 推送快照。AdvancedDisplayAPI 识别实体屏。VirtualBridge 接收模式和毫米尺寸。
- * [OUTPUT]: VirtualStore 持久保存配置，向面板提供在线实体屏、连接来源与失败原因。
+ * [OUTPUT]: VirtualStore 保存配置，向面板提供在线实体屏、连接来源和首选模式失败原因。
  * [POS]: 仅在关联条件变化时执行规则。条件失效时只释放该规则建立的连接。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Combine
 import Foundation
 import VirtualBridge
-
-protocol VirtualConnection: AnyObject {
-    var displayID: UInt32 { get }
-}
-
-extension OBDVirtualConnection: VirtualConnection {}
 
 // MARK: - 配置可以离线编辑。连接失败保留参数，供用户修正。
 
@@ -125,8 +119,13 @@ final class VirtualStore: ObservableObject {
         failures[profile.id] = profile.problem
         guard profile.problem == nil else { return }
         do {
-            connections[profile.id] = try makeConnection(profile)
+            let connection = try makeConnection(profile)
+            connections[profile.id] = connection
             if automatic { automaticConnections.insert(profile.id) }
+            connection.start(profile) { [weak self, weak connection] message in
+                guard let self, let connection, self.connections[profile.id] === connection else { return }
+                self.failures[profile.id] = message
+            }
         } catch {
             failures[profile.id] = error.localizedDescription
         }

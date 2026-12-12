@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。
- * [OUTPUT]: 验证临时虚拟屏的两个 HiDPI 档位、切换、还原和断开。
+ * [OUTPUT]: 核对屏幕分类、物理尺寸与生成的 HiDPI 档位，验证切换、还原和断开。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,8 +44,10 @@ final class LiveVirtualTests: XCTestCase {
         var profile = store.draft()
         profile.width = 1280
         profile.height = 720
-        profile.includeScaledModes = false
-        profile.customModes = [VirtualMode(width: 1024, height: 576, refreshRate: 60)]
+        profile.size = .inches(27)
+        profile.scaleRange = VirtualScaleRange(start: 80, end: 80, step: 1)
+        XCTAssertEqual(profile.modes.map(\.width), [1280, 1024])
+        let expected = try XCTUnwrap(profile.physicalSize)
         store.save(profile)
         autoreleasepool { store.connect(profile) }
         defer { store.disconnect(profile.id) }
@@ -53,11 +55,25 @@ final class LiveVirtualTests: XCTestCase {
         let id = try XCTUnwrap(store.connections[profile.id]?.displayID)
         func live() -> DisplayInfo? { DisplayCatalog.screens().first { $0.id == id } }
         try await waitFor("连接") { live() != nil }
-        let desktop = try XCTUnwrap(live())
-        guard !initial.contains(where: { $0.id == id || $0.uuid == desktop.uuid }),
+        let created = try XCTUnwrap(live())
+        guard !initial.contains(where: { $0.id == id || $0.uuid == created.uuid }),
               CGDisplayVendorNumber(id) == 0x3C44, CGDisplayIsInMirrorSet(id) == 0 else {
             return XCTFail("无法验证独立虚拟屏身份，跳过写入。")
         }
+        let physical = CGDisplayScreenSize(id)
+        print("Size in millimeters", physical)
+        // 此机的系统按整 PPI 返回毫米数。两个方向都必须符合申请的像素密度。
+        XCTAssertEqual(2560 * 25.4 / physical.width, expected.pixelsPerInch, accuracy: 0.5)
+        XCTAssertEqual(1440 * 25.4 / physical.height, expected.pixelsPerInch, accuracy: 0.5)
+        XCTAssertEqual(CGDisplayModelNumber(id), 1)
+        XCTAssertEqual(CGDisplaySerialNumber(id), profile.id)
+        let preferred = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 60000)
+        print("Initial", created.current.id, "expected", preferred.id)
+        try await waitFor("首选模式") { live()?.current == preferred }
+        let desktop = try XCTUnwrap(live())
+        let selected = try DisplayTarget.virtual(true).select([desktop], requireUnique: true)
+        XCTAssertEqual(selected.map(\.id), [id])
+        XCTAssertThrowsError(try DisplayTarget.virtual(false).select([desktop], requireUnique: true))
         let hidpi = desktop.modes.filter(\.hiDPI)
         print("HiDPI", hidpi.map(\.id))
         for mode in profile.modes {

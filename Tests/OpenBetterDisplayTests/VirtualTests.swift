@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 将模拟桌面、内存配置与模拟连接传给 VirtualStore。
- * [OUTPUT]: 验证物理尺寸、模式生成、方向切换、旧配置恢复、实体屏关联与手动覆盖。
+ * [OUTPUT]: 验证首选模式反馈、物理尺寸、模式生成、方向切换、旧配置恢复、实体屏关联与手动覆盖。
  * [POS]: 在无显示器的测试环境中验证配置生命周期，不触发系统屏幕变更。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,6 +16,24 @@ final class VirtualTests: XCTestCase {
 
     private final class Connection: VirtualConnection {
         let displayID: UInt32 = 123
+        var report: (@MainActor (String) -> Void)?
+        @MainActor func start(_ profile: VirtualProfile, failure: @escaping @MainActor (String) -> Void) {
+            report = failure
+        }
+    }
+
+    @MainActor
+    func testDisconnectedSessionCannotReportAStartupFailureForItsReplacement() async {
+        let store = VirtualStore(defaults: MemoryDefaults()) { _ in Connection() }
+        let profile = store.draft()
+        store.save(profile, connectManually: true)
+        let first = store.connections[profile.id] as? Connection
+        first?.report?("模式不支持")
+        XCTAssertEqual(store.failures[profile.id], "模式不支持")
+        store.disconnect(profile.id)
+        store.connect(profile)
+        first?.report?("已断开的连接")
+        XCTAssertNil(store.failures[profile.id])
     }
 
     // MARK: - 使用内建屏标记跳过系统探测。所有编号、名称和连接均为测试数据。
