@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 观察 AudioController.shared 的默认输出、读数与写入能力
- * [OUTPUT]: 提供 AudioPanel 声音详情页与系统音量滑块
- * [POS]: 与菜单共享读数，区分系统音频与外接显示器的独立硬件音量
+ * [INPUT]: AudioController 提供默认输出和音量来源。SoftwareAudioRack 按设备保存独立音效。
+ * [OUTPUT]: AudioPanel 切换系统输出，调整主音量，打开指定设备的调音面板。
+ * [POS]: 系统输出与调音目标分开选择。查看或编辑音效不会启动系统音频流。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -9,6 +9,7 @@ import SwiftUI
 @MainActor
 struct AudioPanel: View {
     @ObservedObject private var audio = AudioController.shared
+    @State private var tuning: SoftwareAudioRack?
 
     var body: some View {
         Form {
@@ -25,23 +26,48 @@ struct AudioPanel: View {
                         }
                     }
                 }
-                Text("切换后，使用系统默认输出的应用会跟随切换。")
-                    .foregroundStyle(.secondary)
-                    .font(.callout)
+                Text("使用默认输出的应用会跟随切换。已启用的音效保留在原设备上。")
+                    .foregroundStyle(.secondary).font(.callout)
             }
             if audio.outputID != 0 {
                 Section("音量") {
-                    if let volume = audio.volume {
-                        LabeledContent("输出音量") { OutputSlider(level: volume) }
+                    if audio.volume != nil || audio.canSetVolume {
+                        let label = audio.route.volume.label
+                        LabeledContent(label) {
+                            HStack {
+                                Slider(value: Binding(get: { audio.volume ?? 0 }, set: { audio.setVolume($0) })) {
+                                    Text(label)
+                                }.labelsHidden().disabled(!audio.canSetVolume)
+                                if let volume = audio.volume {
+                                    Text(volume, format: .percent.precision(.fractionLength(0)))
+                                        .monospacedDigit().frame(minWidth: 45, alignment: .trailing)
+                                } else { Text("手动").foregroundStyle(.secondary) }
+                            }
+                        }
                     }
                     if let muted = audio.muted {
-                        Toggle("静音", isOn: Binding(get: { audio.muted ?? muted }, set: { value in
+                        Toggle(audio.route.softwareMute ? "软件静音" : "硬件静音",
+                               isOn: Binding(get: { audio.muted ?? muted }, set: { value in
                             if value != audio.muted { audio.toggleMute() }
                         })).disabled(!audio.canMute)
                     }
                     if !audio.canSetVolume {
-                        Text("此设备未开放系统音量调节。请使用设备按键，或前往外接屏的硬件控制。")
+                        Text("当前无法调节主音量。可在下方检查软件音量设置，或使用设备按键。")
                             .foregroundStyle(.secondary)
+                    }
+                    if let rack = audio.currentRack, rack.running,
+                       rack.profile.routing.combines, rack.profile.routing.showComponents {
+                        if audio.nativeWritable {
+                            AudioKnob("硬件分量", Binding(get: { audio.nativeVolume ?? 0 },
+                                                       set: { audio.setNativeVolume($0) }), 0...1, .percent)
+                        }
+                        if rack.profile.routing.provideVolume {
+                            AudioKnob("软件分量", Binding(get: { rack.profile.level },
+                                                       set: { rack.profile.level = $0 }), 0...1, .percent)
+                        }
+                    }
+                    if let warning = audio.warning {
+                        Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     }
                 }
                 if let balance = audio.balance {
@@ -49,38 +75,61 @@ struct AudioPanel: View {
                         LabeledContent("左右平衡") {
                             Slider(value: Binding(get: { audio.balance ?? balance }, set: { audio.setBalance($0) })) {
                                 Text("左右平衡")
-                            } minimumValueLabel: {
-                                Text("左")
-                            } maximumValueLabel: {
-                                Text("右")
-                            }.labelsHidden().disabled(!audio.canBalance)
+                            } minimumValueLabel: { Text("左") } maximumValueLabel: { Text("右") }
+                            .labelsHidden().disabled(!audio.canBalance)
                             Button("居中") { audio.setBalance(0.5) }
                                 .disabled(!audio.canBalance || abs(balance - 0.5) < 0.001)
                         }
                     }
                 }
             }
-            if let error = audio.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            Section {
+                ForEach(audio.outputs) { device in
+                    if let rack = audio.rack(for: device) {
+                        AudioRackRow(rack: rack, isDefault: device.id == audio.outputID) { tuning = rack }
+                    } else {
+                        LabeledContent(device.name, value: "无法唯一识别设备")
+                    }
+                }
+            } header: { Text("软件音效 · 实验功能") } footer: {
+                Text("仅启用时请求系统音频录制权限。支持独立的双声道输出。音频留在本机内存，不录制文件。")
             }
         }
         .formStyle(.grouped)
         .onAppear { audio.refresh() }
+        .onChange(of: audio.outputs) {
+            if let tuning, !audio.outputs.contains(where: { audio.rack(for: $0) === tuning }) { self.tuning = nil }
+        }
+        .sheet(item: $tuning) { AudioMixer(rack: $0) }
     }
 }
 
-@MainActor
-private struct OutputSlider: View {
-    @ObservedObject private var audio = AudioController.shared
-    let level: Double
+private struct AudioRackRow: View {
+    @ObservedObject var rack: SoftwareAudioRack
+    let isDefault: Bool
+    let open: () -> Void
 
     var body: some View {
-        HStack {
-            Slider(value: Binding(get: { audio.volume ?? level }, set: { audio.setVolume($0) })) {
-                Text("输出音量")
-            }.labelsHidden().disabled(!audio.canSetVolume)
-            Text(level, format: .percent.precision(.fractionLength(0)))
-                .monospacedDigit().frame(minWidth: 45, alignment: .trailing)
+        HStack(spacing: 10) {
+            Image(systemName: "waveform").foregroundStyle(rack.running ? Color.accentColor : .secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(rack.name).lineLimit(1)
+                Text((isDefault ? "默认输出  ·  " : "") + rack.status)
+                    .foregroundStyle(.secondary).font(.callout)
+            }
+            Spacer()
+            Button("调音…", action: open)
+        }
+    }
+}
+
+extension SoftwareAudioRack {
+    var status: String {
+        switch state {
+        case .running: "音效已启用"
+        case .stopped: "音效已关闭"
+        case .suspended: "等待系统唤醒"
+        case .failed: "音效已中断"
         }
     }
 }

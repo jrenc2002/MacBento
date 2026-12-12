@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 AppKit 离屏排列菜单控件，不触发硬件写入或系统设置。
- * [OUTPUT]: 验证工具目录与搜索、设备断开关闭菜单、缩放行对齐及亮度缺测状态。
+ * [OUTPUT]: 验证工具搜索、断开关闭、缩放行对齐以及手动音量和缺失读数的区别。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,6 +18,8 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(found("HiDPI 虚拟"), [.virtual])
         XCTAssertEqual(found("菜单栏 启动"), [.shortcuts])
         XCTAssertEqual(found("音量"), [.audio])
+        XCTAssertEqual(found("声音 均衡器"), [.audio])
+        XCTAssertEqual(found("audio eq"), [.audio])
         XCTAssertEqual(found("pip"), [.stream])
         XCTAssertTrue(found("声音 镜像").isEmpty)
     }
@@ -80,5 +82,18 @@ final class MenuTests: XCTestCase {
         control.display(0.3)
         XCTAssertTrue(control.slider.isEnabled)
         XCTAssertFalse(control.slider.isHidden)
+    }
+
+    @MainActor func testManualAudioOffersSynchronizationWithoutClaimingAPercentage() async {
+        _ = NSApplication.shared
+        let control = MenuLevel("组合音量")
+        control.display(0.7)
+        control.showManualLevel()
+        XCTAssertTrue(control.slider.isEnabled)
+        let labels = control.row.subviews.compactMap { $0 as? NSTextField }.filter { !$0.isHidden }
+        XCTAssertTrue(labels.contains { $0.stringValue == "手动" })
+        XCTAssertFalse(labels.contains { $0.stringValue.contains("%") })
+        control.display(nil)
+        XCTAssertFalse(control.slider.isEnabled)
     }
 }

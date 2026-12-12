@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。ScreenShortcut 按指针选屏。
- * [OUTPUT]: Workspace 默认进入所有工具，分开保管活动桌面与未显示的内建屏。按设备收藏当前或指定模式，分派快捷动作并通知面板重读硬件亮度。
+ * [OUTPUT]: Workspace 区分活动桌面和缺席的内建屏，按设备收藏模式。快捷键沿用音量来源与硬件亮度读数。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -167,7 +167,7 @@ final class Workspace: ObservableObject {
             if action == .mute { audio.toggleMute() }
             else { audio.adjustVolume(by: action == .volumeUp ? 0.0625 : -0.0625) }
             shortcuts.showFeedback(symbol: audio.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                                   title: audio.errorMessage ?? audio.outputName, value: audio.volume)
+                                   title: audio.warning ?? audio.outputName, value: audio.volume)
         case .panelUp, .panelDown, .backlightUp, .backlightDown:
             changeBacklight(action)
         case .largerText, .moreSpace, .previousFavorite, .nextFavorite, .toggleHiDPI,

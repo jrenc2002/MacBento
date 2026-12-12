@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动屏、屏盖角度与模式试用，AudioController 与 ColorController 发布变化。
- * [OUTPUT]: QuickMenu 用原生 AppKit 控件展示亮度、缩放、刷新率、收藏与声音。
+ * [OUTPUT]: QuickMenu 展示亮度、缩放、刷新率、收藏和音量来源。组合音量未知时提供手动同步。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -216,16 +216,23 @@ final class QuickMenu: NSViewController {
     }
 
     private func updateAudio() {
-        output.stringValue = audio.outputName
+        let label = audio.route.volume.label
+        output.stringValue = audio.outputName + "  ·  " + label
+        volume.slider.setAccessibilityLabel(label)
         let muted = audio.muted == true
         mute.image = NSImage(systemSymbolName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                              accessibilityDescription: nil)
-        mute.toolTip = muted ? "取消静音" : "静音"
+        mute.toolTip = (muted ? "取消" : "") + (audio.route.softwareMute ? "软件静音" : "硬件静音")
         mute.setAccessibilityLabel(mute.toolTip)
         mute.isEnabled = audio.canMute
-        volume.display(audio.volume, writable: audio.canSetVolume, missing: "系统音量不可用")
-        soundIssue.stringValue = audio.errorMessage ?? ""
-        soundIssue.isHidden = audio.errorMessage == nil
+        if audio.volume == nil, audio.canSetVolume, audio.route.volume == .combined {
+            volume.showManualLevel()
+        } else {
+            volume.display(audio.volume, writable: audio.canSetVolume, missing: "音量不可用")
+        }
+        soundIssue.stringValue = audio.warning ?? ""
+        soundIssue.toolTip = audio.warning
+        soundIssue.isHidden = audio.warning == nil
     }
 
     private func updateTrial() {

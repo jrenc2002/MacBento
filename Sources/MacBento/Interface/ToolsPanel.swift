@@ -40,8 +40,8 @@ struct ToolGroup: Identifiable {
                       "pip stream capture 录屏 窗口 画面")
         ]),
         ToolGroup(id: "控制", entries: [
-            ToolEntry(.audio, "声音", "选择输出设备和调节音量", "speaker.wave.2.fill", .orange,
-                      "audio volume sound 静音 balance 平衡"),
+            ToolEntry(.audio, "声音", "输出设备、音量和均衡器", "speaker.wave.2.fill", .orange,
+                      "audio volume sound 静音 balance 平衡 调音 音效 声道 滤波 动态 压缩器 噪声门 电平 eq equalizer"),
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
                       "network remote tv 电视 遥控"),
             ToolEntry(.shortcuts, "快捷键与启动", "自定义按键和登录启动", "command", .blue,

@@ -21,9 +21,9 @@ The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterD
 
 [预览版下载 / Preview downloads](https://github.com/jrenc2002/MacBento/releases) · [性能测试 / Benchmarks](Benchmarks/README.md) · [MIT 许可 / License](LICENSE)
 
-预览包使用临时签名，未通过苹果公证。系统若拒绝打开，请在本机从源码构建。使用带 macOS 14 或更新版本 SDK 的 Xcode。开发环境已验证 Swift 6.4.2。
+预览包使用临时签名，未通过苹果公证。系统若拒绝打开，请在本机从源码构建。使用带 macOS 14.2 或更新版本 SDK 的 Xcode。开发环境已验证 Swift 6.4.2。
 
-The preview uses ad hoc signing and has no Apple notarization. If macOS blocks it, build locally from source. Use Xcode with the macOS 14 SDK or later. Development was tested with Swift 6.4.2.
+The preview uses ad hoc signing and has no Apple notarization. If macOS blocks it, build locally from source. Use Xcode with the macOS 14.2 SDK or later. Development was tested with Swift 6.4.2.
 
 ```sh
 git clone https://github.com/jrenc2002/MacBento.git
@@ -54,11 +54,23 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 显示器组 / Groups | 指定来源屏、跟随屏和同步项。按屏幕物理宽度匹配界面大小。 | Choose which displays drive changes, which follow and which controls sync. Match physical interface sizes across displays. |
 | 虚拟显示器 / Virtual displays | 使用比例预设、自动缩放或自定模式。每台虚拟屏可设置多种分辨率和刷新率。可跟随一台或多台实体屏自动连接。 | Use aspect presets, automatic scaling or custom modes. Configure multiple resolutions and refresh rates per virtual screen. Follow any or all linked physical screens, or reconnect at launch. |
 | 画中画与串流 / Picture in picture | 选择屏幕、窗口或同屏窗口组。每路可独立裁剪、逐像素映射、整数缩放、调色、旋转、翻转或加载三维色表。浮窗可置顶、锁定或穿透。 | Choose a display, a window or a group of windows on one display. Crop, map pixels 1:1, scale by integers, adjust colors, rotate, flip or apply a 3D LUT per output. Float, lock or pass clicks through a window. |
-| 声音 / Audio | 切换默认输出，按设备能力调节音量、静音和左右平衡。 | Select the default output and adjust volume, mute or stereo balance when supported. |
+| 声音 / Audio | 切换默认输出。为各设备配置音量、静音、均衡器、声道和动态调节。 | Choose the default output and configure volume, mute, EQ, channels and dynamics for each device. |
 | 局域网设备 / Network | 支持 Yamaha Extended Control v1 主区和 Philips JointSpace v1。可配对兼容的 LG webOS 和三星 Tizen 电视。 | Control Yamaha Extended Control v1 main zones and Philips JointSpace v1 TVs. Pair compatible LG webOS and Samsung Tizen TVs. |
 | 快捷键与启动 / Shortcuts | 为内建屏或指针所在屏幕设置硬件亮度快捷键。软件调光可单独设置。 | Assign hardware brightness keys to the built-in display or the display under the pointer. Bind software dimming separately. |
 
 ### 快速操作 / Quick actions
+
+**软件音效（实验功能）/ Software audio (experimental)**
+
+1. 在“声音”中选择某个输出旁的“调音”。可先编辑并保存参数。点击“启用音效”并确认后，应用才接入系统音频。需要 macOS 14.2 或更高版本及[系统音频录制权限](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps)。只支持可核验的独立输出设备，要求单条双声道 Float32 音频流，不接入麦克风。音频只经过本机内存。
+2. 选择硬件或软件音量。组合模式默认在低于 20% 时保留 5% 的硬件音量，用软件继续衰减。重叠区以切换点为中心。主音量和静音可以分别选择来源。菜单栏和快捷键跟随默认输出。已启动的音效始终绑定原设备。
+3. 调节低音和高音，或切换独立的十段均衡器。另可设置声道增益、宽度、反相、滤波、压缩器和噪声门。暂停调音仍保留音量、静音和最终限幅。电平表显示数字信号强度。
+4. **先调低硬件音量。** 停用、退出或音频路径中断后，软件衰减和静音会失效。每次启动应用后需要手动启用音效。设备切换格式后，先恢复兼容的立体声格式，再重新启动音效。
+
+1. In Audio, choose 调音 (Tune) beside an output. Edit and save settings before connecting. Only confirming Enable starts a session. Requires macOS 14.2 or later and [system audio recording permission](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps). The current implementation accepts a verified output-only device with one stereo Float32 stream. It excludes microphones and keeps samples in local memory.
+2. Select hardware or software volume. By default, combined mode holds hardware at 5% below the 20% crossover and attenuates in software. Overlap is centered on the crossover. Choose mute separately. The menu and shortcuts follow the default output. Active effects stay on the original device.
+3. Use bass and treble or a separate ten-band EQ. Adjust channel gain, width, polarity, filters, compression and noise gating. Bypass retains volume, mute and final sample limiting. Meters show digital signal levels.
+4. **Lower hardware volume first.** Stopping, quitting or losing the audio path can remove software attenuation and mute. Enable effects manually after each launch. After a format change, restore a supported stereo format and restart the session.
 
 **0.6.0 灵活缩放 / Flexible scaling in 0.6.0**
 
@@ -159,13 +171,15 @@ This command immediately switches the specified display. Omit individual mode op
 - ICC 生成只支持矩阵型 RGB 配置。绕过 ColorSync 的应用和部分 HDR 画面不会应用这类调整。
 - 部分硬件和虚拟屏功能依赖非公开系统接口。系统升级、转接器和显示器固件会影响可用性。
 - 缩放配置的安装、更新和移除已在临时目录中测试。管理员授权、写入系统目录和重启后实体屏新增模式尚未实测。
-- 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC、完整电视协议、软件音频增强、复杂自动化与多语言界面等功能。
+- 软件音效已用合成音频测试。权限弹窗、实际回放、设备兼容性与端到端延迟尚未实测。没有将音效与显示器的 DDC 音量联动。
+- 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC、完整电视协议、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
 - Only manually entered private addresses are used. Yamaha and Philips use plain HTTP. LG and Samsung default to verified encrypted connections, with an optional plaintext mode for legacy devices. Pairing credentials use Keychain. Use a trusted LAN.
 - ICC generation requires a matrix RGB profile. Apps bypassing ColorSync and some HDR content skip these adjustments.
 - Some hardware and virtual display features depend on private system APIs. Compatibility varies by OS, adapter and monitor firmware.
 - Scaling installation, updates and removal were tested in a temporary directory. Administrator authorization, writes to the system directory and new physical display modes after a restart remain unverified.
-- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC, broader TV protocols, software audio effects, advanced automation and localization.
+- Audio tests use synthetic samples. The permission prompt, real playback, hardware compatibility and end-to-end latency remain unverified. Display DDC volume is separate from the software audio path.
+- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC, broader TV protocols, advanced automation and localization.
 
 ## 实机测试 / Live test
 
