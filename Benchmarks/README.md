@@ -39,3 +39,17 @@ The default is 30 seconds, with a range of 1–3600 seconds. Sampling occurs onc
 主进程数据不包含辅助进程、窗口服务器和额外 GPU 开销。它不能证明启动更快、操作延迟更低、耗电更少或整体性能更好。两款应用同时运行会竞争资源。请限定结论适用的场景。
 
 The measurements exclude helper processes, WindowServer and additional GPU costs. They cannot establish startup time, interaction latency, energy savings or overall superiority. Both apps compete for resources during a run. Limit claims to the measured workload.
+
+## 分辨率查询耗时 / Resolution query latency
+
+在项目根目录执行。只接一台显示器，先打开两个发布版。BetterDisplay 须支持命令行查询。
+
+Run from the repository root with one display. Start both release builds and enable CLI queries in BetterDisplay.
+
+```sh
+swift Benchmarks/resolution.swift
+```
+
+两边均执行 `get -resolution`。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统当前逻辑尺寸一致。结果只代表此命令。
+
+Both executables receive `get -resolution`. The order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the current logical resolution. These times apply only to this command.
