@@ -1,7 +1,7 @@
 /**
- * [INPUT]: AudioController 复用设备清单并刷新当前读数。SoftwareAudioRack 按设备保存独立音效。
+ * [INPUT]: WindowVisibility 报告各窗口可见性。AudioController 提供当前读数和按设备保存的音效。
  * [OUTPUT]: AudioPanel 切换系统输出，调整主音量，打开指定设备的调音面板。
- * [POS]: 系统输出与调音目标分开选择。查看或编辑音效不会启动系统音频流。
+ * [POS]: 声音页与调音单各自申请设备通知。查看或编辑音效不会启动系统音频流。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -96,11 +96,24 @@ struct AudioPanel: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { audio.prepareForDisplay() }
+        .modifier(AudioWindowDemand(audio: audio))
         .onChange(of: audio.outputs) {
             if let tuning, !audio.outputs.contains(where: { audio.rack(for: $0) === tuning }) { self.tuning = nil }
         }
-        .sheet(item: $tuning) { AudioMixer(rack: $0) }
+        .sheet(item: $tuning) { AudioMixer(rack: $0).modifier(AudioWindowDemand(audio: audio)) }
+    }
+}
+
+// MARK: - 调音单可遮住父窗口。每个可见窗口独立占用一份监听需求。
+@MainActor
+private struct AudioWindowDemand: ViewModifier {
+    let audio: AudioController
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .background(WindowVisibility { audio.setVisible($0, for: .window(id)) })
+            .onDisappear { audio.setVisible(false, for: .window(id)) }
     }
 }
 

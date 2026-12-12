@@ -35,6 +35,7 @@
 - EDRSurfaceTests.swift 用合成屏幕验证亮点坐标、目标身份、休眠和镜像过滤、采样期限与峰值。
 - CombinedBrightnessTests.swift 核对 15,015 个位置的单调性和往返换算。覆盖按屏存储、背光量化、延迟读回、离线中止与重复写入。
 
+- AudioDemandTests.swift 核对菜单与窗口的独立订阅、跨输出睡眠恢复、中断和失效后的监听释放。
 - AudioTests.swift 验证声音属性与音量边界。
 - AudioDSPTests.swift 以合成波形核对频响、声道顺序、动态联动、跨块过渡、计量和并发换参。
 - AudioSessionTests.swift 从合成流验证时钟、通道布局、输入隔离、错误缓冲和回调生命周期。

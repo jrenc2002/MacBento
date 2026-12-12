@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AudioController 提供输出编号、稳定标识与硬件音量。AudioProfile 提供软件参数。
- * [OUTPUT]: SoftwareAudioRack 只接管本次启动成功的会话。故障保留原选择，停止后释放音频路径。
+ * [OUTPUT]: SoftwareAudioRack 报告启动与结束。睡眠暂停时保留监听，故障时只保留用户选择。
  * [POS]: 每个输出拥有独立会话。切换默认输出不会把已授权的流改接到另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,6 +24,8 @@ final class SoftwareAudioRack: ObservableObject, Identifiable {
     typealias Factory = @MainActor (AudioDeviceID, String, MBParameters, @escaping @MainActor (String) -> Void) throws -> AudioProcessing
     enum State: Equatable {
         case stopped, running, suspended, failed(String)
+
+        var needsObservation: Bool { self == .running || self == .suspended }
     }
 
     nonisolated let id: String
@@ -36,7 +38,14 @@ final class SoftwareAudioRack: ObservableObject, Identifiable {
     private var hardwareLevel: Double?
     private var hardwareWritable = false
     private var lastCombined: Double?
-    @Published private(set) var state = State.stopped
+    var onActivityChanged: ((Bool) -> Void)?
+    @Published private(set) var state = State.stopped {
+        didSet {
+            if oldValue.needsObservation != state.needsObservation {
+                onActivityChanged?(state.needsObservation)
+            }
+        }
+    }
     @Published var profile: AudioProfile {
         didSet {
             guard profile != oldValue else { return }
@@ -112,6 +121,8 @@ final class SoftwareAudioRack: ObservableObject, Identifiable {
         let token = UUID()
         generation = token
         state = .running
+        // 首次申请监听会重查设备。若此时已断开，控制器会撤销本次启动。
+        guard generation == token else { return }
         do {
             let playback = try factory(device, id, parameters) { [weak self] reason in
                 guard let self, self.generation == token else { return }

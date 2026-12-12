@@ -233,6 +233,10 @@ Name the selection and click 保存选区 (Save Selection). Apply it from My Pre
 
 Layouts use the space available around the menu bar and Dock. Set gaps from 0 to 32 points. Displays cycle from left to right and then top to bottom. Restore returns to the start of consecutive moves, keeping up to 20 windows in memory. Full-screen, minimized or size-constrained windows can reject moves.
 
+声音页、调音单和菜单音量控件共用系统设备监听。最后一个界面关闭后，只有运行中或因系统睡眠暂停的音效保留监听。音量快捷键只读取当次所需的设备和音量。
+
+The Sound panel, mixer sheet and menu volume controls share device listeners. After the last view closes, only active effects or effects suspended during system sleep retain them. Volume shortcuts read the device and level on demand.
+
 **0.7.0 软件音效（实验功能）/ Software audio in 0.7.0 (experimental)**
 
 1. 在“声音”中选择某个输出旁的“调音”。可先编辑并保存参数。点击“启用音效”并确认后，应用才接入系统音频。需要 macOS 14.2 或更高版本及[系统音频录制权限](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps)。只支持可核验的独立输出设备，要求单条双声道 Float32 音频流，不接入麦克风。音频只经过本机内存。

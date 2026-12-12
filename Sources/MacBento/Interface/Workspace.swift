@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，模式跟随指针。
- * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。纯文本动作只打开页面，不读取剪贴板。
+ * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。按音量键时读取当前输出。纯文本动作只打开页面，不读取剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -274,6 +274,7 @@ final class Workspace: ObservableObject {
             shortcuts.showFeedback(symbol: "arrow.uturn.backward", title: "已还原临时调节", value: nil)
         case .volumeUp, .volumeDown, .mute:
             let audio = AudioController.shared
+            audio.prepareForShortcut()
             if action == .mute { audio.toggleMute() }
             else if let delta = action.delta(using: .load()) { audio.adjustVolume(by: delta) }
             shortcuts.showFeedback(symbol: audio.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill",

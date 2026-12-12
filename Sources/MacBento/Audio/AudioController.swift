@@ -1,13 +1,38 @@
 /**
- * [INPUT]: CoreAudioOutput 提供系统属性。SoftwareAudioRack 按设备保存用户选择的音效。
- * [OUTPUT]: AudioController.shared 为快捷键、菜单与声音面板共享设备清单和当前读数。
- * [POS]: 主音量跟随默认输出。软件会话留在原设备，身份变化时停止。
+ * [INPUT]: 声音窗口、菜单与各输出会话报告需求。CoreAudioOutput 提供系统属性。
+ * [OUTPUT]: AudioController.shared 按需监听默认输出和声道属性，快捷键只请求单次读数。
+ * [POS]: 主音量跟随默认输出。软件会话绑定原设备，身份变化时停止。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 import AudioToolbox
 import Combine
 import Foundation
+
+// MARK: - 窗口和音效各自持有需求。重复的显示与隐藏通知不能改变其他使用者的状态。
+struct AudioDemand {
+    enum Source: Hashable {
+        case menu, window(UUID), session(ObjectIdentifier)
+    }
+
+    enum Change: Equatable {
+        case none, start, refresh, stop
+    }
+
+    private var sources = Set<Source>()
+    var active: Bool { !sources.isEmpty }
+
+    mutating func set(_ enabled: Bool, for source: Source) -> Change {
+        if enabled {
+            guard sources.insert(source).inserted else { return .none }
+            if sources.count == 1 { return .start }
+            if case .session = source { return .none }
+            return .refresh
+        }
+        guard sources.remove(source) != nil, sources.isEmpty else { return .none }
+        return .stop
+    }
+}
 
 struct AudioLevel {
     static func decode(_ bits: UInt32) -> Double? {
@@ -69,6 +94,7 @@ final class AudioController: ObservableObject {
     private var rackUpdates: AnyCancellable?
 
     private let defaultOutput = AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice)
+    private var demand = AudioDemand()
     private var systemObservers: [AudioObservation] = []
     private var deviceObservers: [AudioObservation] = []
 
@@ -107,7 +133,29 @@ final class AudioController: ObservableObject {
         return nil
     }
 
-    private init() {
+    private init() {}
+
+    func setVisible(_ visible: Bool, for source: AudioDemand.Source) {
+        updateDemand(visible, for: source)
+    }
+
+    private func updateDemand(_ active: Bool, for source: AudioDemand.Source) {
+        switch demand.set(active, for: source) {
+        case .none: break
+        case .start:
+            observe()
+            refresh()
+        case .refresh:
+            if systemObservers.count == 2 { prepareForShortcut() }
+            else { refresh() }
+        case .stop:
+            deviceObservers.removeAll()
+            systemObservers.removeAll()
+            observers.removeAll()
+        }
+    }
+
+    private func observe() {
         let center = NSWorkspace.shared.notificationCenter
         center.publisher(for: NSWorkspace.willSleepNotification).sink { [weak self] _ in
             self?.racks.values.forEach { $0.suspend() }
@@ -120,22 +168,24 @@ final class AudioController: ObservableObject {
             self?.racks.values.forEach { $0.stop() }
         }.store(in: &observers)
         systemObservers = [defaultOutput, .system(kAudioHardwarePropertyDevices)].compactMap { property in
-            AudioObservation(property) { [weak self] in self?.refresh() }
+            AudioObservation(property) { [weak self] in
+                guard let self, self.demand.active else { return }
+                self.refresh()
+            }
         }
-        refresh()
     }
 
-    // MARK: - 首次加载已经枚举设备。仅在系统通知不可用或默认输出改变时重新发现设备。
-    func prepareForDisplay() {
-        guard systemObservers.count == 2, outputID != kAudioObjectUnknown,
-              outputs.contains(where: { $0.id == outputID }), defaultOutput.word == outputID else {
+    // MARK: - 连按时也重读当前音量。只有输出身份无法确认时才枚举，不为按键申请监听。
+    func prepareForShortcut() {
+        guard let currentRack, defaultOutput.word == outputID,
+              SoftwareAudioSession.uid(of: outputID) == currentRack.id else {
             refresh()
             return
         }
         readControls(outputID)
     }
 
-    func refresh() {
+    private func refresh() {
         let next = defaultOutput.word ?? kAudioObjectUnknown
         outputs = AudioOutput.discover(current: next)
         updateRacks(current: next)
@@ -148,7 +198,7 @@ final class AudioController: ObservableObject {
             controls = nil
             return
         }
-        if deviceObservers.isEmpty {
+        if demand.active, deviceObservers.isEmpty {
             // 部分驱动只通知各声道变化。通配声道让键盘和系统设置的调整也能刷新界面。
             let keys: [AudioObjectPropertySelector] = [
                 kAudioDevicePropertyVolumeScalar, kAudioDevicePropertyMute,
@@ -158,7 +208,7 @@ final class AudioController: ObservableObject {
             deviceObservers = keys.compactMap { key in
                 let property = AudioProperty(next, key, element: kAudioObjectPropertyElementWildcard)
                 return AudioObservation(property) { [weak self] in
-                    guard let self, self.outputID == next else { return }
+                    guard let self, self.demand.active, self.outputID == next else { return }
                     self.readControls(next)
                 }
             }
@@ -172,6 +222,8 @@ final class AudioController: ObservableObject {
               outputs.contains(device) else { return nil }
         if let rack = racks[uid] { return rack }
         let rack = SoftwareAudioRack(device: device.id, uid: uid, name: device.name)
+        let source = AudioDemand.Source.session(ObjectIdentifier(rack))
+        rack.onActivityChanged = { [weak self] in self?.updateDemand($0, for: source) }
         racks[uid] = rack
         return rack
     }
@@ -181,6 +233,7 @@ final class AudioController: ObservableObject {
             let matches = outputs.filter { $0.uid == uid }
             guard matches.count == 1, matches.first?.id == rack.device else {
                 rack.stop()
+                rack.onActivityChanged = nil
                 return false
             }
             return true

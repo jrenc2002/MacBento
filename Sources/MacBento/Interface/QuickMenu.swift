@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 提供活动屏与模式试用。ScalePresentation 提供按屏缩放方向与读数。复用音频清单并按需读电量。
+ * [INPUT]: Workspace 提供活动屏与模式试用。ScalePresentation 提供按屏缩放方向与读数。菜单可见时请求音频监听。打开时读电量。
  * [OUTPUT]: QuickMenu 根据实测背光和软件亮度显示组合滑块。按需打开工具页。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,7 +10,8 @@ import Combine
 @MainActor
 final class QuickMenu: NSViewController {
     private let workspace: Workspace
-    private let audio = AudioController.shared
+    private lazy var audio = AudioController.shared
+    private var audioChanges: AnyCancellable?
     private let color = ColorController.shared
     private let stack = NSStackView()
     private var subscriptions = Set<AnyCancellable>()
@@ -92,7 +93,6 @@ final class QuickMenu: NSViewController {
             buildDisplayRows()
             show(screen)
         }
-        audio.prepareForDisplay()
         volume.slider.target = self
         volume.slider.action = #selector(changeVolume)
         soundIssue.textColor = .systemOrange
@@ -102,7 +102,7 @@ final class QuickMenu: NSViewController {
         quit.keyEquivalent = "q"
         append(banner, output, volume.row, soundIssue, MenuControls.separator(),
                MenuControls.row(open, NSView(), restore, quit))
-        updateAudio()
+        soundIssue.isHidden = true
         updateTrial()
         observe()
         fit()
@@ -182,10 +182,6 @@ final class QuickMenu: NSViewController {
             self?.updateTrial()
             self?.fit()
         }.store(in: &subscriptions)
-        audio.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
-            self?.updateAudio()
-            self?.fit()
-        }.store(in: &subscriptions)
         color.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
             if let self, let screen = self.screen {
                 self.dimmer.display(self.color.brightness(for: screen.id))
@@ -240,6 +236,33 @@ final class QuickMenu: NSViewController {
             for mode in favorites {
                 saved.menu?.addItem(withTitle: mode.title + " · " + mode.rate, action: nil, keyEquivalent: "")
             }
+        }
+    }
+
+    override func viewWillAppear() {
+        super.viewWillAppear()
+        setAudioVisible(true)
+        fit()
+    }
+
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        setAudioVisible(false)
+    }
+
+    private func setAudioVisible(_ visible: Bool) {
+        guard visible != (audioChanges != nil) else { return }
+        if visible {
+            audio.setVisible(true, for: .menu)
+            updateAudio()
+            audioChanges = audio.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+                guard let self, self.audioChanges != nil else { return }
+                self.updateAudio()
+                self.fit()
+            }
+        } else {
+            audioChanges = nil
+            audio.setVisible(false, for: .menu)
         }
     }
 
