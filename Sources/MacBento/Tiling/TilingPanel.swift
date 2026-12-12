@@ -1,7 +1,7 @@
 /**
- * [INPUT]: WindowTiler 给出最近应用，WindowTile 提供预设，WindowGrid 将本地手势换算成选区。
- * [OUTPUT]: TilingPanel 预览预设，支持单击选格或拖动框选。确认选区才移动窗口，间距以逻辑点保存。
- * [POS]: 分屏的原生工具页。网格仅在面板内响应手势，权限提示仅由授权按钮触发。
+ * [INPUT]: WindowTiler 给出最近应用。WindowGrid 换算框选，WindowPresetStore 按需读取已存选区。
+ * [OUTPUT]: TilingPanel 预览布局，保存网格选区并直接套用。替换和删除前确认旧记录。
+ * [POS]: 分屏的原生工具页。保存不访问目标窗口。只有写入窗口需要辅助功能权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -44,7 +44,8 @@ struct TilingPanel: View {
                     Label(message, systemImage: tiler.failed ? "exclamationmark.triangle" : "checkmark.circle")
                         .foregroundStyle(tiler.failed ? Color.orange : Color.secondary)
                 }
-                WindowGridPicker(ready: trusted && tiler.target?.isTerminated == false) { tiler.apply($0) }
+                WindowGridPicker(ready: trusted && tiler.target?.isTerminated == false,
+                                 apply: { tiler.apply($0) }, applyPreset: { tiler.apply($0) })
                 ForEach(WindowTile.groups, id: \.title) { group in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(group.title).font(.headline)
@@ -81,22 +82,64 @@ struct TilingPanel: View {
 
 // MARK: - 拖动只更新临时高亮。抬起指针后才保留选区，取消手势则回到上次选择。
 private struct WindowGridPicker: View {
+    private enum Confirmation {
+        case replace(WindowPreset, with: WindowPreset)
+        case remove(WindowPreset)
+    }
+
     let ready: Bool
     let apply: (WindowGrid) -> Void
+    let applyPreset: (WindowPreset) -> Void
+    private let store = WindowPresetStore()
     @State private var columns = 6
     @State private var rows = 4
     @State private var selection: WindowGrid?
     @GestureState private var dragging: WindowGrid?
+    @State private var name = ""
+    @State private var presets: [WindowPreset] = []
+    @State private var pending: Confirmation?
+    @State private var warning: String?
+    @State private var unreadable = false
 
     private var summary: String {
-        guard let region = dragging ?? selection else { return "单击选一格，拖动选多格。" }
-        func label(_ range: Range<Int>) -> String {
-            range.count == 1 ? "\(range.lowerBound + 1)" : "\(range.lowerBound + 1)–\(range.upperBound)"
-        }
-        return "第 \(label(region.across)) 列 · 第 \(label(region.down)) 行"
+        (dragging ?? selection)?.summary ?? "单击选一格，拖动选多格。"
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            grid
+            if let warning {
+                HStack {
+                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    if unreadable { Button("重新读取") { load() } }
+                }
+            }
+            if !presets.isEmpty {
+                Text("我的分屏预设").font(.headline)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 196), spacing: 10)], spacing: 8) {
+                    ForEach(presets) { preset in presetRow(preset) }
+                }
+            }
+        }
+        .onAppear { load() }
+        .confirmationDialog("确认更改分屏预设？", isPresented: Binding(
+            get: { pending != nil }, set: { if !$0 { pending = nil } }
+        ), titleVisibility: .visible, presenting: pending) { action in
+            switch action {
+            case let .replace(previous, candidate):
+                Button("替换“\(previous.name)”", role: .destructive) {
+                    perform { try save(candidate, replacing: previous) }
+                }
+            case let .remove(preset):
+                Button("删除“\(preset.name)”", role: .destructive) {
+                    perform { presets = try store.remove(preset) }
+                }
+            }
+            Button("取消", role: .cancel) {}
+        }
+    }
+
+    private var grid: some View {
         DisclosureGroup {
             VStack(spacing: 10) {
                 HStack(spacing: 18) {
@@ -115,7 +158,11 @@ private struct WindowGridPicker: View {
                 }
                 .frame(height: 204)
                 HStack {
-                    Text("沿用下方的窗口间距。").font(.callout).foregroundStyle(.secondary)
+                    TextField("分屏预设名称", text: $name)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { requestSave() }
+                        .disabled(unreadable)
+                    Button("保存选区") { requestSave() }.disabled(!canSave)
                     Spacer()
                     Button("放入选区") {
                         if let selection { apply(selection) }
@@ -123,6 +170,9 @@ private struct WindowGridPicker: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!ready || selection == nil || dragging != nil)
                 }
+                Text("预设只保存网格和选区。套用时使用当前窗口间距。")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.top, 10)
         } label: {
@@ -132,6 +182,76 @@ private struct WindowGridPicker: View {
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
         .onChange(of: columns) { selection = nil }
         .onChange(of: rows) { selection = nil }
+    }
+
+    private func presetRow(_ preset: WindowPreset) -> some View {
+        let area = CGRect(x: 0, y: 0, width: 42, height: 26)
+        return HStack(spacing: 8) {
+            Button {
+                applyPreset(preset)
+            } label: {
+                HStack(spacing: 10) {
+                    if let rect = preset.grid.target(for: area, screens: [area], gap: 0) {
+                        RegionPreview(region: rect).frame(width: area.width, height: area.height)
+                    }
+                    Text(verbatim: preset.name).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!ready)
+            .help("套用“\(preset.name)” · \(preset.summary)")
+            Button("删除“\(preset.name)”", systemImage: "trash", role: .destructive) {
+                pending = .remove(preset)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .help("删除“\(preset.name)”")
+        }
+        .padding(10)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 11))
+    }
+
+    private var canSave: Bool {
+        !unreadable && selection != nil && dragging == nil && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func requestSave() {
+        guard canSave, let selection else { return }
+        perform {
+            let candidate = try WindowPreset(name: name, grid: selection)
+            if let previous = presets.first(where: { $0.id == candidate.id }) {
+                pending = .replace(previous, with: candidate)
+            } else {
+                try save(candidate, replacing: nil)
+            }
+        }
+    }
+
+    private func save(_ preset: WindowPreset, replacing previous: WindowPreset?) throws {
+        presets = try store.save(preset, replacing: previous)
+        name = ""
+    }
+
+    private func load() {
+        do {
+            presets = try store.read()
+            unreadable = false
+            warning = nil
+        } catch {
+            presets = []
+            unreadable = true
+            warning = error.localizedDescription
+        }
+    }
+
+    private func perform(_ action: () throws -> Void) {
+        warning = nil
+        do { try action() } catch {
+            load()
+            if !unreadable { warning = error.localizedDescription }
+        }
     }
 
     private func drag(in size: CGSize) -> some Gesture {
@@ -164,6 +284,19 @@ private struct WindowGridPicker: View {
     }
 }
 
+private struct RegionPreview: View {
+    let region: CGRect
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 5).fill(.tint.opacity(0.09))
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(.tint.opacity(0.52), lineWidth: 1))
+            RoundedRectangle(cornerRadius: 3).fill(Color.accentColor.gradient)
+                .frame(width: region.width, height: region.height).position(x: region.midX, y: region.midY)
+        }
+    }
+}
+
 private struct TilePreview: View {
     let tile: WindowTile
     @State private var hover = false
@@ -175,10 +308,7 @@ private struct TilePreview: View {
         VStack(spacing: 7) {
             ZStack {
                 if let box = tile.region(in: area, window: example, gap: 2) {
-                    RoundedRectangle(cornerRadius: 5).fill(.tint.opacity(0.09))
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(.tint.opacity(0.52), lineWidth: 1))
-                    RoundedRectangle(cornerRadius: 3).fill(Color.accentColor.gradient)
-                        .frame(width: box.width, height: box.height).position(x: box.midX, y: box.midY)
+                    RegionPreview(region: box)
                 } else {
                     Image(systemName: tile == .tileRestore ? "arrow.uturn.backward" :
                             (tile == .tilePrevious ? "arrow.left.to.line" : "arrow.right.to.line"))

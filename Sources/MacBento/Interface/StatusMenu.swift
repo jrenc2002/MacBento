@@ -1,6 +1,6 @@
 /**
  * [INPUT]: NSStatusItem 区分左右键和 Control 点击。用户操作时才向应用委托取得工作区。
- * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键显示电量并分发分屏、截录屏、文本和二维码动作。
+ * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键按需读取分屏预设与电量，分发分屏、截录屏、文本和二维码动作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -34,6 +34,15 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             menu.addItem(withTitle: "所有工具", action: #selector(tools), keyEquivalent: "").target = self
             let split = menu.addItem(withTitle: "快速分屏", action: nil, keyEquivalent: "")
             let submenu = NSMenu(title: split.title)
+            if let presets = try? WindowPresetStore().read(), !presets.isEmpty {
+                submenu.addItem(.sectionHeader(title: "我的分屏预设"))
+                for preset in presets {
+                    let item = submenu.addItem(withTitle: preset.name, action: #selector(runAction(_:)), keyEquivalent: "")
+                    item.representedObject = preset
+                    item.toolTip = preset.summary
+                    item.target = self
+                }
+            }
             for group in WindowTile.groups {
                 if !submenu.items.isEmpty { submenu.addItem(.separator()) }
                 for tile in group.tiles {
@@ -97,6 +106,13 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     }
 
     @objc private func runAction(_ sender: NSMenuItem) {
+        if let preset = sender.representedObject as? WindowPreset {
+            // 菜单栏独立启动时，首次分屏也要先识别前台应用。
+            let model = workspace
+            if WindowAccess.trusted { WindowTiler.shared.apply(preset, feedback: true) }
+            else { model.show(.tiling) }
+            return
+        }
         guard let key = sender.representedObject as? String, let action = ShortcutAction(rawValue: key) else { return }
         workspace.perform(action)
     }

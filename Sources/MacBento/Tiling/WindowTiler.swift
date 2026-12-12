@@ -1,5 +1,5 @@
 /**
- * [INPUT]: AppKit 通知提供前台应用，NSScreen 提供可用区域，WindowAccess 只在用户操作时读写目标窗口。
+ * [INPUT]: AppKit 提供前台应用和可用区域。WindowPreset 提供相对选区。WindowAccess 仅在用户操作时读写窗口。
  * [OUTPUT]: WindowTiler 为预设和自选网格共用一条窗口写入路径。WindowHistory 保留连续分屏前的位置。
  * [POS]: 分屏的应用边界。后台只记住最近的前台应用，不读取标题、监控鼠标或轮询窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -78,6 +78,10 @@ final class WindowTiler: ObservableObject {
 
     func apply(_ selection: WindowGrid) {
         apply(title: "网格分屏", layout: selection.target)
+    }
+
+    func apply(_ preset: WindowPreset, feedback: Bool = false) {
+        apply(title: preset.name, feedback: feedback, layout: preset.grid.target)
     }
 
     private func apply(title: String, restore: Bool = false, crossesScreens: Bool = false,

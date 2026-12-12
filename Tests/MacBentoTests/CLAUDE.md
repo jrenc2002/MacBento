@@ -2,6 +2,7 @@
 > L2 | 父级: [Tests](../CLAUDE.md)
 
 - WindowTileTests.swift 验证负坐标、半屏和三等分余数、跨屏比例、间距与离屏保护。
+- WindowPresetTests.swift 验证命名网格的相对坐标、跨屏尺寸、容量、替换冲突和损坏保护。
 - WindowGridTests.swift 验证反向框选、单格选取、边界、共享间距、跨屏和连续分屏还原。
 - WindowHistoryTests.swift 验证连续分屏、手动移动、窗口隔离与历史容量。
 - WindowAccessTests.swift 用模拟窗口验证全屏只读、焦点选屏、可写性、跨屏限宽、最小尺寸、回读和失败还原。
