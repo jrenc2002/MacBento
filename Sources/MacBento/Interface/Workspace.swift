@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。亮度按偏好选屏，模式跟随指针。
+ * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，模式跟随指针。
  * [OUTPUT]: Workspace 按后台任务决定启动时机。复用标准键和微调键的亮度、音量与提示路径。逐屏核实组合亮度。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -15,10 +15,9 @@ enum Page: Hashable {
 
 @MainActor
 final class Workspace: ObservableObject {
-    // 不实例化单例。保留手动连接的虚拟屏，首次访问时再加载。
+    // 模拟合盖可独立运行。只为桌面布局、全局快捷键和自动虚拟屏预加载工作区。
     static func needsLaunch(menuOnly: Bool, defaults: UserDefaults) -> Bool {
-        !menuOnly || defaults.bool(forKey: LidModeController.preference)
-            || defaults.string(forKey: LayoutProtection.selectionKey) != nil
+        !menuOnly || defaults.string(forKey: LayoutProtection.selectionKey) != nil
             || ShortcutController.needsLaunch(in: defaults)
             || VirtualStore.needsLaunch(in: defaults)
     }
@@ -35,27 +34,24 @@ final class Workspace: ObservableObject {
         }
     }
     let trial = ModeTrial()
-    let lidMode = LidModeController()
+    let lidMode: LidModeController
     let backlightChanges = PassthroughSubject<CGDirectDisplayID, Never>()
     private let backlightKeys = BacklightKeys()
     private var combinedWrites = [String: UUID]()
-    private var changes: AnyCancellable?
     private var started = false
     var openWindow: (() -> Void)?
     var closePopover: (() -> Void)?
 
-    init() {
+    init(lidMode: LidModeController? = nil) {
+        self.lidMode = lidMode ?? LidModeController()
         refresh()
-        changes = NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
-            .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
-            .sink { [weak self] _ in self?.refresh() }
     }
 
     func start() {
         guard !started else { return }
         started = true
         lidMode.isPreviewing = { [weak self] in
-            self?.trial.pending == true || LayoutSession.shared.deadline != nil
+            self?.trial.pending == true || LayoutSession.shared.deadline != nil || DisplayTrial.shared.busy
         }
         lidMode.onChange = { [weak self] in self?.refreshPanel() }
         lidMode.start()

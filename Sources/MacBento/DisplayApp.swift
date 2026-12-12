@@ -1,10 +1,11 @@
 /**
  * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口和菜单事件。
- * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 按需创建工作区和主窗口，提供采集时可临时收起的窗口。
- * [POS]: 工作区首次加载时装配窗口命令。快捷键注册前必须有完整主菜单，才能检查按键冲突。
+ * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 按需创建合盖控制器、工作区和主窗口。
+ * [POS]: 桌面变更只订阅一次。工作区接管原有控制器和恢复记录。注册快捷键前先安装主菜单。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
+import Combine
 
 @main
 enum Launcher {
@@ -26,11 +27,14 @@ enum Launcher {
 
 @MainActor
 final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private lazy var lidMode = LidModeController()
+    private var screenChanges: AnyCancellable?
     private var activeWorkspace: Workspace?
     private var workspace: Workspace {
         if let activeWorkspace { return activeWorkspace }
         installCommands()
-        let model = Workspace()
+        observeScreens()
+        let model = Workspace(lidMode: lidMode)
         activeWorkspace = model
         model.openWindow = { [weak self] in self?.showWindow() }
         model.closePopover = { [weak self] in self?.status?.close() }
@@ -44,8 +48,25 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(menuOnly ? .accessory : .regular)
         status = StatusMenu { [unowned self] in self.workspace }
-        if Workspace.needsLaunch(menuOnly: menuOnly, defaults: .standard) { _ = workspace }
+        if Workspace.needsLaunch(menuOnly: menuOnly, defaults: .standard) {
+            _ = workspace
+        } else if LidModeController.needsLaunch(in: .standard) {
+            observeScreens()
+            lidMode.start()
+        }
         if !menuOnly { showWindow() }
+    }
+
+    // 订阅跨越首次打开工具的时刻。按通知送达时的状态选目标，避免重复采样。
+    private func observeScreens() {
+        guard screenChanges == nil else { return }
+        screenChanges = NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                if let activeWorkspace { activeWorkspace.refresh() }
+                else { lidMode.screensChanged() }
+            }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows visible: Bool) -> Bool {

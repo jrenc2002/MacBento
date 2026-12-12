@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证菜单启动条件、工具搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证合盖独立启动与接管、工具搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,15 +9,48 @@ import XCTest
 @testable import MacBento
 
 final class MenuTests: XCTestCase {
+    @MainActor func testLidMonitoringAloneDoesNotLoadWorkspace() throws {
+        let name = "MacBento.MenuLid." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: LidModeController.preference)
+        for sleep in [false, true] {
+            defaults.set(sleep, forKey: LidModeController.sleepPreference)
+            XCTAssertTrue(LidModeController.needsLaunch(in: defaults))
+            XCTAssertFalse(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+            XCTAssertTrue(Workspace.needsLaunch(menuOnly: false, defaults: defaults))
+        }
+        defaults.set("saved", forKey: LayoutProtection.selectionKey)
+        XCTAssertTrue(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+        defaults.removeObject(forKey: LayoutProtection.selectionKey)
+        for key in [VirtualStore.key, ShortcutController.bindingsKey] {
+            defaults.set(Data([1]), forKey: key)
+            XCTAssertTrue(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    @MainActor func testWorkspaceKeepsOriginalLidControllerAndItsIndependentPreferences() throws {
+        let name = "MacBento.MenuTakeover." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: LidModeController.sleepPreference)
+        let controller = LidModeController(defaults: defaults)
+        XCTAssertFalse(LidModeController.needsLaunch(in: defaults))
+        let workspace = Workspace(lidMode: controller)
+        XCTAssertTrue(workspace.lidMode === controller)
+        XCTAssertTrue(workspace.lidMode.sleepWhenAlone)
+        XCTAssertFalse(workspace.lidMode.enabled)
+        XCTAssertNil(defaults.object(forKey: LidModeController.preference))
+    }
+
     @MainActor func testMenuOnlyDefersWorkspaceUnlessBackgroundWorkIsConfigured() async throws {
         let name = "MacBento.MenuLaunch." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         XCTAssertTrue(Workspace.needsLaunch(menuOnly: false, defaults: defaults))
         XCTAssertFalse(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
-        defaults.set(true, forKey: LidModeController.preference)
-        XCTAssertTrue(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
-        defaults.set(false, forKey: LidModeController.preference)
+        defaults.set(true, forKey: LidModeController.sleepPreference)
         XCTAssertFalse(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
         defaults.set("saved", forKey: LayoutProtection.selectionKey)
         XCTAssertTrue(Workspace.needsLaunch(menuOnly: true, defaults: defaults))

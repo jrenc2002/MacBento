@@ -1,5 +1,5 @@
 /**
- * [INPUT]: LidSensor 提供角度。桌面、角度页、睡眠选项与唤醒事件触发重新取样。
+ * [INPUT]: LidSensor 提供角度。应用委托或工作区报告桌面变化。工作区提供试用状态。
  * [OUTPUT]: LidModeController 按 LidPolicy 启停单个采样任务，核验内屏连接与睡眠结果。
  * [POS]: 仅内屏且无监测需求时释放传感器。仅另选睡眠时订阅唤醒事件，由 DisplayTrial 请求关屏。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -57,8 +57,12 @@ final class LidModeController: ObservableObject {
         sleepWhenAlone = defaults.bool(forKey: Self.sleepPreference)
     }
 
+    static func needsLaunch(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: preference)
+    }
+
     func start() {
-        guard defaults.bool(forKey: Self.preference) else { return }
+        guard !enabled, Self.needsLaunch(in: defaults) else { return }
         enabled = true
         observeWake()
         recheck()
@@ -150,7 +154,7 @@ final class LidModeController: ObservableObject {
             if prior != reading?.closed { onChange?() }
         }
         let stable = policy.sample(angle)
-        guard !applying, !isPreviewing(), !DisplayTrial.shared.busy else { return }
+        guard !applying, !isPreviewing() else { return }
         if angle == nil {
             message = "暂时读不到铰链角度，已暂停自动关屏。"
             needsUpdate = true

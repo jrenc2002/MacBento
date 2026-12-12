@@ -82,9 +82,9 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 **按需启动与活动监控 / On-demand launch and Activity**
 
-在“快捷键与启动”启用“启动时只显示菜单栏图标”。启用模拟合盖、布局保护、自动连接虚拟屏或全局快捷键时，应用在启动时读取桌面。其他情况下，首次操作时再加载桌面和窗口菜单。只保留手动连接的虚拟屏，或删除最后一个快捷键，都不会触发后台启动。
+在“快捷键与启动”启用“启动时只显示菜单栏图标”。启用布局保护、自动连接虚拟屏或全局快捷键时，应用在启动时加载桌面和窗口菜单。只启用模拟合盖时，应用先独立运行合盖控制器。首次打开工具时才加载显示模式和窗口菜单，保留已有的合盖状态与待恢复屏幕。只保留手动连接的虚拟屏，或删除最后一个快捷键，都不会触发后台启动。
 
-Enable menu-bar-only launch under Shortcuts. Hinge monitoring, layout protection, automatic virtual display connections and global shortcuts load the desktop at startup. Otherwise, the desktop and window menus load on first use. Manual-only virtual displays and empty shortcut lists do not trigger background startup.
+Enable menu-bar-only launch under Shortcuts. Layout protection, automatic virtual display connections and global shortcuts load the workspace at startup. If only simulated lid closure is enabled, its controller runs independently. Opening tools loads display modes and window menus while keeping the same controller and pending restorations. Manual-only virtual displays and empty shortcut lists do not trigger background startup.
 
 打开“活动监控”才创建采样器。默认每 5 秒更新，可改为 2 或 10 秒。暂停时仅保留画面。切页、最小化、窗口完全被遮住或关闭时，取消采样并清空快照。只保留上一轮差分计数、一份进程列表和每条趋势最近的 30 个点。不会写入磁盘或结束其他进程。
 
