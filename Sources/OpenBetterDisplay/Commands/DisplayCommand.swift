@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 接收去掉可执行文件路径的参数，使用系统色彩、桌面查询、设备身份与硬件指令。
+ * [INPUT]: 接收去掉可执行文件路径的参数，独立枚举 ColorSync 配置，分派系统色彩与单屏命令。
  * [OUTPUT]: DisplayCommand.run 写入标准输出并返回进程退出码。错误单独送到标准错误。
  * [POS]: 无窗口入口。单屏写入与系统色彩命令分开解析，MCP 路径只使用查询。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,19 +8,23 @@ import Foundation
 import CoreGraphics
 
 enum CommandAction: Equatable {
-    case help, server, resolution
+    case help, server, resolution, installedProfiles
     case read(DisplayQuery, String?)
     case write(String, DDCFeature, UInt16)
     case request(DisplayRequest)
     case systemColor(SystemColorCommand)
 
     init?(_ args: [String]) {
+        let operation = args.first == "--cli" ? Array(args.dropFirst()) : args
         if args == ["--help"] || args == ["help"] || args == ["--cli", "--help"] || args == ["--cli"] {
             self = .help
         } else if args == ["--cli", "resolution"] || args == ["get", "-resolution"] {
             self = .resolution
         } else if args == ["--mcp"] {
             self = .server
+        } else if operation.count == 2, operation[0] == "get",
+                  ["-installedcolorprofileurls", "--installedcolorprofileurls"].contains(operation[1].lowercased()) {
+            self = .installedProfiles
         } else if args.first == "--cli", args.count >= 2, let query = DisplayQuery(rawValue: args[1]),
                   args.count == (query == .list ? 2 : 3) {
             self = .read(query, query == .list ? nil : args[2])
@@ -40,9 +44,9 @@ enum CommandAction: Equatable {
             let target: DisplayTarget = args[2] == "main" ? .main : .script(args[2])
             guard let request = DisplayRequest(reading: Array(args.dropFirst(3)), from: target) else { return nil }
             self = .request(request)
-        } else if let global = SystemColorCommand(args.first == "--cli" ? Array(args.dropFirst()) : args) {
+        } else if let global = SystemColorCommand(operation) {
             self = .systemColor(global)
-        } else if let request = DisplayRequest(args.first == "--cli" ? Array(args.dropFirst()) : args) {
+        } else if let request = DisplayRequest(operation) {
             self = .request(request)
         } else {
             return nil
@@ -64,7 +68,12 @@ enum DisplayCommand {
       --cli set DISPLAY input 1..255
       get [TARGET] -resolution -hiDPI -refreshRate
       get [TARGET] -hdr -rotation -identifier=name
+      get [TARGET] -colorProfileURL | -xdrPreset | -xdrPresetList
+      get -installedColorProfileURLs
       get [TARGET] -hardwareBrightness -volume -hardwareContrast
+      get [TARGET] -hardwareBrightness -min=0 -max=100
+      get [TARGET] -hardwareBrightness -value -min -max
+      set TARGET -offset -hardwareBrightness=-10%
       get [TARGET] -autoBrightness | -brightnessNits | -ambientLight | -appleBrightnessReport
       set TARGET -autoBrightness=on
       get -nightShift -nightShiftValue -trueTone
@@ -76,12 +85,15 @@ enum DisplayCommand {
       set TARGET -brightness=0.8 | -volume=25% | -mute=on
       TARGET = -displayWithMainStatus | -displayID=ID | -UUID=UUID | -name=NAME
              | -displayWithMouse | -vendor=ID | -model=ID | -serial=ID
+             | -type=Display|VirtualScreen | -builtIn=on|off
       --mcp                                       只读工具 / Read-only tools (stdio)
       --help                                      帮助 / Help
 
     DISPLAY 使用 list 返回的编号或 UUID。Use an ID or UUID from list.
     read 另支持 main。get 默认选主屏。set 必须指定唯一目标。
     read also accepts main. get defaults to the main screen. set requires a unique target.
+    组合条件取交集。偏移量使用所选量程。
+    Selectors intersect. Offset values use the chosen range.
     输入源使用十进制 DDC 编号。切换会中断画面。
     Use a decimal DDC input code. Changing inputs can interrupt the picture.
     硬件写入返回指令发送状态。请重新读取以确认结果。
@@ -99,6 +111,8 @@ enum DisplayCommand {
             case .resolution:
                 guard let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()) else { throw HardwareError.noDevice }
                 print("\(mode.width)x\(mode.height)")
+            case .installedProfiles:
+                print(DisplayProfile.installed().map { $0.id.absoluteString }.joined(separator: "\n"))
             case .help:
                 print(help)
             case .server:

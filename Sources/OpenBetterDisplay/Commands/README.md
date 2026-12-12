@@ -30,18 +30,31 @@ Replace `DISPLAY` with an ID or UUID from `--cli list`. IDs can change after rec
 兼容部分 BetterDisplay 5.3.3 的 `get` 与 `set` 语法。未实现的参数会报错。
 Supports a subset of BetterDisplay 5.3.3 `get` and `set` syntax. Unsupported options return an error.
 
-`get [TARGET] -KEY [-KEY ...]` 接受单横线或双横线。
-Use single or double hyphens. Choose one target.
+`get [TARGET ...] -KEY [-KEY ...]` 接受单横线或双横线。目标须满足全部筛选条件。
+Use single or double hyphens. Each matching display must satisfy all supplied selectors.
 
 | 目标 / Target | 选择 / Selection |
 | --- | --- |
 | `-displayWithMainStatus` | 主屏。省略目标时默认使用主屏 / Main display, the default target |
 | `-displayWithMouse` | 鼠标指针所在的桌面 / Desktop under the pointer |
+| `-type=Display`, `-deviceType=Display` | 内建屏和系统判定的实体屏 / Built-in panels and displays identified as physical by macOS |
+| `-type=VirtualScreen` | 系统判定的虚拟屏，含 AirPlay、随航 / Virtual displays detected by macOS, including AirPlay and Sidecar |
+| `-objectType=display` | 所有屏幕记录，含虚拟屏 / All display records, including virtual screens |
+| `-builtIn=on`, `-builtIn=off` | 本项目扩展，选内建或非内建屏 / Project extension selecting built-in or non-built-in screens |
 | `-vendor=1552`, `-model=…`, `-serial=…` | 按十进制硬件编号匹配 / Match a nonzero decimal hardware identifier |
 | `-displayWithNonMainStatus` | 其他活动桌面 / Other active desktops |
 | `-displayID=3` 或 / or `-UUID=…` | 系统编号或 UUID / System ID or UUID |
 | `-name="Desk Monitor"` | 系统显示名称完全匹配 / Exact macOS display name |
 | `-nameLike=desk` 或 / or `-n=desk` | 名称包含此文本，忽略大小写 / Case-insensitive substring |
+
+类型未知的屏幕不匹配 `-type`。目前只筛选屏幕记录。未连接的虚拟屏定义和显示组不参与匹配。
+Unknown device types do not match `-type`. Only display records are supported. Unconnected virtual definitions and display groups are excluded.
+
+```sh
+"$OBD" get -type=Display -builtIn=off -name -displayID
+"$OBD" get -type=VirtualScreen -objectType=display -name
+"$OBD" get -vendor=1552 -model=77 -name
+```
 
 | 属性 / Properties | 读数 / Readings |
 | --- | --- |
@@ -50,6 +63,8 @@ Use single or double hyphens. Choose one target.
 | `name`, `UUID`, `displayID`, `vendor`, `model`, `serial` | 设备标识。也可用 `get -identifier=name` / Device identifiers. Also accepts `get -identifier=name` |
 | `identifiers` | 逗号分隔的设备对象。`get -identifiers` 列出活动桌面和系统仍能识别的离线内建屏 / Comma-separated objects include active desktops and a missing built-in panel if macOS still identifies it |
 | `displayModeList`, `refreshRateList` | 系统公开的模式或当前尺寸的刷新率 / Available modes or rates at the current size |
+| `colorProfileURL` | 当前色彩配置的文件地址 / File URL of the current color profile |
+| `xdrPreset`, `xdrPresetList` | 当前参考模式名称、可用编号和名称。设备不支持时返回错误 / Active preset name and available preset IDs and names. Unsupported displays return an error |
 | `brightness`, `hardwareBrightness`, `volume`, `hardwareVolume`, `hardwareContrast` | 硬件水平为 0–1，音量指显示器扬声器 / Hardware levels from 0 to 1. Volume targets the monitor speakers |
 | `redHardwareGain`, `redHardwareBlackLevel` | 红色增益、黑电平。绿色和蓝色改用 `green` 或 `blue` 前缀 / Red gain and black level. Use `green` or `blue` for other channels |
 | `mute`, `inputSource`, `inputSourceList` | 静音、当前输入编号和设备声明的输入 / Mute, active input code and advertised inputs |
@@ -67,6 +82,10 @@ Use `get -ddc -vcp=0x10` for the raw current value of a decimal or hexadecimal D
 When the panel is missing, find its ID with `get -identifiers`. If the ID is 1, use `get -displayID=1 -name -connected`. Only identity and connection status are available. Reconnect in the app before adjusting brightness.
 
 ## 系统色彩 / System color
+
+用 `get -installedColorProfileURLs` 枚举系统已安装的 RGB 显示配置。每行一个文件地址。此命令不接受目标筛选。命令行不写入色彩配置或参考模式。
+
+Use `get -installedColorProfileURLs` to list installed RGB display profiles, one file URL per line. This global query takes no selectors. Profiles and reference presets are read-only in the CLI.
 
 这些命令影响全局设置。省略屏幕选择器。可一次查询多项。修改时只指定一项，系统确认后才返回成功。
 
@@ -91,6 +110,24 @@ Select exactly one screen. Each invocation writes one setting.
 - `set TARGET -autoBrightness=on` 改变受支持苹果屏的自动亮度。Use `on` or `off` to control automatic brightness on a supported Apple display.
 - `set TARGET -mute=on` 与 `-mute=off` 控制静音。Use `on` or `off` for mute.
 - `set TARGET -changeInputSource=CODE` 切换信号源，会中断当前画面。Changing inputs interrupts the current picture.
+
+### 量程与偏移 / Scale and offsets
+
+连续硬件控制默认使用 0–1。带数字的 `-min` 和 `-max` 改变读写单位。带百分号的值始终按完整量程计算。开关和输入源不接受这些参数。
+
+Continuous hardware controls default to 0–1. Numeric `-min` and `-max` set the units for reads and writes. Percentages refer to the full span. Switches and input codes reject range modifiers.
+
+| 示例 / Example | 行为 / Behavior |
+| --- | --- |
+| `get -brightness -min=0 -max=100` | 按 0–100 输出当前亮度 / Return current brightness on a 0–100 scale |
+| `get -brightness -value -min -max` | 按当前值、下限、上限输出。省略 `-value` 仅输出上下限 / Return current value, minimum and maximum. Omit `-value` to return just the limits |
+| `set TARGET -volume=60 -min=10 -max=110` | 设置为 50% / Set volume to 50% |
+| `set TARGET -offset -brightness=-10%` | 从当前亮度减去 10 个百分点 / Decrease brightness by ten percentage points |
+| `set TARGET -offset -volume=5 -min=10 -max=110` | 按跨度 100 增加五个百分点 / Raise volume by five percentage points on a 100-unit span |
+
+偏移量不得超过一个完整量程。应用先读取当前值，核对屏幕身份后再写入。结果限制在设备量程内。多个进程同时写入时，偏移操作不保证原子性。
+
+An offset cannot exceed the full span. The app reads the current level and rechecks the display identity before writing. The result is clamped to the hardware range. Concurrent processes can interleave these operations.
 
 `submitted` 表示发送成功。再次读取以核实。系统显示模式、任意 DDC 写入及恢复出厂设置均未开放。
 A successful submission needs readback for confirmation. Display mode changes, arbitrary DDC writes and factory resets are unavailable.

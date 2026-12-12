@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 解析 get、set 的设备选择、属性和数值。复用活动桌面与内建屏恢复入口。
- * [OUTPUT]: DisplayRequest 保留查询顺序。写入请求只接受一个明确目标和一项硬件设置。
- * [POS]: 参数校验先于屏幕访问，避免解析到一半就写入。MCP 不经过此入口。
+ * [INPUT]: 通过 AdvancedDisplayAPI 分辨虚拟与实体屏幕。DisplayLevel 统一数值量程。
+ * [OUTPUT]: DisplayRequest 取筛选条件交集。读操作保留属性顺序，写操作限定唯一活动桌面。
+ * [POS]: 参数校验先于屏幕访问。偏移写入重查屏幕身份，避免在读写间换屏。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -11,6 +11,10 @@ import CoreGraphics
 final class CommandDisplay {
     let endpoint: DisplayEndpoint
     let desktop: DisplayInfo?
+    var builtIn: Bool { desktop?.builtIn ?? true }
+    lazy var hardware = MonitorIdentity(display: endpoint.id)
+    @MainActor lazy var virtual: Bool? = builtIn ? false : AdvancedDisplayAPI.isVirtual(endpoint.id)
+    @MainActor lazy var references = AdvancedDisplayAPI.snapshot(endpoint.id)
     private var backlight: AppleBrightnessReport?
 
     // 一次查询内的尼特、环境光与自动亮度共享同一份快照。
@@ -37,8 +41,21 @@ final class CommandDisplay {
 enum DisplayTarget: Equatable {
     case main, secondary, all, mouse, id(UInt32), uuid(String), name(String), contains(String), script(String)
     case vendor(UInt32), model(UInt32), serial(UInt32)
+    case builtIn(Bool), virtual(Bool), intersection([DisplayTarget])
 
+    var needsPanel: Bool {
+        switch self {
+        case .main, .secondary, .mouse, .builtIn(false), .virtual(true): false
+        case .intersection(let criteria): criteria.allSatisfy(\.needsPanel)
+        default: true
+        }
+    }
+
+    @MainActor
     func matching(_ devices: [CommandDisplay]) throws -> [CommandDisplay] {
+        if case let .intersection(criteria) = self {
+            return try criteria.reduce(devices) { try $1.matching($0) }
+        }
         let cursor = self == .mouse ? CGEvent(source: nil)?.location : nil
         let matches = devices.filter { device in
             let screen = device.endpoint
@@ -46,6 +63,9 @@ enum DisplayTarget: Equatable {
             case .main: return device.desktop?.primary == true
             case .secondary: return device.desktop?.primary == false
             case .all: return true
+            case .builtIn(let value): return device.builtIn == value
+            case .virtual(let value): return device.virtual == value
+            case .intersection: return false
             case .mouse:
                 guard let cursor, device.desktop != nil else { return false }
                 return CGDisplayBounds(screen.id).contains(cursor)
@@ -53,9 +73,9 @@ enum DisplayTarget: Equatable {
             case .uuid(let uuid): return screen.uuid.caseInsensitiveCompare(uuid) == .orderedSame
             case .name(let name): return screen.name == name
             case .contains(let text): return screen.name.localizedCaseInsensitiveContains(text)
-            case .vendor(let value): return CGDisplayVendorNumber(screen.id) == value
-            case .model(let value): return CGDisplayModelNumber(screen.id) == value
-            case .serial(let value): return CGDisplaySerialNumber(screen.id) == value
+            case .vendor(let value): return device.hardware.vendor == value
+            case .model(let value): return device.hardware.product == value
+            case .serial(let value): return device.hardware.serial == value
             case .script(let selector):
                 return screen.uuid.caseInsensitiveCompare(selector) == .orderedSame || selector == String(screen.id)
             }
@@ -64,6 +84,7 @@ enum DisplayTarget: Equatable {
         return matches
     }
 
+    @MainActor
     func select(_ screens: [DisplayInfo], requireUnique: Bool = false) throws -> [DisplayInfo] {
         let matches = try matching(screens.map(CommandDisplay.init))
         if requireUnique && matches.count != 1 { throw HardwareError.ambiguous }
@@ -72,11 +93,17 @@ enum DisplayTarget: Equatable {
 }
 
 enum DisplayWrite: Equatable {
-    case level(DDCFeature, Double)
+    case level(DDCFeature, Double), offset(DDCFeature, Double)
     case mute(Bool), autoBrightness(Bool)
     case input(UInt16)
 
-    init?(_ key: String, _ text: String) {
+    init?(_ key: String, _ text: String, scale: DisplayLevel = .init()) {
+        if let feature = DisplayProperty.levels[key] {
+            guard let ratio = scale.normalized(text) else { return nil }
+            self = scale.offset ? .offset(feature, ratio) : .level(feature, ratio)
+            return
+        }
+        guard scale.isDefault else { return nil }
         switch key {
         case "mute", "autobrightness":
             guard text == "on" || text == "off" else { return nil }
@@ -84,13 +111,7 @@ enum DisplayWrite: Equatable {
         case "changeinputsource", "input":
             guard let code = UInt16(text), (1...255).contains(code) else { return nil }
             self = .input(code)
-        default:
-            let percent = text.hasSuffix("%")
-            guard let feature = DisplayProperty.levels[key],
-                  let number = Double(percent ? String(text.dropLast()) : text) else { return nil }
-            let fraction = percent ? number / 100 : number
-            guard (0...1).contains(fraction) else { return nil }
-            self = .level(feature, fraction)
+        default: return nil
         }
     }
 
@@ -102,6 +123,12 @@ enum DisplayWrite: Equatable {
         case .input(let code): try await DisplayHardware.selectInput(code, for: screen.id)
         case .level(let feature, let fraction):
             try await DisplayHardware.setLevel(fraction, feature: feature, for: screen.id)
+        case .offset(let feature, let delta):
+            let current = try await DisplayLevel.current(feature, for: screen.id)
+            let next = DisplayLevel.applying(delta, to: current)
+            guard next != current else { return }
+            guard DisplayCatalog.identity(screen.id) == screen.uuid else { throw HardwareError.noDevice }
+            try await DisplayHardware.setLevel(next, feature: feature, for: screen.id)
         }
     }
 }
@@ -110,6 +137,7 @@ struct DisplayRequest: Equatable {
     let target: DisplayTarget
     let properties: [DisplayProperty]
     let write: DisplayWrite?
+    private(set) var scale = DisplayLevel()
 
     init?(reading keys: [String], from target: DisplayTarget) {
         let properties = keys.compactMap { DisplayProperty(key: $0.lowercased()) }
@@ -121,7 +149,7 @@ struct DisplayRequest: Equatable {
 
     init?(_ args: [String]) {
         guard let operation = args.first, operation == "get" || operation == "set" else { return nil }
-        var target: DisplayTarget?
+        var selectors = [DisplayTarget]()
         var properties = [DisplayProperty]()
         var fields = [(String, String?)]()
         var vcp: UInt8?
@@ -138,6 +166,14 @@ struct DisplayRequest: Equatable {
             case ("displaywithmainstatus", nil): choice = .main
             case ("displaywithnonmainstatus", nil): choice = .secondary
             case ("displaywithmouse", nil): choice = .mouse
+            case ("type", let type?), ("devicetype", let type?):
+                switch type.lowercased() {
+                case "display": choice = .virtual(false)
+                case "virtualscreen": choice = .virtual(true)
+                default: return nil
+                }
+            case ("objecttype", let type?) where type.lowercased() == "display": choice = .all
+            case ("builtin", let text?) where text == "on" || text == "off": choice = .builtIn(text == "on")
             case ("vendor", let text?), ("model", let text?), ("serial", let text?):
                 guard let number = UInt32(text), number != 0 else { return nil }
                 switch key {
@@ -155,6 +191,9 @@ struct DisplayRequest: Equatable {
                 guard explicitValue == nil else { return nil }
                 explicitValue = text
                 continue
+            case ("min", _), ("max", _), ("offset", _), ("value", nil):
+                guard scale.accept(key, value: value, writing: operation == "set") else { return nil }
+                continue
             case ("vcp", let text?) where operation == "get":
                 guard vcp == nil, let code = DisplayProperty.vcpCode(text) else { return nil }
                 vcp = code
@@ -163,14 +202,15 @@ struct DisplayRequest: Equatable {
                 fields.append((key, value))
                 continue
             }
-            guard target == nil else { return nil }
-            target = choice
+            selectors.append(choice)
         }
 
+        let target = selectors.count > 1 ? DisplayTarget.intersection(selectors) : selectors.first
+        guard scale.valid else { return nil }
         if operation == "set" {
             guard let target, fields.count == 1, let (key, local) = fields.first,
                   (local == nil) != (explicitValue == nil), let value = local ?? explicitValue,
-                  let write = DisplayWrite(key, value) else { return nil }
+                  let write = DisplayWrite(key, value, scale: scale) else { return nil }
             self.target = target
             self.properties = []
             self.write = write
@@ -189,6 +229,11 @@ struct DisplayRequest: Equatable {
             }
         }
         guard !properties.isEmpty, vcp == nil else { return nil }
+        if !scale.isDefault {
+            for property in properties {
+                guard case .level = property else { return nil }
+            }
+        }
         self.target = target ?? (properties == [.identifiers] ? .all : .main)
         self.properties = properties
         self.write = nil
@@ -203,8 +248,7 @@ struct DisplayRequest: Equatable {
             try await write.submit(to: screens[0])
             return #"{"submitted":true}"#
         }
-        let panel = target == .main || target == .secondary || target == .mouse
-            ? nil : AdvancedDisplayAPI.missingBuiltIn(among: desktops)
+        let panel = target.needsPanel ? AdvancedDisplayAPI.missingBuiltIn(among: desktops) : nil
         return try await read(desktops: desktops, panel: panel)
     }
 
@@ -214,7 +258,7 @@ struct DisplayRequest: Equatable {
         if let panel { devices.append(CommandDisplay(panel)) }
         var output = [String]()
         for device in try target.matching(devices) {
-            for property in properties { output.append(try await property.read(device)) }
+            for property in properties { output.append(try await property.read(device, scale: scale)) }
         }
         return output.joined(separator: ",")
     }

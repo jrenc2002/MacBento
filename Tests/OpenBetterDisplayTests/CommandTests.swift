@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 构造脚本、全局与单屏命令、显示器快照、硬件读数和 JSON-RPC 请求。
- * [OUTPUT]: 验证筛选、格式、目标唯一性、写入边界、百分比换算和 MCP 只读约束。
+ * [INPUT]: 构造脚本、全局与单屏命令、设备类型、参考模式、硬件读数和 JSON-RPC 请求。
+ * [OUTPUT]: 验证组合筛选、目标唯一性、色彩查询、量程、增量边界和 MCP 只读约束。
  * [POS]: Commands 回归。模拟失效编号与系统仍保留的内建屏，测试不改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -47,6 +47,81 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(DisplayRequest(["get", "-serial=12", "-name"])?.target, .serial(12))
         XCTAssertNil(DisplayRequest(["set", "-serial=0", "-brightness=0.5"]))
         XCTAssertNil(DisplayRequest(["get", "-vendor=-1", "-name"]))
+    }
+
+    @MainActor
+    func testTypedSelectorsIntersectAndNeverPromoteUnknownScreens() async throws {
+        let mode = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 60_000)
+        let screens = (1...4).map { id in
+            DisplayInfo(id: UInt32(id), uuid: "device-\(id)", name: "Desk", builtIn: id == 1,
+                        primary: id == 2, current: mode, modes: [mode])
+        }
+        let devices = screens.map(CommandDisplay.init)
+        devices[1].virtual = false
+        devices[2].virtual = true
+        devices[3].virtual = nil
+        let hardware = try XCTUnwrap(MonitorIdentity(uncheckedEDID: Data(
+            [0, 255, 255, 255, 255, 255, 255, 0, 6, 16, 77, 0, 42, 0, 0, 0] + [UInt8](repeating: 0, count: 112)
+        )))
+        for device in devices { device.hardware = hardware }
+        func ids(_ args: [String]) throws -> [UInt32] {
+            let request = try XCTUnwrap(DisplayRequest(["get"] + args + ["-name"]))
+            return try request.target.matching(devices).map { $0.endpoint.id }
+        }
+        XCTAssertEqual(try ids(["-type=Display"]), [1, 2])
+        XCTAssertEqual(try ids(["-deviceType=virtualSCREEN", "-objectType=display"]), [3])
+        XCTAssertEqual(try ids(["-objectType=display"]), [1, 2, 3, 4])
+        XCTAssertEqual(try ids(["-type=Display", "-builtIn=off", "-vendor=1552", "-model=77"]), [2])
+        XCTAssertEqual(try ids(["-serial=42", "-builtIn=on"]), [1])
+        XCTAssertThrowsError(try ids(["-model=78", "-vendor=1552"]))
+        XCTAssertThrowsError(try ids(["-displayWithMainStatus", "-UUID=device-1"]))
+        XCTAssertNil(DisplayRequest(["get", "-type=DisplayGroup", "-name"]))
+        XCTAssertNil(DisplayRequest(["get", "-objectType=virtualScreen", "-name"]))
+        let write = try XCTUnwrap(DisplayRequest(["set", "-name=Desk", "-builtIn=off", "-volume=10%"]))
+        XCTAssertThrowsError(try write.target.select(screens, requireUnique: true))
+    }
+
+    func testProfilesAreReadOnlyAndUnknownPresetsRemainUnavailable() throws {
+        XCTAssertEqual(CommandAction(["get", "-installedColorProfileURLs"]), .installedProfiles)
+        XCTAssertEqual(CommandAction(["--cli", "get", "--installedColorProfileURLs"]), .installedProfiles)
+        XCTAssertNil(CommandAction(["get", "-name=Desk", "-installedColorProfileURLs"]))
+        XCTAssertNil(CommandAction(["set", "-displayID=1", "-colorProfileURL=file:///tmp/profile.icc"]))
+        XCTAssertNil(CommandAction(["set", "-displayID=1", "-xdrPreset=1"]))
+        let fields = DisplayRequest(["get", "-colorProfileURL", "-xdrPreset", "-xdrPresetList"])
+        XCTAssertEqual(fields?.properties, [.colorProfileURL, .preset, .presetList])
+        var state = AdvancedCapabilities()
+        XCTAssertThrowsError(try DisplayProperty.presetList.presetText(state))
+        state.referenceModes = [.init(id: 1, name: "Studio"), .init(id: 3, name: "Print")]
+        XCTAssertEqual(try DisplayProperty.presetList.presetText(state), "1 - Studio\n3 - Print")
+        XCTAssertThrowsError(try DisplayProperty.preset.presetText(state))
+        state.selectedMode = 3
+        XCTAssertEqual(try DisplayProperty.preset.presetText(state), "Print")
+    }
+
+    func testHardwareLevelsUseScaleForNumbersAndSpanForOffsets() throws {
+        func write(_ args: [String]) -> DisplayWrite? {
+            DisplayRequest(["set", "-displayID=2"] + args)?.write
+        }
+        let scale = ["-min=10", "-max=110"]
+        XCTAssertEqual(write(scale + ["-hardwareBrightness=60"]), .level(.brightness, 0.5))
+        XCTAssertEqual(write(scale + ["-hardwareBrightness=-10", "-offset"]), .offset(.brightness, -0.1))
+        XCTAssertEqual(write(["-offset", "-volume=-15%"]), .offset(.volume, -0.15))
+        XCTAssertEqual(write(["-offset", "-hardwareContrast", "-value=+0.2"]), .offset(.contrast, 0.2))
+        XCTAssertEqual(DisplayLevel.applying(0.1, to: 0.99), 1)
+        XCTAssertEqual(DisplayLevel.applying(-0.2, to: 0.15), 0)
+        for invalid in [["-min=5", "-max=5", "-volume=5"], ["-offset", "-mute=on"],
+                        ["-max=1", "-input=15"], ["-volume=0.5", "-min"], ["-offset", "-volume=inf"],
+                        ["-min=0", "-min=1", "-brightness=0.4"], ["-max=nan", "-brightness=1"]] {
+            XCTAssertNil(write(invalid))
+        }
+        let scaled = try XCTUnwrap(DisplayRequest(["get", "-volume"] + scale))
+        XCTAssertEqual(scaled.scale.output(fraction: 0.5), "60")
+        let limits = try XCTUnwrap(DisplayRequest(["get", "-brightness", "-min", "-max"]))
+        XCTAssertEqual(limits.scale.output(fraction: 0.5), "0,1")
+        let all = try XCTUnwrap(DisplayRequest(["get", "-brightness", "-max", "-value", "-min"]))
+        XCTAssertEqual(all.scale.output(fraction: 0.5), "0.5,0,1")
+        XCTAssertNil(DisplayRequest(["get", "-rotation", "-min"]))
+        XCTAssertNil(DisplayRequest(["get", "-brightness", "-offset"]))
     }
 
     func testGlobalColorCommandsDoNotAcceptDeviceTargets() throws {
@@ -99,7 +174,8 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(DisplayRequest(["get", "-vcp=98", "-ddc"])?.properties, [.ddc(98)])
         XCTAssertNil(DisplayRequest(["get", "-ddc"]))
         XCTAssertNil(DisplayRequest(["get", "-hardwareFactoryReset"]))
-        XCTAssertNil(DisplayRequest(["get", "-resolution", "-displayID=1", "-name=Test"]))
+        XCTAssertEqual(DisplayRequest(["get", "-resolution", "-displayID=1", "-name=Test"])?.target,
+                       .intersection([.id(1), .name("Test")]))
     }
 
     func testWriteSyntaxRequiresSingleTargetAndHardwareValue() {
@@ -149,7 +225,8 @@ final class CommandTests: XCTestCase {
         XCTAssertNil(CommandAction(["--cli", "list", "2"]))
     }
 
-    func testResolutionRequiresUniqueTarget() throws {
+    @MainActor
+    func testResolutionRequiresUniqueTarget() async throws {
         let mode = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 60_000)
         let screen = DisplayInfo(id: 2, uuid: "ABCD", name: "Test", builtIn: false, primary: true,
                                  current: mode, modes: [mode])

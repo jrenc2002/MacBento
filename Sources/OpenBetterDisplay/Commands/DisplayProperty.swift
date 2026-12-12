@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用 CommandDisplay 身份、可选桌面、Apple 亮度报告、AdvancedDisplayAPI 的 HDR 状态与硬件通道。
- * [OUTPUT]: DisplayProperty 按属性读取纯文本。仅模式列表和硬件诊断会发起额外探测。
+ * [INPUT]: 使用 CommandDisplay 的硬件与参考模式快照、ColorSync 当前配置和 DisplayLevel 数值量程。
+ * [OUTPUT]: DisplayProperty 按需生成纯文本，未连接的面板只报告身份和连接信息。
  * [POS]: 兼容 get 的属性名称和量纲，保留脚本 JSON 接口原有的百分数语义。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,7 @@ enum DisplayProperty: Equatable {
     case name, displayID, uuid, vendor, model, serial, identifiers, modes, rates
     case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
     case level(DDCFeature), mute, input, apple(AppleMetric)
+    case colorProfileURL, preset, presetList
 
     enum AppleMetric: String {
         case auto = "autobrightness", nits = "brightnessnits", ambient = "ambientlight"
@@ -78,6 +79,9 @@ enum DisplayProperty: Equatable {
         case "refreshrate": self = .rate
         case "rotation": self = .rotation
         case "hdr": self = .hdr
+        case "colorprofileurl": self = .colorProfileURL
+        case "xdrpreset": self = .preset
+        case "xdrpresetlist": self = .presetList
         case "main": self = .main
         case "connected": self = .connected
         case "placement": self = .placement
@@ -110,7 +114,7 @@ enum DisplayProperty: Equatable {
     }
 
     @MainActor
-    func read(_ device: CommandDisplay) async throws -> String {
+    func read(_ device: CommandDisplay, scale: DisplayLevel = .init()) async throws -> String {
         let screen = device.endpoint
         let id = screen.id
         // 身份与在线状态始终可查。桌面数据只能来自活动快照。
@@ -120,19 +124,36 @@ enum DisplayProperty: Equatable {
         case .name: return screen.name
         case .displayID: return String(id)
         case .uuid: return screen.uuid
-        case .vendor: return String(CGDisplayVendorNumber(id))
-        case .model: return String(CGDisplayModelNumber(id))
-        case .serial: return String(CGDisplaySerialNumber(id))
+        case .vendor: return String(device.hardware.vendor)
+        case .model: return String(device.hardware.product)
+        case .serial: return String(device.hardware.serial)
         case .identifiers:
             let identity: [String: Any] = ["displayID": id, "UUID": screen.uuid, "name": screen.name,
-                                           "vendor": CGDisplayVendorNumber(id), "model": CGDisplayModelNumber(id),
-                                           "serial": CGDisplaySerialNumber(id)]
+                                           "vendor": device.hardware.vendor, "model": device.hardware.product,
+                                           "serial": device.hardware.serial]
             let data = try JSONSerialization.data(withJSONObject: identity, options: .sortedKeys)
             return String(decoding: data, as: UTF8.self)
         default:
             guard let desktop = device.desktop else { throw HardwareError.noDevice }
-            return try await readActive(desktop)
+            switch self {
+            case .level(let feature):
+                let current = try await DisplayLevel.current(feature, for: id)
+                return scale.isDefault ? String(current) : scale.output(fraction: current)
+            case .preset, .presetList:
+                return try presetText(device.references)
+            default: return try await readActive(desktop)
+            }
         }
+    }
+
+    func presetText(_ capabilities: AdvancedCapabilities) throws -> String {
+        let modes = capabilities.referenceModes
+        guard !modes.isEmpty else { throw HardwareError.unsupported }
+        if self == .presetList { return modes.map { "\($0.id) - \($0.name)" }.joined(separator: "\n") }
+        guard let current = modes.first(where: { $0.id == capabilities.selectedMode }) else {
+            throw HardwareError.unsupported
+        }
+        return current.name
     }
 
     @MainActor
@@ -145,6 +166,9 @@ enum DisplayProperty: Equatable {
         case .hiDPI: return mode.hiDPI ? "on" : "off"
         case .rate: return Self.rateLabel(mode)
         case .main: return screen.primary ? "on" : "off"
+        case .colorProfileURL:
+            guard let url = DisplayProfile.currentURL(id) else { throw HardwareError.unsupported }
+            return url.absoluteString
         case .placement:
             let point = CGDisplayBounds(id).origin
             return "\(Int(point.x))x\(Int(point.y))"
@@ -176,11 +200,6 @@ enum DisplayProperty: Equatable {
             }
             return report.codes.map { String(format: "0x%02X", $0) }.joined(separator: ",")
         case .ddc(let code): return try await String(DisplayHardware.readVCP(code, for: id).current)
-        case .level(.brightness): return try await String(DisplayHardware.brightness(for: id))
-        case .level(let feature):
-            let reading = try await DisplayHardware.readVCP(feature.rawValue, for: id)
-            guard let value = reading.fraction else { throw HardwareError.unsupported }
-            return String(value)
         case .input, .mute:
             let code: DDCFeature = self == .input ? .input : .mute
             let value = try await DisplayHardware.readVCP(code.rawValue, for: id).current
