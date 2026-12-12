@@ -1,6 +1,9 @@
 # MacBentoTests/
 > L2 | 父级: [Tests](../CLAUDE.md)
 
+- WindowTileTests.swift 验证负坐标、半屏和三等分余数、跨屏比例、间距与离屏保护。
+- WindowAccessTests.swift 以模拟窗口验证全局点坐标、可写性、跨屏限宽、最小尺寸、回读和失败还原。
+
 - DisplayModeTests.swift 验证分辨率分组、当前项保留、横竖比例、尺寸搜索与收藏组合筛选。
 - MenuTests.swift 验证工具搜索和合盖选屏。用离屏 AppKit 控件核对断开、对齐、手动音量和缺测状态。
 - GroupTests.swift 验证组成员、调节来源、连接条件、旧版迁移及界面尺寸匹配。

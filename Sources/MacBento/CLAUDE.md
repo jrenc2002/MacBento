@@ -1,6 +1,8 @@
 # MacBento/
 > L2 | 父级: [Sources](../CLAUDE.md)
 
+- [Tiling/](Tiling/CLAUDE.md) 按窗口覆盖面积选择可用桌面，计算分屏和跨屏位置。
+
 - [Displays/](Displays/CLAUDE.md) 枚举显示器和显示模式，向窗口和菜单提供同一份状态。
 - [Groups/](Groups/CLAUDE.md) 按在线条件与调节来源同步多屏，匹配界面物理尺寸。
 
