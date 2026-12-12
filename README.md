@@ -107,6 +107,20 @@ Capture starts only on request. Optional delays are 3, 5 or 10 seconds. PNG scre
 
 The launcher scans application directories only when opened or refreshed. Only favorite identifiers persist. Image recognition runs on the Mac. The text tool accesses the clipboard only on explicit paste or copy. The battery panel subscribes to system notifications only while visible.
 
+**组合亮度 / Combined brightness**
+
+选择显示器，打开“概览”。设备提供背光读数时，可开启“组合亮度”。默认关闭。概览和菜单栏共用这块屏幕的配置。单独调节硬件或软件亮度后，若两个读数无法对应同一位置，组合滑块显示“手动”。移动该滑块即可同步两路亮度。
+
+高于切换点时调节硬件背光。低于切换点时把背光保持在下限，用软件继续调暗。Apple 屏幕的初始切换点为 25%，其他屏幕为 50%。展开“调节范围”可自定切换点和背光下限。初始下限为 10%。设为零时部分屏幕会熄灭。
+
+开关和范围设置本身不改变画面。拖动组合滑块只调节选中的屏幕，不同步到组员。应用先核对背光读数，再应用软件调光。退出时软件调光会撤回，硬件亮度保持不变。此功能不提供 XDR 超亮。
+
+Select a display and open Overview. When the hardware reports brightness, you can enable Combined Brightness. It starts off. Overview and the menu bar share the setting per display. If the two levels cannot map to one position after separate adjustments, the combined slider shows Manual. Move it to synchronize both levels.
+
+Above the crossover, the slider controls the backlight. Below it, the backlight stays at its floor and software dimming takes over. The initial crossover is 25% on Apple displays and 50% on others. Expand the range controls to change the crossover and the hardware floor. The floor starts at 10%. Some panels turn off at zero.
+
+Changing the toggle or range leaves the image untouched. The combined slider adjusts only the selected display, without group synchronization. MacBento confirms the backlight before applying software dimming. Quitting removes software dimming and leaves the hardware level in place. XDR brightness expansion remains unavailable.
+
 **亮度快捷键 / Brightness shortcuts**
 
 在“快捷键与启动”选择调节目标。默认跟随鼠标。焦点模式仅在多屏按键时查询窗口。读取其他应用窗口需要辅助功能权限。跨屏时选覆盖面积最大的屏幕。无法定位时不调节。选择所有屏幕时，按各自亮度调整一次。选择单屏时沿用显示器组同步。分辨率、刷新率和 HiDPI 快捷键仍跟随鼠标。

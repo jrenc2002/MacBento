@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 AppKit 自动布局、系统图标和原生滑块。
- * [OUTPUT]: MenuControls 生成弹窗行。MenuLevel 区分真实百分数、手动组合和读数缺失。
+ * [OUTPUT]: MenuControls 生成弹窗行。MenuLevel 为亮度和音量区分真实百分数、手动组合和读数缺失。
  * [POS]: 菜单栏只构建当前需要的控件，窗口与菜单仍共用 Workspace 的写入和撤回逻辑。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -90,11 +90,11 @@ final class MenuLevel {
         }
     }
 
-    func showManualLevel() {
+    func showManualLevel(at position: Double = 0, description: String = "已单独调节，移动滑块同步音量") {
         slider.isEnabled = true
         slider.isHidden = false
-        slider.doubleValue = slider.minValue
-        slider.setAccessibilityValueDescription("已单独调节，移动滑块同步音量")
+        slider.doubleValue = position
+        slider.setAccessibilityValueDescription(description)
         unavailable.isHidden = true
         value.isHidden = false
         value.stringValue = "手动"

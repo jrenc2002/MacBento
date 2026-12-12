@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。亮度按偏好选屏，模式跟随指针。
- * [OUTPUT]: Workspace 按实际后台任务决定启动时机。区分活动桌面和缺席的内建屏，路由设备、窗口和工具快捷键。
+ * [OUTPUT]: Workspace 按实际后台任务决定启动时机。协调每屏组合亮度，区分活动桌面和缺席的内建屏，路由快捷键。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -38,6 +38,7 @@ final class Workspace: ObservableObject {
     let lidMode = LidModeController()
     let backlightChanges = PassthroughSubject<CGDirectDisplayID, Never>()
     private let backlightKeys = BacklightKeys()
+    private var combinedWrites = [String: UUID]()
     private var changes: AnyCancellable?
     private var started = false
     var openWindow: (() -> Void)?
@@ -101,7 +102,37 @@ final class Workspace: ObservableObject {
 
     func restore() {
         trial.revert()
+        restoreBrightness()
+    }
+
+    func restoreBrightness() {
+        combinedWrites.removeAll()
         ColorController.shared.restoreAll()
+    }
+
+    // MARK: - 硬件下限按屏幕制定。组合调节不借用其他屏幕的量程或组设置。
+    func setCombined(_ position: Double, on screen: DisplayInfo, options: BrightnessOptions) async throws {
+        guard combinedWrites[screen.uuid] == nil else { throw HardwareError.writeFailed }
+        let operation = UUID()
+        combinedWrites[screen.uuid] = operation
+        defer {
+            if combinedWrites[screen.uuid] == operation { combinedWrites[screen.uuid] = nil }
+            backlightChanges.send(screen.id)
+        }
+        let color = ColorController.shared
+        let previous = color.brightness(for: screen.id)
+        try await options.apply(position, isCurrent: {
+            combinedWrites[screen.uuid] == operation &&
+                DisplayCatalog.isOnline(screen.id) && DisplayCatalog.identity(screen.id) == screen.uuid &&
+                color.brightness(for: screen.id) == previous
+        }, read: {
+            try await DisplayHardware.backlight(for: screen.id)
+        }, write: { level in
+            try await DisplayHardware.setLevel(level, feature: .brightness, for: screen.id, expectedUUID: screen.uuid)
+        }, dim: { level in
+            color.setBrightness(level, for: screen.id)
+            guard color.brightness(for: screen.id) == level else { throw HardwareError.writeFailed }
+        })
     }
 
     private var pointerScreen: CGDirectDisplayID? {

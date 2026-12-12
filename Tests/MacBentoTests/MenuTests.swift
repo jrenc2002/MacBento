@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证菜单启动条件、工具搜索、分屏动作映射、断开关闭、缩放行对齐和手动音量。
+ * [OUTPUT]: 验证菜单启动条件、工具搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -149,6 +149,19 @@ final class MenuTests: XCTestCase {
         control.display(0.3)
         XCTAssertTrue(control.slider.isEnabled)
         XCTAssertFalse(control.slider.isHidden)
+    }
+
+    @MainActor func testManualBrightnessStartsAtCrossoverWithoutDisplayingAnInventedLevel() async {
+        _ = NSApplication.shared
+        let control = MenuLevel("组合亮度")
+        control.showManualLevel(at: 0.125, description: "移动滑块同步两路亮度")
+        XCTAssertEqual(control.slider.doubleValue, 0.125)
+        XCTAssertTrue(control.slider.isEnabled)
+        let labels = control.row.subviews.compactMap { $0 as? NSTextField }.filter { !$0.isHidden }
+        XCTAssertTrue(labels.contains { $0.stringValue == "手动" })
+        XCTAssertFalse(labels.contains { $0.stringValue.contains("%") })
+        control.display(0.7)
+        XCTAssertTrue(labels.contains { $0.stringValue == "70%" })
     }
 
     @MainActor func testManualAudioOffersSynchronizationWithoutClaimingAPercentage() async {

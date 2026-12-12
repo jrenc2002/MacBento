@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动屏与模式试用。音量和颜色控制器发布变化。打开时读取一次电量。
- * [OUTPUT]: QuickMenu 展示屏幕和音量调节。提供电池、分屏、取色、截屏和快速启动入口。
+ * [OUTPUT]: QuickMenu 根据实测背光和软件亮度显示组合滑块。按需打开工具页。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,9 @@ final class QuickMenu: NSViewController {
     private var steps: [DisplayMode] = []
     private var favorites: [DisplayMode] = []
     private let backlight = MenuLevel("硬件亮度")
+    private let combined = MenuLevel("组合亮度")
+    private var sample: BacklightSample?
+    private var options: BrightnessOptions?
     private let dimmer = MenuLevel("软件亮度")
     private let output = MenuControls.label("", small: true)
     private lazy var mute = MenuControls.icon("speaker.wave.2.fill", "静音", self, #selector(toggleMute))
@@ -131,6 +134,9 @@ final class QuickMenu: NSViewController {
         backlight.slider.target = self
         backlight.slider.action = #selector(setBacklight)
         backlight.slider.isContinuous = false
+        combined.slider.target = self
+        combined.slider.action = #selector(setCombined)
+        combined.slider.isContinuous = false
         dimmer.slider.target = self
         dimmer.slider.action = #selector(setDimming)
         lightIssue.textColor = .systemOrange
@@ -145,7 +151,7 @@ final class QuickMenu: NSViewController {
         saved.pullsDown = true
         saved.widthAnchor.constraint(equalToConstant: MenuControls.width).isActive = true
         append(MenuControls.row(MenuControls.label("显示器"), screens),
-               backlight.row, lightIssue, dimmer.row, MenuControls.separator(),
+               backlight.row, combined.row, lightIssue, dimmer.row, MenuControls.separator(),
                scale, scaleLabels,
                MenuControls.row(MenuControls.label("分辨率"), scales, star),
                MenuControls.row(MenuControls.label("刷新率"), rates), saved, MenuControls.separator())
@@ -180,12 +186,16 @@ final class QuickMenu: NSViewController {
             self?.fit()
         }.store(in: &subscriptions)
         color.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
-            if let self, let screen = self.screen { self.dimmer.display(self.color.brightness(for: screen.id)) }
+            if let self, let screen = self.screen {
+                self.dimmer.display(self.color.brightness(for: screen.id))
+                self.updateCombined()
+            }
         }.store(in: &subscriptions)
     }
 
     private func show(_ display: DisplayInfo) {
         screen = display
+        options = BrightnessOptions.load(display.uuid, apple: AppleBacklight.accepts(display.id))
         screens.selectItem(at: screens.indexOfItem(withRepresentedObject: display.uuid))
         dimmer.display(color.brightness(for: display.id))
         steps = display.scaleSteps
@@ -261,12 +271,29 @@ final class QuickMenu: NSViewController {
     private func readBrightness() {
         guard let screen else { return }
         readTask?.cancel()
+        sample = nil
+        combined.row.isHidden = true
         backlight.display(nil, missing: "正在读取…")
         readTask = Task { [weak self] in
-            let level = try? await DisplayHardware.brightness(for: screen.id)
+            let sample = try? await DisplayHardware.backlight(for: screen.id)
             guard !Task.isCancelled, let self, self.screen?.uuid == screen.uuid else { return }
-            self.backlight.display(level, missing: "设备未返回亮度")
+            self.sample = sample
+            self.backlight.display(sample?.level, missing: "设备未返回亮度")
+            self.updateCombined()
             self.fit()
+        }
+    }
+
+    private func updateCombined() {
+        guard let screen, let options, options.enabled, let sample else {
+            combined.row.isHidden = true
+            return
+        }
+        combined.row.isHidden = false
+        if let position = sample.position(on: options.mapping, software: color.brightness(for: screen.id)) {
+            combined.display(position)
+        } else {
+            combined.showManualLevel(at: options.mapping.switchover, description: "移动滑块同步两路亮度")
         }
     }
 
@@ -288,15 +315,28 @@ final class QuickMenu: NSViewController {
         fit()
     }
 
-    @objc private func setBacklight() {
+    @objc private func setBacklight() { saveBrightness(backlight, combinedOptions: nil) }
+
+    @objc private func setCombined() {
+        guard let options, options.enabled else { return }
+        saveBrightness(combined, combinedOptions: options)
+    }
+
+    private func saveBrightness(_ control: MenuLevel, combinedOptions: BrightnessOptions?) {
         guard let display = target else { return }
-        let level = backlight.slider.doubleValue
+        let level = control.slider.doubleValue
         lightIssue.isHidden = true
-        backlight.display(level, writable: false)
+        backlight.slider.isEnabled = false
+        combined.slider.isEnabled = false
+        control.display(level, writable: false)
         Task { [weak self, workspace] in
             do {
                 guard DisplayCatalog.identity(display.id) == display.uuid else { throw HardwareError.noDevice }
-                try await workspace.setLevel(level, feature: .brightness, on: display.id)
+                if let combinedOptions {
+                    try await workspace.setCombined(level, on: display, options: combinedOptions)
+                } else {
+                    try await workspace.setLevel(level, feature: .brightness, on: display.id)
+                }
             } catch {
                 guard let self, self.screen?.uuid == display.uuid else { return }
                 self.lightIssue.stringValue = error.localizedDescription
@@ -334,7 +374,7 @@ final class QuickMenu: NSViewController {
     }
     @objc private func toggleMute() { audio.toggleMute() }
     @objc private func changeVolume() { audio.setVolume(volume.slider.doubleValue) }
-    @objc private func resetDimming() { color.restoreAll() }
+    @objc private func resetDimming() { workspace.restoreBrightness() }
     @objc private func tools() { workspace.show(.tools) }
     @objc private func power() { workspace.show(.battery) }
     @objc private func tiling() { workspace.show(.tiling) }

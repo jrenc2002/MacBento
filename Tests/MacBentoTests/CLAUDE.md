@@ -14,13 +14,13 @@
 - CaptureTests.swift 验证截图参数和遮罩恢复。覆盖取消、异常、无声录屏、延时、选区和同名保护。
 
 - DisplayModeTests.swift 验证分辨率分组、当前项保留、横竖比例、尺寸搜索与收藏组合筛选。
-- MenuTests.swift 验证菜单启动与四类后台配置、旧空集合、手动虚拟屏、工具搜索和合盖选屏。用离屏 AppKit 控件核对断开、对齐、手动音量和缺测状态。
+- MenuTests.swift 验证菜单启动与四类后台配置、旧空集合、手动虚拟屏、工具搜索和合盖选屏。离屏核对断开、对齐、手动亮度与音量和缺测状态。
 - GroupTests.swift 验证组成员、调节来源、连接条件、旧版迁移及界面尺寸匹配。
 
 - StreamingTests.swift 验证窗口组、选区与像素映射、浮窗恢复、色表叠加和滤镜旁路。
 
 - HardwareTests.swift 验证自动亮度、尼特读数、离线报错、控制报文与设备匹配。
-- CombinedBrightnessTests.swift 核对 15,015 个位置的单调性和往返换算。覆盖分屏偏好、背光量化、延迟读回、离线中止与重复写入。
+- CombinedBrightnessTests.swift 核对 15,015 个位置的单调性和往返换算。覆盖按屏存储、背光量化、延迟读回、离线中止与重复写入。
 
 - AudioTests.swift 验证声音属性与音量边界。
 - AudioDSPTests.swift 以合成波形核对频响、声道顺序、动态联动、跨块过渡、计量和并发换参。
