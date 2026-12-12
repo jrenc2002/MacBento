@@ -176,7 +176,17 @@ Layouts use the space available around the menu bar and Dock. Set gaps from 0 to
 3. Use bass and treble or a separate ten-band EQ. Adjust channel gain, width, polarity, filters, compression and noise gating. Bypass retains volume, mute and final sample limiting. Meters show digital signal levels.
 4. **Lower hardware volume first.** Stopping, quitting or losing the audio path can remove software attenuation and mute. Enable effects manually after each launch. After a format change, restore a supported stereo format and restart the session.
 
-**0.6.0 灵活缩放 / Flexible scaling in 0.6.0**
+**缩放显示单位 / Scale units**
+
+在“概览”选择显示单位。桌面比例用当前桌面宽度除以默认桌面宽度。界面放大率用原生像素宽度除以当前桌面宽度。基准不明确时按可用档位估算，显示“≈”。仅更改单位不会切换模式。
+
+同组档位达到 12 个后，概览和菜单栏的滑块一起显示百分比和分辨率。选择放大率时，越往右文字越大。档位更少时，概览只在单位旁显示百分比。键盘上的“放大文字”和“增加显示空间”保留原意。
+
+Select a unit in Overview. Desktop percentage divides the logical width by the default desktop width. Magnification divides native pixel width by logical width. If the reference is unclear, ≈ marks an estimate derived from the available modes. Changing units alone never switches modes.
+
+At 12 matching sizes or more, both sliders show percentages and resolution. With magnification selected, moving right enlarges text. With fewer steps the percentage appears only next to the unit in Overview. Larger Text and More Space keys keep their meanings.
+
+**灵活缩放 / Flexible scaling**
 
 1. 在侧栏选择独立显示的内建屏或直连实体屏。打开“灵活缩放”。按未旋转的面板比例生成最多 256 个桌面尺寸。可自定范围、步长和显示名称。面板宽高只用于计算尺寸。
 2. 先预览。最右列列出系统现有模式。导出只生成 XML 文件。编辑草稿不会切换分辨率。系统决定接受哪些请求。

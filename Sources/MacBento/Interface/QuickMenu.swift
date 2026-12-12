@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 提供活动屏与模式试用。复用系统通知更新的音频清单。打开时读取一次电量。
+ * [INPUT]: Workspace 提供活动屏与模式试用。ScalePresentation 提供按屏缩放方向与读数。复用音频清单并按需读电量。
  * [OUTPUT]: QuickMenu 根据实测背光和软件亮度显示组合滑块。按需打开工具页。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -35,8 +35,9 @@ final class QuickMenu: NSViewController {
     private lazy var saved = MenuControls.picker("收藏的模式", target: self, action: #selector(selectFavorite))
     private let scale = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)
     private let size = MenuControls.label("", small: true)
-    private lazy var scaleLabels = MenuControls.row(MenuControls.label("文字更大", small: true), size,
-                                                    MenuControls.label("空间更多", small: true))
+    private let leading = MenuControls.label("", small: true)
+    private let trailing = MenuControls.label("", small: true)
+    private lazy var scaleLabels = MenuControls.row(leading, size, trailing)
     private let trialStatus = MenuControls.label("")
     private lazy var keep = NSButton(title: "保留", target: self, action: #selector(confirm))
     private lazy var cancel = NSButton(title: "还原", target: self, action: #selector(revert))
@@ -198,15 +199,19 @@ final class QuickMenu: NSViewController {
         options = BrightnessOptions.load(display.uuid, apple: AppleBacklight.accepts(display.id))
         screens.selectItem(at: screens.indexOfItem(withRepresentedObject: display.uuid))
         dimmer.display(color.brightness(for: display.id))
-        steps = display.scaleSteps
+        let presentation = ScalePresentation(display, unit: .load(display.uuid))
+        steps = presentation.modes
         scale.isHidden = steps.count < 2
         scaleLabels.isHidden = scale.isHidden
         scale.maxValue = Double(max(1, steps.count - 1))
-        scale.numberOfTickMarks = steps.count
-        scale.allowsTickMarkValuesOnly = steps.count > 1
+        // 密集模式不绘制挤在一起的刻度，松手时仍取最近的真实档位。
+        scale.numberOfTickMarks = steps.count <= 24 ? steps.count : 0
+        scale.allowsTickMarkValuesOnly = scale.numberOfTickMarks > 1
         scale.integerValue = steps.firstIndex(of: display.current) ?? 0
-        size.stringValue = display.current.size
-        scale.setAccessibilityValue(display.current.title)
+        leading.stringValue = presentation.leading
+        trailing.stringValue = presentation.trailing
+        size.stringValue = presentation.label(display.current)
+        scale.setAccessibilityValue(size.stringValue)
         func fill(_ picker: NSPopUpButton, _ modes: [DisplayMode], _ title: (DisplayMode) -> String) {
             picker.removeAllItems()
             for mode in modes { picker.menu?.addItem(withTitle: title(mode), action: nil, keyEquivalent: "") }
@@ -352,7 +357,7 @@ final class QuickMenu: NSViewController {
         if let target { workspace.dim(target, to: dimmer.slider.doubleValue) }
     }
 
-    @objc private func changeScale() { preview(steps, index: scale.integerValue) }
+    @objc private func changeScale() { preview(steps, index: Int(scale.doubleValue.rounded())) }
     @objc private func selectScale() { preview(screen?.choices ?? [], index: scales.indexOfSelectedItem) }
     @objc private func selectRate() { preview(screen?.rates ?? [], index: rates.indexOfSelectedItem) }
     @objc private func selectFavorite() { preview(favorites, index: saved.indexOfSelectedItem - 1) }

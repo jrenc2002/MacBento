@@ -1,6 +1,6 @@
 /**
- * [INPUT]: DisplayInfo 提供可用模式，Workspace 保存收藏并发起试用，ModeBrowser 浏览完整模式。
- * [OUTPUT]: ScaleControls 提供缩放、精确选择、筛选入口和收藏。Dimmer 提供分组软件调光。
+ * [INPUT]: DisplayInfo 提供可用模式。ScalePresentation 计算档位和比例。Workspace 保存收藏并发起试用。
+ * [OUTPUT]: ScaleControls 按设备保存显示单位，提供比例说明、精确选择、筛选和收藏。Dimmer 提供分组软件调光。
  * [POS]: 详情页与菜单共享模式列表和试用计时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,19 +26,40 @@ struct Dimmer: View {
 struct ScaleControls: View {
     @EnvironmentObject var workspace: Workspace
     @State private var browsing = false
+    @AppStorage private var unit: ScaleUnit
     let screen: DisplayInfo
+
+    init(screen: DisplayInfo) {
+        self.screen = screen
+        _unit = AppStorage(wrappedValue: .dimensions, ScaleUnit.key(screen.uuid))
+    }
 
     var body: some View {
         let favorites = workspace.favorites[screen.uuid] ?? []
         let saved = screen.modes.filter { favorites.contains($0.id) }
         let choices = screen.choices
         let selection = Binding(get: { screen.current }, set: { workspace.trial.preview($0, on: screen) })
-        let steps = screen.scaleSteps
+        let scale = ScalePresentation(screen, unit: unit)
+        let steps = scale.modes
         if steps.count > 1 {
+            HStack {
+                Picker("显示单位", selection: $unit) {
+                    ForEach(ScaleUnit.allCases, id: \.self) { Text($0.title).tag($0) }
+                }.fixedSize()
+                Spacer()
+                if let value = scale.percentage(screen.current) {
+                    Text(value).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
             VStack(spacing: 8) {
                 ScaleStrip(modes: steps, selection: selection)
-                ScaleSlider(modes: steps, selection: selection)
-                    .id(screen.current.id)
+                ScaleSlider(scale: scale, selection: selection)
+                    .id(screen.current.id + unit.rawValue)
+                if unit != .dimensions, scale.reference > 0 {
+                    Text(explanation(scale))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }.padding(.vertical, 5)
         }
         HStack {
@@ -68,10 +89,18 @@ struct ScaleControls: View {
             } label: { Label("收藏的模式", systemImage: "star") }
         }
     }
+
+    private func explanation(_ scale: ScalePresentation) -> String {
+        let basis = scale.estimated ? "可用档位估算" : (unit == .desktop ? "默认桌面" : "原生面板")
+        let direction = unit == .desktop ? "比例越大，空间越多。" : "放大率越高，文字越大。"
+        let detail = scale.showsPercentage ? "" : " 少于 12 档，滑块仍显示分辨率。"
+        return "100% 依据\(basis)宽度 \(scale.reference)。\(direction)\(detail)"
+    }
 }
 
 private struct ScaleSlider: View {
-    let modes: [DisplayMode]
+    let scale: ScalePresentation
+    private var modes: [DisplayMode] { scale.modes }
     @Binding var selection: DisplayMode
     @State private var draft: DisplayMode?
 
@@ -90,13 +119,13 @@ private struct ScaleSlider: View {
                 if modes.contains(requested) { selection = requested }
             }
             .accessibilityLabel("显示缩放")
-            .accessibilityValue(shown.title)
+            .accessibilityValue(scale.label(shown))
             HStack {
-                Text("文字更大")
+                Text(scale.leading)
                 Spacer()
-                Text(shown.size).monospacedDigit().foregroundStyle(draft == nil ? Color.secondary : Color.accentColor)
+                Text(scale.label(shown)).monospacedDigit().foregroundStyle(draft == nil ? Color.secondary : Color.accentColor)
                 Spacer()
-                Text("空间更多")
+                Text(scale.trailing)
             }.font(.caption).foregroundStyle(.secondary)
         }
     }

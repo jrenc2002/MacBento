@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 当前桌面和 CoreGraphics 在线状态、完整模式列表。
- * [OUTPUT]: DisplayInfo 按需生成带选项的连接快照，DisplayCatalog 负责按设备身份重新定位模式。
+ * [OUTPUT]: DisplayInfo 按需生成模式与缩放基准快照。DisplayCatalog 在同一轮读取中合并模式和原生、默认标志。
  * [POS]: 隔离易变的显示编号。收藏用系统 UUID 保存，切换前再次核对身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,9 +13,10 @@ struct DisplayInfo: Identifiable, Codable {
     let current: DisplayMode
     let modes: [DisplayMode]
     let choices: [DisplayMode]
+    let scaleReference: ScaleReference?
 
     init(id: CGDirectDisplayID, uuid: String, name: String, builtIn: Bool, primary: Bool,
-         current: DisplayMode, modes: [DisplayMode]) {
+         current: DisplayMode, modes: [DisplayMode], scaleReference: ScaleReference? = nil) {
         self.id = id
         self.uuid = uuid
         self.name = name
@@ -23,6 +24,7 @@ struct DisplayInfo: Identifiable, Codable {
         self.primary = primary
         self.current = current
         self.modes = modes
+        self.scaleReference = scaleReference
         self.choices = DisplayMode.choices(modes, near: current)
     }
 
@@ -58,13 +60,18 @@ enum DisplayCatalog {
             guard let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID,
                   let uuid = identity(id), let native = CGDisplayCopyDisplayMode(id) else { return nil }
             let current = DisplayMode(native)
-            let modes = includeModes ? Set(available(id).map(DisplayMode.init) + [current]).sorted {
+            var reference = ScaleReference()
+            let modes = includeModes ? Set(available(id).map { source in
+                let mode = DisplayMode(source)
+                reference.record(mode, flags: source.ioFlags)
+                return mode
+            } + [current]).sorted {
                 ($0.width, $0.height, $0.pixelWidth, $0.pixelHeight, $0.milliHz) <
                 ($1.width, $1.height, $1.pixelWidth, $1.pixelHeight, $1.milliHz)
             } : [current]
             return DisplayInfo(id: id, uuid: uuid, name: screen.localizedName,
                                builtIn: CGDisplayIsBuiltin(id) != 0, primary: id == CGMainDisplayID(),
-                               current: current, modes: modes)
+                               current: current, modes: modes, scaleReference: includeModes ? reference : nil)
         }
     }
 }
