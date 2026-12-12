@@ -6,6 +6,7 @@ Swift 5.9 + SwiftUI + AppKit + CoreGraphics
 Sources/ - 应用实现与系统桥接，按显示能力分区。
 Tests/ - 独立验证显示模式、配置和硬件协议。
 Packaging/ - 绘制应用图标，组装并验证 macOS 程序包。
+Benchmarks/ - 同步采样两个主进程的 CPU、内存、唤醒和磁盘读写。
 </directory>
 <config>
 Package.swift - 定义应用、虚拟屏桥接和单元测试三个构建目标。
