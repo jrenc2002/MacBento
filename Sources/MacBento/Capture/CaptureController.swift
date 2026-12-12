@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 面板与快捷键交付 CaptureAction。CapturePlan 决定目的地和命令参数。
+ * [INPUT]: 面板与快捷键交付 CaptureAction。CapturePlan 决定参数。ColorController 提供临时隐藏调光遮罩的作用域。
  * [OUTPUT]: CaptureController 维护一次任务、取消入口和最后一份已核验的文件。
  * [POS]: 应用只交给系统截屏工具执行。隐藏主窗口后再开始，结束或取消时释放临时菜单并恢复窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -14,6 +14,9 @@ final class CaptureController: NSObject, ObservableObject {
 
     @Published var clipboard = UserDefaults.standard.bool(forKey: "capture.clipboard") {
         didSet { UserDefaults.standard.set(clipboard, forKey: "capture.clipboard") }
+    }
+    @Published var hideShades = UserDefaults.standard.bool(forKey: "capture.hideShades") {
+        didSet { UserDefaults.standard.set(hideShades, forKey: "capture.hideShades") }
     }
     @Published var delay = UserDefaults.standard.integer(forKey: "capture.delay") {
         didSet { UserDefaults.standard.set(delay, forKey: "capture.delay") }
@@ -39,7 +42,7 @@ final class CaptureController: NSObject, ObservableObject {
             if action == next { stop() }
             return
         }
-        let plan = CapturePlan(next, delay: delay, clipboard: clipboard)
+        let plan = CapturePlan(next, delay: delay, clipboard: clipboard, hideShades: hideShades)
         action = next
         saved = nil
         message = nil
@@ -99,11 +102,17 @@ final class CaptureController: NSObject, ObservableObject {
                 }
                 removeStatus()
             }
-            // 给窗口服务器一帧以上的时间移除菜单、选框和主窗口。
-            try await Task.sleep(for: .milliseconds(200))
+            try Task.checkCancellation()
             let file = try output(for: plan)
             let arguments = try plan.arguments(file: file, area: area)
-            let code = try await launch(arguments, record: plan.action.recording)
+            let code: Int32
+            if plan.hideShades {
+                code = try await ColorController.shared.withHiddenShades {
+                    try await launch(arguments, record: false)
+                }
+            } else {
+                code = try await launch(arguments, record: plan.action.recording)
+            }
             if let file, let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 {
                 saved = file
                 message = code == 0 ? "已保存" : "采集意外结束。请检查文件是否完整。"
@@ -136,6 +145,8 @@ final class CaptureController: NSObject, ObservableObject {
 
     // MARK: - 独立进程只接收系统工具所需环境。保留输入管道，避免录屏启动即读到文件末尾。
     private func launch(_ arguments: [String], record: Bool) async throws -> Int32 {
+        // 等待菜单、选框、主窗口及可选的调光遮罩退出画面。
+        try await Task.sleep(for: .milliseconds(200))
         try Task.checkCancellation()
         let child = Process()
         child.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")

@@ -95,6 +95,10 @@ System CPU spans all cores. A process using one full core reads 100%. System mem
 
 **截屏和录屏 / Screenshots and recordings**
 
+“截屏时暂时隐藏软件调光遮罩”默认关闭。开启后，MacBento 直接截取主屏、选区或窗口时，已调暗的屏幕会在倒计时结束后暂时变亮。截屏结束、失败或取消后，按最新亮度恢复。录屏和系统工具栏不受此开关影响。
+
+Hide software dimming overlays during screenshots is off by default. For direct MacBento screenshots of the main display, an area or a window, dimmed screens temporarily brighten after the countdown. The latest dimming levels return on completion, failure or cancellation. Recordings and the system Screenshot toolbar are unaffected.
+
 打开页面不会开始采集。可选 3、5 或 10 秒倒计时。截屏保存到“图片/MacBento”或剪贴板。无声视频保存到“影片/MacBento”。录制选区时，在同一屏幕上拖动，松开鼠标确认。按 Esc 取消选区。音频等其他选项请用[系统截屏工具栏](https://support.apple.com/en-us/102618)。系统可要求屏幕录制权限。
 
 Capture starts only on request. Optional delays are 3, 5 or 10 seconds. PNG screenshots go to `~/Pictures/MacBento` or the clipboard. Silent MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to confirm a recording area. Press Esc to cancel selection. For audio options, use the [system capture toolbar](https://support.apple.com/en-us/102618). macOS may request Screen Recording access.

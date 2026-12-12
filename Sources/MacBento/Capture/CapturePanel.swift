@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CaptureController 提供任务、目的地、延时和已核验的输出。共用工具页的玻璃背景。
- * [OUTPUT]: CapturePanel 提供三种截屏和两种无声录屏，并可单独打开系统截屏工具栏。
+ * [OUTPUT]: CapturePanel 为三种直接截屏提供临时隐藏调光遮罩的开关。无声录屏和系统工具栏独立运行。
  * [POS]: 工具页只表达用户意图。打开页面不会启动采集或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,11 @@ struct CapturePanel: View {
                     .groupToolGlass()
                     hint(capture.clipboard ? "直接拷贝到剪贴板。按 Esc 取消选区或窗口截屏。"
                                           : "PNG 保存到“图片/MacBento”。按 Esc 取消选区或窗口截屏。")
+                    Toggle("截屏时暂时隐藏软件调光遮罩", isOn: $capture.hideShades)
+                        .disabled(capture.action != nil)
+                    if capture.hideShades {
+                        hint("已调暗的屏幕会暂时变亮。截屏结束或取消后，按最新亮度恢复。")
+                    }
                 }
                 Divider()
                 VStack(alignment: .leading, spacing: 12) {

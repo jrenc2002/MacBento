@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 面板或快捷键提供动作、延时和截屏目的地。录屏选框给出屏幕坐标。
- * [OUTPUT]: CapturePlan 只生成参数数组。文件名含随机标识，已有文件不得交给系统覆盖。
+ * [INPUT]: 面板或快捷键提供动作、延时、截屏目的地和遮罩偏好。录屏选框给出屏幕坐标。
+ * [OUTPUT]: CapturePlan 为直接截屏选择遮罩策略并生成参数数组。已有文件不得交给系统覆盖。
  * [POS]: 截屏和录屏共用的决策层。选择区域和启动系统进程由上层负责。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -42,11 +42,14 @@ struct CapturePlan {
     let action: CaptureAction
     let delay: Int
     let clipboard: Bool
+    let hideShades: Bool
 
-    init(_ action: CaptureAction, delay: Int, clipboard: Bool) {
+    init(_ action: CaptureAction, delay: Int, clipboard: Bool, hideShades: Bool = false) {
         self.action = action
         self.delay = action != .captureToolbar && Self.delays.contains(delay) ? delay : 0
-        self.clipboard = clipboard && !action.recording && action != .captureToolbar
+        let still = !action.recording && action != .captureToolbar
+        self.clipboard = clipboard && still
+        self.hideShades = hideShades && still
     }
 
     var directory: FileManager.SearchPathDirectory? {

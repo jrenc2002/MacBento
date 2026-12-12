@@ -1,12 +1,28 @@
 /**
  * [INPUT]: DisplayCatalog 核实在线状态。AppKit 提供屏幕和窗口生命周期，ToneCurve 与 ProfileSelection 读写显示状态。
- * [OUTPUT]: ColorController.shared 共享调节状态，按屏暂停曲线且保留亮度，限时试用 ICC。
+ * [OUTPUT]: ColorController.shared 共享调节状态，按屏暂停曲线，限时试用 ICC。静态截屏时可暂时隐藏调光遮罩。
  * [POS]: Color 的主线程状态源。跨窗口保留试用计时，退出时还原未确认的配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 import ColorSync
 import Combine
+
+// MARK: - 只暂停窗口显示。截屏结束时重新读取当前遮罩，不回写旧的亮度或设备列表。
+@MainActor
+final class ShadeVisibility {
+    private(set) var hidden = false
+
+    func whileHidden<T>(refresh: () -> Void, operation: () async throws -> T) async rethrows -> T {
+        hidden = true
+        refresh()
+        defer {
+            hidden = false
+            refresh()
+        }
+        return try await operation()
+    }
+}
 
 @MainActor
 final class ColorController: ObservableObject {
@@ -28,6 +44,7 @@ final class ColorController: ObservableObject {
     private var preview: (uuid: CFUUID, original: ProfileSelection, candidate: ProfileSelection)?
     private var timer: Task<Void, Never>?
     private var screenChanges: AnyCancellable?
+    private let shades = ShadeVisibility()
 
     private init() {
         screenChanges = NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
@@ -47,6 +64,22 @@ final class ColorController: ObservableObject {
         return 0.9 * (1 - min(1, max(0, brightness)))
     }
 
+    func withHiddenShades<T>(_ capture: () async throws -> T) async rethrows -> T {
+        try await shades.whileHidden(refresh: {
+            for session in sessions.values {
+                if let shade = session.shade { updateVisibility(of: shade) }
+            }
+        }, operation: capture)
+    }
+
+    private func updateVisibility(of shade: NSPanel) {
+        if shades.hidden {
+            if shade.isVisible { shade.orderOut(nil) }
+        } else if !shade.isVisible {
+            shade.orderFrontRegardless()
+        }
+    }
+
     func setBrightness(_ value: Double, for id: CGDirectDisplayID) {
         guard value.isFinite else { return }
         var session = session(for: id)
@@ -61,7 +94,7 @@ final class ColorController: ObservableObject {
             }
             let shade = session.shade ?? makeShade(for: screen)
             shade.alphaValue = Self.shadeOpacity(brightness)
-            if !shade.isVisible { shade.orderFrontRegardless() }
+            updateVisibility(of: shade)
             session.shade = shade
         }
         session.brightness = brightness

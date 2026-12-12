@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 合成桌面、模拟选区、带空格的临时路径和固定时刻。
- * [OUTPUT]: 核对截屏目的地、录屏边界、命令参数、倒计时和同名保护。
- * [POS]: 仅测试 CapturePlan。不会调用系统截屏工具、读取桌面或写剪贴板。
+ * [INPUT]: 合成桌面、内存调光状态、模拟选区、带空格的临时路径和固定时刻。
+ * [OUTPUT]: 核对遮罩隐藏范围与恢复时机、截屏目的地、录屏边界、命令参数、倒计时和同名保护。
+ * [POS]: 离线验证 CapturePlan 和调光遮罩生命周期。不打开窗口、读取桌面或写剪贴板。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
@@ -10,6 +10,54 @@ import XCTest
 final class CaptureTests: XCTestCase {
     let png = URL(fileURLWithPath: "/tmp/空 格 $() ; 截图.png")
     let mov = URL(fileURLWithPath: "/tmp/录 屏.mov")
+
+    func testHideShadesRequiresOptInAndStillCapture() {
+        let stills: [CaptureAction] = [.captureScreen, .captureArea, .captureWindow]
+        for action in CaptureAction.allCases {
+            for copy in [true, false] {
+                let standard = CapturePlan(action, delay: 0, clipboard: copy)
+                XCTAssertFalse(standard.hideShades)
+                let optedIn = CapturePlan(action, delay: 5, clipboard: copy, hideShades: true)
+                XCTAssertEqual(optedIn.hideShades, stills.contains(action))
+            }
+        }
+    }
+
+    @MainActor func testShadeRestoreUsesCurrentScreensAndLatestBrightness() async {
+        let shades = ShadeVisibility()
+        var levels = [1: 0.6, 2: 0.7, 3: 0.5]
+        var visible = levels
+        let refresh = { visible = shades.hidden ? [:] : levels.filter { $0.value < 1 } }
+        await shades.whileHidden(refresh: refresh) {
+            XCTAssertTrue(visible.isEmpty)
+            XCTAssertEqual(levels[1], 0.6)
+            levels[1] = 0.3
+            levels[2] = 1
+            levels[3] = nil
+            levels[4] = 0.2
+            refresh()
+            XCTAssertTrue(visible.isEmpty)
+        }
+        XCTAssertFalse(shades.hidden)
+        XCTAssertEqual(visible, [1: 0.3, 4: 0.2])
+    }
+
+    @MainActor func testShadeRestoreAfterLaunchFailureAndCancellation() async {
+        for error: Error in [CaptureError.unavailable, CancellationError()] {
+            let shades = ShadeVisibility()
+            var events = [Bool]()
+            do {
+                try await shades.whileHidden(refresh: { events.append(shades.hidden) }) {
+                    XCTAssertTrue(shades.hidden)
+                    throw error
+                }
+                XCTFail("未传播启动错误或取消")
+            } catch {
+                XCTAssertFalse(shades.hidden)
+                XCTAssertEqual(events, [true, false])
+            }
+        }
+    }
 
     func testScreenshotTargetsAndArguments() throws {
         for (action, flags): (CaptureAction, [String]) in [

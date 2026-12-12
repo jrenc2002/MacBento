@@ -11,7 +11,7 @@
 - SystemMeterTests.swift 验证 CPU 回绕、内存页口径、多网卡速率、接口筛选和重置。
 - ActivitySessionTests.swift 用内存采样器验证按需启动、暂停、隐藏释放、历史长度与进程排序。
 - TextScanTests.swift 使用内存合成图验证方向、下采样、中英文识别、无效输入及取消。
-- CaptureTests.swift 验证截图参数、录屏不请求声音、延时、选区坐标和同名保护。
+- CaptureTests.swift 验证截图参数和遮罩恢复。覆盖取消、异常、无声录屏、延时、选区和同名保护。
 
 - DisplayModeTests.swift 验证分辨率分组、当前项保留、横竖比例、尺寸搜索与收藏组合筛选。
 - MenuTests.swift 验证菜单启动与四类后台配置、旧空集合、手动虚拟屏、工具搜索和合盖选屏。用离屏 AppKit 控件核对断开、对齐、手动音量和缺测状态。
