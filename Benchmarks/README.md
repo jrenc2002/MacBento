@@ -63,6 +63,48 @@ swift Benchmarks/resolution.swift
 
 Both executables receive `get -resolution`. The order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the current logical resolution. These times apply only to this command.
 
+## MacBento 0.5.0 本机样本 / Local measurements
+
+2026-12-12 · Apple M4 · macOS 27.0 · MacBento 0.5.0 universal Release (3cae131) · BetterDisplay 5.3.3
+
+### 启用模拟合盖 / With hinge monitoring enabled
+
+一台独立外接屏在线。桌面为 1920 × 1080，渲染 3840 × 2160，60 Hz。MacBento 开启模拟合盖，铰链读数为 0°。曾打开首页与内建屏页。关闭控制窗口后采样三轮，每轮 20 秒。两份旧版应用仍在后台，未计入本表。两款被测应用的运行时长和配置不同。表中列出三轮的中位数和范围。
+
+One external display at 1920 × 1080, rendered at 3840 × 2160 and 60 Hz. MacBento monitored a closed lid at 0°. After visiting All Tools and the internal display page, the control window was closed. Three rounds of 20 seconds each followed. Two older builds ran separately and were excluded. App settings and session ages differed. Values show medians and ranges across rounds.
+
+每轮首尾，两款应用的窗口数都为零。
+
+Both applications reported zero windows at every round boundary.
+
+| 指标 / Metric | MacBento | BetterDisplay |
+|---|---:|---:|
+| 平均 CPU / Mean CPU (%) | 0.137 (0.102–0.229) | 0.394 (0.318–0.604) |
+| 平均驻留内存 / Mean RSS (MiB) | 25.564 (24.007–27.001) | 26.639 (25.009–26.943) |
+| 采样峰值 / Max sampled RSS (MiB) | 27.781 (25.781–29.953) | 29.656 (27.391–33.625) |
+| 平均内存占用 / Mean physical footprint (MiB) | 51.726 (51.722–51.735) | 114.783 (114.755–114.797) |
+| 采样峰值 / Max sampled footprint (MiB) | 51.735 (51.735–51.751) | 114.814 (114.767–114.861) |
+| 中断唤醒 / Interrupt wakeups (1/s) | 1.350 (1.300–1.500) | 2.350 (2.150–2.500) |
+| 处理器退出空闲 / Package idle wakeups (1/s) | 0.150 (0.050–0.250) | 0.150 (0.150–0.450) |
+| 磁盘读取 / Disk read (MiB) | 0.078 (0.000–0.461) | 0.734 (0.141–1.781) |
+| 磁盘写入 / Disk written (MiB) | 0 | 0 |
+
+### 分辨率查询 / Resolution query
+
+每轮每款应用执行 20 次计时查询。输出均为 1920x1080。命令行耗时不含实际切换模式的时间。
+
+Each round includes 20 timed calls per app, all returning 1920x1080. These timings exclude display changes.
+
+| 轮次 / Round | MacBento 中位数 / Median (ms) | P95 (ms) | BetterDisplay 中位数 / Median (ms) | P95 (ms) |
+|---|---:|---:|---:|
+| 1 | 22.40 | 24.18 | 65.87 | 76.53 |
+| 2 | 25.64 | 32.31 | 72.37 | 107.60 |
+| 3 | 29.56 | 45.12 | 81.72 | 126.90 |
+
+在这三轮里，MacBento 的平均 CPU 与系统记账内存中位数较低。处理器退出空闲与磁盘写入的中位数相同。第一轮 MacBento 的驻留内存略高。尚未对比持续串流、长时运行或实际耗电。
+
+MacBento had lower median CPU usage and physical footprint across the three rounds. Median package idle wakeups and disk writes tied. MacBento's RSS was slightly higher in the first round. Continuous streaming, long sessions and energy consumption remain unmeasured.
+
 ## 0.4.0 本机样本 / Local measurements
 
 2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.4.0 universal Release (`1b422e4` app code) · BetterDisplay 5.3.3
