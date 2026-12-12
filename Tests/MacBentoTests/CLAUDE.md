@@ -9,6 +9,7 @@
 - QuickCalculationTests.swift 覆盖十进制精度、优先级、负数、全角、百分号、日期歧义和超限输入。
 - ContrastTests.swift 验证相对亮度、两色交换、最近两色与四项门槛，临界值不先舍入。
 - PixelTests.swift 验证 HEX、RGB、HSL 换算、异常输入、八位量化及最近颜色去重。
+- PowerDetailTests.swift 验证容量来源、比例、带符号电流、功率方向及读数冲突时的缺测提示。
 - PowerTests.swift 验证内建电池筛选、容量换算、充放电估时与缺测显示。
 - ProcessMeterTests.swift 验证多核百分比、进程编号复用、缺测和消失后的记录释放。
 - SystemMeterTests.swift 验证 CPU 回绕、内存页口径、多网卡速率、接口筛选和重置。

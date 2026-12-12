@@ -1,12 +1,11 @@
 /**
- * [INPUT]: IOKit.ps 提供电源快照和内建电池字段。详情页可另读电池驱动记录的循环次数。
+ * [INPUT]: IOKit.ps 提供系统电源快照和内建电池字段。驱动详情由 BatteryDetail 单独读取。
  * [OUTPUT]: BatterySnapshot.current 给菜单和详情页提供同一刻的电量、充电状态、估时和健康状态。
  * [POS]: Power 只读边界。排除外接电源设备。区分没有电池、读取失败和单项缺测。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import IOKit.ps
-import IOKit.pwr_mgt
 
 struct BatterySnapshot: Equatable {
     enum Status: String {
@@ -74,7 +73,7 @@ struct BatterySnapshot: Equatable {
         health = Self.healthDescription(battery)
     }
 
-    private static func integer(_ value: Any?) -> Int? {
+    static func integer(_ value: Any?) -> Int? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         return number as? Int
     }
@@ -102,7 +101,7 @@ struct BatterySnapshot: Equatable {
         }
     }
 
-    // MARK: - 菜单只读电源快照。驱动循环次数按需读取，不保留设备对象。
+    // MARK: - 菜单、快捷指令和系统通知只读电源快照。
     @MainActor static var current: Self {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let devices = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else {
@@ -115,16 +114,5 @@ struct BatterySnapshot: Equatable {
             $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType
         }) { return Self(sources: nil) }
         return Self(sources: sources)
-    }
-
-    @MainActor func readCycleCount() -> Int? {
-        guard hasBattery else { return nil }
-        let battery = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
-        guard battery != IO_OBJECT_NULL else { return nil }
-        defer { IOObjectRelease(battery) }
-        let key = kIOPMPSCycleCountKey as CFString
-        let value = IORegistryEntryCreateCFProperty(battery, key, nil, 0)?.takeRetainedValue()
-        guard let count = Self.integer(value), count >= 0 else { return nil }
-        return count
     }
 }

@@ -121,6 +121,12 @@ Only uniquely identified current desktops are listed. A disconnected or ambiguou
 
 Type `(12.5 + 3.5) × 4` or `200 × 15%` on the home page or in the launcher. Press Return or click 复制结果 to copy plain text. A percent sign divides the preceding value by 100. Date-like text stays in search unless prefixed with `=`. Input accepts full-width symbols, up to 256 Unicode scalars, 16 nested parentheses and 38 digits per number. Calculations run locally without a history.
 
+**电池容量与功率 / Battery capacity and power**
+
+“电池状态”在打开和手动刷新时读取剩余、满充与设计容量。满充与设计容量的比值独立于系统报告的健康状况。电池端功率按电压与电流估算。电流与供电状态冲突时不估算。适配器标称功率单独显示。
+
+Battery reads remaining, full and design capacity when opened or refreshed manually. The full-to-design capacity ratio is separate from system health. Battery power is estimated from voltage and current only when the current agrees with the power state. The adapter rating appears separately.
+
 **按需启动与活动监控 / On-demand launch and Activity**
 
 在“快捷键与启动”启用“启动时只显示菜单栏图标”。启用布局保护、自动连接虚拟屏或全局快捷键时，应用在启动时加载桌面和窗口菜单。只启用模拟合盖时，应用先独立运行合盖控制器。首次打开工具时才加载显示模式和窗口菜单，保留已有的合盖状态与待恢复屏幕。只保留手动连接的虚拟屏，或删除最后一个快捷键，都不会触发后台启动。

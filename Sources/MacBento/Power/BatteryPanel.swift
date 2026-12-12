@@ -1,6 +1,6 @@
 /**
- * [INPUT]: BatterySnapshot 提供内建电池数据。IOKit 和 ProcessInfo 分发电量、节能模式和系统热状态变化。
- * [OUTPUT]: BatteryPanel 显示电量和估时，区分供电、充电与健康状态。未发布的字段保留缺测提示。
+ * [INPUT]: BatterySnapshot 和 ProcessInfo 提供系统状态。BatteryDetail 只在打开页面或手动刷新时读取。
+ * [OUTPUT]: BatteryPanel 分开系统健康状况和带时间的驱动读数。单独显示满充与设计容量之比。
  * [POS]: Power 原生详情页。仅可见时接入主循环，离开后释放事件源，不保存历史。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,7 +30,7 @@ private final class PowerEvents {
 struct BatteryPanel: View {
     @State private var events: PowerEvents?
     @State private var reading = BatterySnapshot(sources: nil)
-    @State private var cycles: Int?
+    @State private var detail: BatteryDetail?
     @State private var lowPowerMode: Bool?
     @State private var thermalState: ProcessInfo.ThermalState?
 
@@ -65,9 +65,10 @@ struct BatteryPanel: View {
 
             if reading.hasBattery {
                 Section("内建电池") {
-                    row("电池健康状况", "heart", reading.health)
-                    row("循环次数", "arrow.triangle.2.circlepath", cycles.map { "\($0) 次" })
+                    row("系统健康状况", "heart", reading.health)
+                    row("循环次数", "arrow.triangle.2.circlepath", detail?.cycles.map { "\($0) 次" })
                 }
+                if let detail { batteryDetails(detail) }
             }
 
             Section {
@@ -84,8 +85,15 @@ struct BatteryPanel: View {
             events = PowerEvents()
             refresh()
         }
-        .onDisappear { events = nil }
-        .onReceive(NotificationCenter.default.publisher(for: PowerEvents.changed)) { _ in refresh() }
+        .onDisappear {
+            events = nil
+            detail = nil
+        }
+        .onReceive(NotificationCenter.default.publisher(for: PowerEvents.changed)) { _ in
+            guard events != nil else { return }
+            reading = .current
+            if !reading.hasBattery { detail = nil }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             if events != nil { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
         }
@@ -97,9 +105,41 @@ struct BatteryPanel: View {
     private func refresh() {
         guard events != nil else { return }
         reading = .current
-        cycles = reading.readCycleCount()
+        detail = BatteryDetail.read(for: reading)
         lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         thermalState = ProcessInfo.processInfo.thermalState
+    }
+
+    // MARK: - 状态随系统通知更新。容量与功率保留读取时间，避免将旧估算当成实时负载。
+    private func batteryDetails(_ detail: BatteryDetail) -> some View {
+        Section {
+            row("剩余容量", "battery.50percent", detail.remainingMAh.map { "\($0) mAh" })
+            row("满充容量", "battery.100percent", detail.fullMAh.map { "\($0) mAh" })
+            row("设计容量", "ruler", detail.designMAh.map { "\($0) mAh" })
+            row("满充占设计容量", "percent", detail.designRatio.map {
+                $0.formatted(.percent.precision(.fractionLength(1)))
+            })
+            row("电池电压", "bolt", detail.millivolts.map {
+                (Double($0) / 1000).formatted(.number.precision(.fractionLength(3))) + " V"
+            })
+            row("电池电流", "waveform.path.ecg", detail.milliamps.map { "\($0) mA" })
+            row("电池功率估算", "bolt.circle", powerLabel(detail))
+            row("适配器标称功率", "powerplug", detail.adapterWatts.map { "\($0) W" })
+        } header: {
+            HStack {
+                Text("容量与功率")
+                Spacer()
+                Text("读取于 \(detail.sampledAt.formatted(date: .omitted, time: .standard))")
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+        } footer: {
+            Text("容量比例由驱动读数计算。系统另行评估电池健康状况。点击上方刷新按钮更新读数。")
+        }
+    }
+
+    private func powerLabel(_ detail: BatteryDetail) -> String? {
+        guard let watts = detail.estimatedWatts, let flow = detail.flow else { return nil }
+        return flow.rawValue + "  " + watts.formatted(.number.precision(.fractionLength(2))) + " W"
     }
 
     private var thermalLabel: String? {
@@ -121,9 +161,9 @@ struct BatteryPanel: View {
     }
 
     @ViewBuilder private var refreshButton: some View {
-        let button = Button("刷新电量", systemImage: "arrow.clockwise", action: refresh)
+        let button = Button("刷新电池读数", systemImage: "arrow.clockwise", action: refresh)
             .labelStyle(.iconOnly)
-            .help("刷新电量")
+            .help("刷新电池读数")
             .controlSize(.large)
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
