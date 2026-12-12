@@ -5,15 +5,18 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
+import CoreGraphics
 
 enum CommandAction: Equatable {
-    case help, server
+    case help, server, resolution
     case read(DisplayQuery, String?)
     case write(String, DDCFeature, UInt16)
 
     init?(_ args: [String]) {
         if args == ["--help"] || args == ["--cli", "--help"] || args == ["--cli"] {
             self = .help
+        } else if args == ["--cli", "resolution"] || args == ["get", "-resolution"] {
+            self = .resolution
         } else if args == ["--mcp"] {
             self = .server
         } else if args.first == "--cli", args.count >= 2, let query = DisplayQuery(rawValue: args[1]),
@@ -41,6 +44,7 @@ enum CommandAction: Equatable {
 enum DisplayCommand {
     static let help = """
     OpenBetterDisplay — 用法 / Usage
+      --cli resolution                            主屏逻辑分辨率 / Main display resolution
       --cli list                                  列出显示器 / List displays
       --cli modes DISPLAY                         显示模式 / List modes
       --cli hardware DISPLAY                      硬件读数 / Read hardware controls
@@ -64,6 +68,9 @@ enum DisplayCommand {
         }
         do {
             switch action {
+            case .resolution:
+                guard let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()) else { throw HardwareError.noDevice }
+                print("\(mode.width)x\(mode.height)")
             case .help:
                 print(help)
             case .server:
@@ -72,7 +79,7 @@ enum DisplayCommand {
                 let data = try await query.read(selector)
                 print(String(decoding: data, as: UTF8.self))
             case .write(let selector, let feature, let value):
-                let screen = try DisplayQuery.resolve(selector, in: DisplayCatalog.screens())
+                let screen = try DisplayQuery.resolve(selector, in: DisplayCatalog.screens(includeModes: false))
                 guard DisplayCatalog.identity(screen.id) == screen.uuid else { throw HardwareError.noDevice }
                 if feature == .input {
                     try await DisplayHardware.selectInput(value, for: screen.id)

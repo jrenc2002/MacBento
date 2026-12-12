@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用 CoreGraphics 的逻辑尺寸、渲染尺寸和刷新率。
- * [OUTPUT]: DisplayMode 按可见属性去重，并为每个分辨率选出最接近当前刷新率的模式。
+ * [OUTPUT]: DisplayMode 按尺寸分组去重，并为每个分辨率选出最接近当前刷新率的模式。
  * [POS]: 显示器列表、快捷键和命令行共用的纯值模型，避免保存只在本次连接有效的模式编号。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,16 +24,20 @@ struct DisplayMode: Hashable, Identifiable, Codable {
     }
 
     static func choices(_ modes: [Self], near current: Self) -> [Self] {
-        let ordered = Set(modes + [current]).sorted {
-            let lhs = (abs($0.milliHz - current.milliHz), -$0.milliHz)
-            let rhs = (abs($1.milliHz - current.milliHz), -$1.milliHz)
-            return lhs < rhs
+        struct Scale: Hashable {
+            let width, height, pixelWidth, pixelHeight: Int
         }
-        var result = [Self]()
-        for mode in ordered where !result.contains(where: { $0.sameScale(as: mode) }) {
-            result.append(mode)
+        func rank(_ mode: Self) -> (Int, Int) {
+            (abs(mode.milliHz - current.milliHz), -mode.milliHz)
         }
-        return result.sorted {
+        var best: [Scale: Self] = [:]
+        for mode in modes + [current] {
+            let key = Scale(width: mode.width, height: mode.height,
+                            pixelWidth: mode.pixelWidth, pixelHeight: mode.pixelHeight)
+            if let previous = best[key], rank(previous) <= rank(mode) { continue }
+            best[key] = mode
+        }
+        return best.values.sorted {
             ($0.width, $0.height, -$0.pixelWidth, -$0.pixelHeight) <
             ($1.width, $1.height, -$1.pixelWidth, -$1.pixelHeight)
         }

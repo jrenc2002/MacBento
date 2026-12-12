@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 当前桌面与 CoreGraphics 公开的完整模式列表。
- * [OUTPUT]: DisplayInfo 提供连接快照，DisplayCatalog 负责按设备身份重新定位模式。
+ * [OUTPUT]: DisplayInfo 按需生成带选项的连接快照，DisplayCatalog 负责按设备身份重新定位模式。
  * [POS]: 隔离易变的显示编号。收藏用系统 UUID 保存，切换前再次核对身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,7 +12,20 @@ struct DisplayInfo: Identifiable, Codable {
     let builtIn, primary: Bool
     let current: DisplayMode
     let modes: [DisplayMode]
-    var choices: [DisplayMode] { DisplayMode.choices(modes, near: current) }
+    let choices: [DisplayMode]
+
+    init(id: CGDirectDisplayID, uuid: String, name: String, builtIn: Bool, primary: Bool,
+         current: DisplayMode, modes: [DisplayMode]) {
+        self.id = id
+        self.uuid = uuid
+        self.name = name
+        self.builtIn = builtIn
+        self.primary = primary
+        self.current = current
+        self.modes = modes
+        self.choices = DisplayMode.choices(modes, near: current)
+    }
+
     var rates: [DisplayMode] {
         modes.filter { $0.sameScale(as: current) }.sorted { $0.milliHz > $1.milliHz }
     }
@@ -32,12 +45,15 @@ enum DisplayCatalog {
             .filter { $0.isUsableForDesktopGUI() }
     }
 
-    @MainActor static func screens() -> [DisplayInfo] {
+    @MainActor static func screens(includeModes: Bool = true) -> [DisplayInfo] {
         NSScreen.screens.compactMap { screen in
             guard let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID,
                   let uuid = identity(id), let native = CGDisplayCopyDisplayMode(id) else { return nil }
             let current = DisplayMode(native)
-            let modes = Set(available(id).map(DisplayMode.init) + [current]).sorted { $0.id < $1.id }
+            let modes = includeModes ? Set(available(id).map(DisplayMode.init) + [current]).sorted {
+                ($0.width, $0.height, $0.pixelWidth, $0.pixelHeight, $0.milliHz) <
+                ($1.width, $1.height, $1.pixelWidth, $1.pixelHeight, $1.milliHz)
+            } : [current]
             return DisplayInfo(id: id, uuid: uuid, name: screen.localizedName,
                                builtIn: CGDisplayIsBuiltin(id) != 0, primary: id == CGMainDisplayID(),
                                current: current, modes: modes)

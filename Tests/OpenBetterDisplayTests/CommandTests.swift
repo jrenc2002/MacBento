@@ -8,6 +8,12 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class CommandTests: XCTestCase {
+    func testResolutionQuery() {
+        XCTAssertEqual(CommandAction(["--cli", "resolution"]), .resolution)
+        XCTAssertEqual(CommandAction(["get", "-resolution"]), .resolution)
+        XCTAssertNil(CommandAction(["get", "-resolution", "invalid"]))
+    }
+
     func testExplicitWritesOnly() {
         XCTAssertEqual(CommandAction(["--cli", "list"]), .read(.list, nil))
         XCTAssertEqual(CommandAction(["--cli", "modes", "2"]), .read(.modes, "2"))

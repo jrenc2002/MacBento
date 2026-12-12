@@ -1,7 +1,7 @@
 # Commands/
 > L2 | 父级: [OpenBetterDisplay](../CLAUDE.md)
 
-- DisplayCommand.swift 解析本地命令。仅显式 set 能写硬件，按编号或 UUID 定位唯一屏幕。
+- DisplayCommand.swift 主屏分辨率查询直接读取当前模式。仅显式 set 能写硬件，按编号或 UUID 定位唯一屏幕。
 - DisplayQuery.swift 复用显示器快照与硬件读数。命令行和 MCP 输出相同的 JSON 数据。
 - DisplayMCP.swift 按行收发标准输入输出。仅公开 DisplayQuery 定义的查询，不开放写入和网络端口。
 
