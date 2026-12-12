@@ -56,6 +56,9 @@ struct ControlWindow: View {
         case .tiling: TilingPanel().navigationTitle("快速分屏")
         case .launcher: LauncherPanel().navigationTitle("快速启动")
         case .pixel: PixelPanel().navigationTitle("屏幕取色")
+        case .battery: BatteryPanel().navigationTitle("电池状态")
+        case .capture: CapturePanel().navigationTitle("截屏与录屏")
+        case .textScan: TextScanPanel().navigationTitle("图片转文字")
         case .screen(let id):
             if let screen = workspace.screens.first(where: { $0.id == id }) {
                 DisplayDetail(screen: screen).id(screen.uuid).navigationTitle(screen.name)

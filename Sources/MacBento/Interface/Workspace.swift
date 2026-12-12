@@ -10,7 +10,7 @@ import Combine
 enum Page: Hashable {
     case tools, screen(CGDirectDisplayID)
     case layout, groups, virtual, stream, audio, shortcuts, network
-    case tiling, launcher, pixel
+    case tiling, launcher, pixel, battery, capture, textScan
 }
 
 @MainActor
@@ -33,6 +33,7 @@ final class Workspace: ObservableObject {
     private var changes: AnyCancellable?
     private var started = false
     var openWindow: (() -> Void)?
+    var closePopover: (() -> Void)?
 
     init() {
         refresh()
@@ -169,6 +170,9 @@ final class Workspace: ObservableObject {
         case .openTiling: show(.tiling)
         case .openLauncher: show(.launcher)
         case .openPixel: show(.pixel)
+        case .openBattery: show(.battery)
+        case .openTextScan: show(.textScan)
+        case .openCapture: show(.capture)
         case .restore:
             restore()
             shortcuts.showFeedback(symbol: "arrow.uturn.backward", title: "已还原临时调节", value: nil)
@@ -191,7 +195,10 @@ final class Workspace: ObservableObject {
             dim(display, to: value)
             shortcuts.showFeedback(symbol: "sun.max.fill", title: display.name, value: value)
         default:
-            if let tile = action.windowTile {
+            if let capture = action.captureAction {
+                closePopover?()
+                CaptureController.shared.run(capture)
+            } else if let tile = action.windowTile {
                 if WindowAccess.trusted { WindowTiler.shared.apply(tile, feedback: true) }
                 else { show(.tiling) }
             }

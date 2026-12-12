@@ -44,6 +44,9 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 快速分屏 / Quick tiling | 右键菜单栏图标，选择分屏位置。支持半屏、四角、三等分、三分之二、居中、铺满、跨屏和还原。 | Right-click the menu bar icon to tile a window. Choose halves, corners, thirds, two thirds, center, maximize, move between displays or restore. |
 | 快速启动 / App launcher | 按名称、拼音或首字母搜索本机应用。按方向键选择，回车启动。可收藏或在访达中定位。 | Find local apps by name, pinyin or initials. Use the arrow keys and Return, add favorites or reveal apps in Finder. |
 | 屏幕取色 / Color picker | 点击取色或手填色值。复制 HEX、RGB 或 HSL。最近 12 个颜色仅保留到退出应用。 | Sample a pixel or enter a color. Copy HEX, RGB or HSL. The last 12 colors stay in memory until the app quits. |
+| 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
+| 截屏与录屏 / Capture | 截取主屏、窗口或选区。无声录制主屏或选区。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture the main screen, a window or a selection. Record silent video of the main screen or a region. Click Stop in the menu bar or repeat the same shortcut. |
+| 图片转文字 / Text recognition | 选图或点击粘贴图片。在本机识别中英文，支持编辑和复制。离开页面后清空。 | Choose or explicitly paste an image. Recognize, edit and copy Chinese and English text locally. Results clear when leaving the page. |
 | 所有工具 / All tools | 按名称或用途搜索。只有一个结果时按回车打开。右键菜单栏图标可返回首页。 | Search by name or use. Press Return to open a single match. Right-click the menu bar icon to return home. |
 | 菜单栏 / Menu bar | 点击图标调节亮度、音量和缩放。右键打开工具。可选仅在菜单栏启动。 | Click for brightness, volume and scaling. Right-click for tools. Menu-bar-only startup is optional. |
 | 内建显示屏 / Built-in display | 开盖后选择已断开的内建屏，点击“重新连接”。镜像时可从这里进入排列设置。 | With the lid open, select the disconnected built-in panel and choose 重新连接 (Reconnect). Mirrored panels link to Layout. |
@@ -62,6 +65,16 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 快捷键与启动 / Shortcuts | 为内建屏或指针所在屏幕设置硬件亮度快捷键。软件调光可单独设置。 | Assign hardware brightness keys to the built-in display or the display under the pointer. Bind software dimming separately. |
 
 ### 快速操作 / Quick actions
+
+**截屏和录屏 / Screenshots and recordings**
+
+打开页面不会开始采集。可选 3、5 或 10 秒倒计时。截屏保存到“图片/MacBento”或剪贴板。无声视频保存到“影片/MacBento”。录制选区时，在同一屏幕上拖动，松开鼠标确认。按 Esc 取消选区。音频等其他选项请用[系统截屏工具栏](https://support.apple.com/en-us/102618)。系统可要求屏幕录制权限。
+
+Capture starts only on request. Optional delays are 3, 5 or 10 seconds. PNG screenshots go to `~/Pictures/MacBento` or the clipboard. Silent MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to confirm a recording area. Press Esc to cancel selection. For audio options, use the [system capture toolbar](https://support.apple.com/en-us/102618). macOS may request Screen Recording access.
+
+打开快速启动时才扫描本机应用目录。仅收藏标识会保存。图片识别只在本机运行。只有点击粘贴或复制才会读写剪贴板。电池详情随系统通知更新，离开后停止监听。
+
+The launcher scans application directories only when opened or refreshed. Only favorite identifiers persist. Image recognition runs on the Mac. The text tool accesses the clipboard only on explicit paste or copy. The battery panel subscribes to system notifications only while visible.
 
 **快速分屏 / Quick tiling**
 

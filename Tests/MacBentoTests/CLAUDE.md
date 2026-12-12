@@ -8,6 +8,7 @@
 - PixelTests.swift 验证 HEX、RGB、HSL 换算、异常输入、八位量化及最近颜色去重。
 - PowerTests.swift 验证内建电池筛选、容量换算、充放电估时与缺测显示。
 - TextScanTests.swift 使用内存合成图验证方向、下采样、中英文识别、无效输入及取消。
+- CaptureTests.swift 验证截图参数、录屏不请求声音、延时、选区坐标和同名保护。
 
 - DisplayModeTests.swift 验证分辨率分组、当前项保留、横竖比例、尺寸搜索与收藏组合筛选。
 - MenuTests.swift 验证工具搜索、分屏动作和合盖选屏。用离屏 AppKit 控件核对断开、对齐、手动音量和缺测状态。

@@ -14,7 +14,14 @@ final class MenuTests: XCTestCase {
         func found(_ text: String) -> [Page] {
             groups.compactMap { $0.matching(text) }.flatMap(\.entries).map(\.id)
         }
-        XCTAssertEqual(found(""), [.tiling, .launcher, .pixel, .layout, .groups, .virtual, .stream, .audio, .network, .shortcuts])
+        XCTAssertEqual(found(""), [.tiling, .launcher, .battery, .capture, .textScan, .pixel,
+                                   .layout, .groups, .virtual, .stream, .audio, .network, .shortcuts])
+        XCTAssertEqual(found("截屏"), [.capture])
+        XCTAssertEqual(found("录屏"), [.capture])
+        XCTAssertEqual(found("图片 OCR"), [.textScan])
+        XCTAssertEqual(found("电量 监控"), [.battery])
+        XCTAssertEqual(ShortcutAction.allCases.compactMap(\.captureAction), CaptureAction.allCases)
+        XCTAssertTrue(ShortcutAction.allCases.allSatisfy { $0.title != $0.rawValue })
         XCTAssertEqual(found("窗口 分屏"), [.tiling])
         XCTAssertEqual(found("应用 拼音"), [.launcher])
         XCTAssertEqual(found("RGB 取色"), [.pixel])

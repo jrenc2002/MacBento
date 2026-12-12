@@ -1,0 +1,176 @@
+/**
+ * [INPUT]: 面板与快捷键交付 CaptureAction。CapturePlan 决定目的地和命令参数。
+ * [OUTPUT]: CaptureController 维护一次任务、取消入口和最后一份已核验的文件。
+ * [POS]: 应用只交给系统截屏工具执行。隐藏主窗口后再开始，结束或取消时释放临时菜单并恢复窗口。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import AppKit
+import Combine
+
+@MainActor
+final class CaptureController: NSObject, ObservableObject {
+    static let shared = CaptureController()
+    static weak var controlWindow: NSWindow?
+
+    @Published var clipboard = UserDefaults.standard.bool(forKey: "capture.clipboard") {
+        didSet { UserDefaults.standard.set(clipboard, forKey: "capture.clipboard") }
+    }
+    @Published var delay = UserDefaults.standard.integer(forKey: "capture.delay") {
+        didSet { UserDefaults.standard.set(delay, forKey: "capture.delay") }
+    }
+    @Published private(set) var action: CaptureAction?
+    @Published private(set) var message: String?
+    @Published private(set) var saved: URL?
+    @Published private(set) var recording = false
+    private var task: Task<Void, Never>?
+    private var process: Process?
+    private var picker: RecordingSelection?
+    private var status: NSStatusItem?
+
+    private override init() {
+        super.init()
+        if !CapturePlan.delays.contains(delay) { delay = 0 }
+        NotificationCenter.default.addObserver(self, selector: #selector(stop),
+                                               name: NSApplication.willTerminateNotification, object: nil)
+    }
+
+    func run(_ next: CaptureAction) {
+        if let action {
+            if action == next { stop() }
+            return
+        }
+        let plan = CapturePlan(next, delay: delay, clipboard: clipboard)
+        action = next
+        saved = nil
+        message = nil
+        task = Task { await self.perform(plan) }
+    }
+
+    @objc func stop() {
+        guard action != nil, task?.isCancelled == false else { return }
+        task?.cancel()
+        picker?.cancel()
+        if let process, process.isRunning {
+            if recording { message = "正在保存录屏…" }
+            // 系统工具把中断信号当作 Ctrl-C。等待它写完视频文件后再恢复窗口。
+            process.interrupt()
+        }
+    }
+
+    // MARK: - 只隐藏原本可见且未最小化的主窗口。用户切到别的应用后不抢焦点。
+    private func perform(_ plan: CapturePlan) async {
+        var hidden: NSWindow?
+        var wasKey = false
+        defer {
+            removeStatus()
+            process = nil
+            picker = nil
+            recording = false
+            action = nil
+            task = nil
+            if let hidden, hidden === Self.controlWindow, !hidden.isVisible {
+                if wasKey && NSApp.isActive { hidden.makeKeyAndOrderFront(nil) }
+                else { hidden.orderBack(nil) }
+            }
+        }
+        do {
+            try Task.checkCancellation()
+            if let window = Self.controlWindow, window.isVisible, !window.isMiniaturized {
+                guard window.attachedSheet == nil, !window.styleMask.contains(.fullScreen) else {
+                    throw CaptureError.fullScreen
+                }
+                hidden = window
+                wasKey = window.isKeyWindow
+                window.orderOut(nil)
+            }
+            var area: CGRect?
+            if plan.action == .recordArea {
+                let selection = RecordingSelection()
+                picker = selection
+                guard let rect = await selection.choose() else { throw CancellationError() }
+                area = rect
+                picker = nil
+            }
+            if plan.delay > 0 {
+                for remaining in (1...plan.delay).reversed() {
+                    try Task.checkCancellation()
+                    showStatus("\(remaining) 秒 · 取消")
+                    try await Task.sleep(for: .seconds(1))
+                }
+                removeStatus()
+            }
+            // 给窗口服务器一帧以上的时间移除菜单、选框和主窗口。
+            try await Task.sleep(for: .milliseconds(200))
+            let file = try output(for: plan)
+            let arguments = try plan.arguments(file: file, area: area)
+            let code = try await launch(arguments, record: plan.action.recording)
+            if let file, let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 {
+                saved = file
+                message = code == 0 ? "已保存" : "采集意外结束。请检查文件是否完整。"
+            } else if Task.isCancelled {
+                throw CancellationError()
+            } else if code != 0 || file != nil {
+                throw CaptureError.interrupted
+            } else if plan.clipboard {
+                message = "已请求将截图拷贝到剪贴板。"
+            }
+        } catch is CancellationError {
+            message = "已取消"
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    private func output(for plan: CapturePlan) throws -> URL? {
+        guard let directory = plan.directory else { return nil }
+        let manager = FileManager.default
+        guard let base = manager.urls(for: directory, in: .userDomainMask).first else {
+            throw CaptureError.directory
+        }
+        let folder = base.appendingPathComponent("MacBento", isDirectory: true)
+        do {
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            return try plan.newFile(in: folder)
+        } catch { throw CaptureError.directory }
+    }
+
+    // MARK: - 独立进程只接收系统工具所需环境。保留输入管道，避免录屏启动即读到文件末尾。
+    private func launch(_ arguments: [String], record: Bool) async throws -> Int32 {
+        try Task.checkCancellation()
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        child.arguments = arguments
+        child.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                             "TMPDIR": NSTemporaryDirectory()]
+        child.standardInput = Pipe()
+        child.standardOutput = FileHandle.nullDevice
+        child.standardError = FileHandle.nullDevice
+        return try await withCheckedThrowingContinuation { result in
+            child.terminationHandler = { process in result.resume(returning: process.terminationStatus) }
+            do {
+                try child.run()
+                process = child
+                if record {
+                    recording = true
+                    showStatus("◉ 停止录屏")
+                }
+            } catch {
+                child.terminationHandler = nil
+                result.resume(throwing: CaptureError.unavailable)
+            }
+        }
+    }
+
+    private func showStatus(_ label: String) {
+        let item = status ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.title = label
+        item.button?.target = self
+        item.button?.action = #selector(stop)
+        status = item
+    }
+
+    private func removeStatus() {
+        if let status { NSStatusBar.system.removeStatusItem(status) }
+        status = nil
+    }
+}

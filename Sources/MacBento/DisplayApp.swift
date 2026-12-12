@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口和菜单事件。
- * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 按需挂载 SwiftUI 并在关闭时释放窗口。
+ * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 按需挂载 SwiftUI，提供采集时可临时收起的窗口。
  * [POS]: 只有 Workspace 和状态栏图标常驻，后台快捷键与虚拟屏不依赖主窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -36,6 +36,7 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         installCommands()
         workspace.openWindow = { [weak self] in self?.showWindow() }
         status = StatusMenu(workspace: workspace)
+        workspace.closePopover = { [weak self] in self?.status?.close() }
         workspace.start()
         if !menuOnly { showWindow() }
     }
@@ -61,6 +62,7 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.setContentSize(NSSize(width: 930, height: 710))
             panel.center()
             panel.setFrameAutosaveName("controls")
+            CaptureController.controlWindow = panel
             panel.delegate = self
             window = panel
         }

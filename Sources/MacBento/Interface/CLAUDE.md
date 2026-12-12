@@ -6,7 +6,7 @@
 - BuiltInPanel.swift 承载模拟合盖设置，引导用户开盖、取消镜像或重连。待系统确认后切回内建屏概览。
 - ControlWindow.swift 用 ToolGroup 生成侧栏。按选择挂载工具和屏幕详情，切换屏幕时重建详情。
 - ToolsPanel.swift 组合当前设备和固定工具。用中英文名称和功能筛选入口，选择后才创建详情。
-- StatusMenu.swift 右键可直接分屏或打开工具，左键按 UUID 记住本次选屏。拓扑变化时关闭弹窗。
+- StatusMenu.swift 右键可分屏、截屏、录屏和查看电量。左键按 UUID 记住本次选屏。拓扑变化时关闭弹窗。
 - QuickMenu.swift 显示屏盖角度。使用 AppKit 控制单个屏幕与声音。标出主音量来源和会话故障。
 - MenuControls.swift 构建原生菜单行。区分实际百分数、手动组合与缺失读数。
 - ScaleControls.swift 复用缩放滑块、精确模式、试用确认和软件亮度滑块。提供模式浏览入口。

@@ -5,6 +5,7 @@
 - [Launcher/](Launcher/CLAUDE.md) 按需在后台检索本机应用，支持名称、拼音和首字母。仅收藏标识落盘。
 - [Pixel/](Pixel/CLAUDE.md) 接收系统取色器或手填色值，转换 sRGB 格式。最近颜色只保存在内存中。
 - [Power/](Power/CLAUDE.md) 按需读取内建电池与系统热状态。详情页随电源通知更新，菜单只取一次快照。
+- [Capture/](Capture/CLAUDE.md) 关闭菜单并暂时隐藏主窗口后调用系统截屏工具。仅无声录屏期间提供停止按钮。
 - [TextScan/](TextScan/CLAUDE.md) 仅在用户选图或点击粘贴时读取图片。按图片方向缩小后在后台识别中英文。离开页面即取消并释放结果。
 
 - [Displays/](Displays/CLAUDE.md) 枚举显示器和显示模式，向窗口和菜单提供同一份状态。
@@ -30,7 +31,7 @@
 
 - [Network/](Network/CLAUDE.md) 加入局域网接收机和电视的手动控制。
 
-- DisplayApp.swift 分派无窗口命令，按需创建并释放主窗口，退出时还原临时显示状态。
+- DisplayApp.swift 分派无窗口命令，按需创建并释放主窗口。提供弱引用给采集任务。退出时还原临时显示状态。
 - [Interface/](Interface/CLAUDE.md) 侧栏和首页共用可搜索的工具索引。定义单屏概览与跨窗口共享状态。
 
 - [Commands/](Commands/CLAUDE.md) 命令行支持系统色彩、单屏硬件读写和模式切换。可查询缩放目标并导出 XML。本地 MCP 仅接收只读查询。

@@ -17,8 +17,11 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case tileTopLeft, tileTopRight, tileBottomLeft, tileBottomRight
     case tileFirst, tileMiddle, tileLast, tileFirstTwo, tileLastTwo
     case tileMaximize, tileCenter, tilePrevious, tileNext, tileRestore
+    case openBattery, openCapture, openTextScan
+    case captureScreen, captureArea, captureWindow, recordScreen, recordArea, captureToolbar
 
     var windowTile: WindowTile? { WindowTile(rawValue: rawValue) }
+    var captureAction: CaptureAction? { CaptureAction(rawValue: rawValue) }
 
     var title: String {
         switch self {
@@ -44,7 +47,13 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .openLauncher: "快速启动"
         case .openPixel: "打开屏幕取色"
         case .openTiling: "打开快速分屏"
-        default: windowTile.map { "分屏 · " + $0.title } ?? rawValue
+        case .openBattery: "查看电池状态"
+        case .openCapture: "打开截屏与录屏"
+        case .openTextScan: "打开图片转文字"
+        default:
+            if let windowTile { "分屏 · " + windowTile.title }
+            else if let captureAction { (captureAction.recording ? "录屏 · " : "截屏 · ") + captureAction.title }
+            else { rawValue }
         }
     }
 }

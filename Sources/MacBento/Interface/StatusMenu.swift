@@ -1,6 +1,6 @@
 /**
  * [INPUT]: NSStatusItem 区分左右键和 Control 点击。打开弹窗前核对屏盖状态。
- * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键直接执行分屏动作或打开工具页。
+ * [OUTPUT]: StatusMenu 左键按需创建 QuickMenu，右键显示电量并分发分屏、截屏、录屏与导航动作。
  * [POS]: 菜单栏的 AppKit 边界。关闭弹窗即释放控制器。只按 UUID 记住本次手动选择的屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -36,7 +36,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             for group in WindowTile.groups {
                 if !submenu.items.isEmpty { submenu.addItem(.separator()) }
                 for tile in group.tiles {
-                    let item = submenu.addItem(withTitle: tile.title, action: #selector(tileWindow(_:)), keyEquivalent: "")
+                    let item = submenu.addItem(withTitle: tile.title, action: #selector(runAction(_:)), keyEquivalent: "")
                     item.representedObject = tile.rawValue
                     item.target = self
                 }
@@ -46,6 +46,19 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
             split.submenu = submenu
             menu.addItem(withTitle: "快速启动", action: #selector(launcher), keyEquivalent: "").target = self
             menu.addItem(withTitle: "屏幕取色", action: #selector(pixel), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "图片转文字", action: #selector(textScan), keyEquivalent: "").target = self
+            let capture = menu.addItem(withTitle: "截屏与录屏", action: nil, keyEquivalent: "")
+            let captureMenu = NSMenu(title: capture.title)
+            for action in CaptureAction.allCases {
+                let item = captureMenu.addItem(withTitle: action.title, action: #selector(runAction(_:)), keyEquivalent: "")
+                item.representedObject = action.rawValue
+                item.target = self
+            }
+            captureMenu.addItem(.separator())
+            captureMenu.addItem(withTitle: "截屏与录屏设置…", action: #selector(captures), keyEquivalent: "").target = self
+            capture.submenu = captureMenu
+            let battery = BatterySnapshot.current.menuTitle ?? "电源状态"
+            menu.addItem(withTitle: battery, action: #selector(power), keyEquivalent: "").target = self
             menu.addItem(.separator())
             menu.addItem(withTitle: "排列与镜像", action: #selector(arrange), keyEquivalent: "").target = self
             menu.addItem(withTitle: "虚拟显示器", action: #selector(virtual), keyEquivalent: "").target = self
@@ -79,7 +92,7 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
         if notification.object as? NSPopover === popover { popover = nil }
     }
 
-    @objc private func tileWindow(_ sender: NSMenuItem) {
+    @objc private func runAction(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String, let action = ShortcutAction(rawValue: key) else { return }
         workspace.perform(action)
     }
@@ -87,6 +100,9 @@ final class StatusMenu: NSObject, NSPopoverDelegate {
     @objc private func tiling() { workspace.show(.tiling) }
     @objc private func launcher() { workspace.show(.launcher) }
     @objc private func pixel() { workspace.show(.pixel) }
+    @objc private func textScan() { workspace.show(.textScan) }
+    @objc private func captures() { workspace.show(.capture) }
+    @objc private func power() { workspace.show(.battery) }
     @objc private func arrange() { workspace.show(.layout) }
     @objc private func virtual() { workspace.show(.virtual) }
     @objc private func stream() { workspace.show(.stream) }

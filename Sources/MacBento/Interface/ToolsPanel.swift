@@ -34,6 +34,12 @@ struct ToolGroup: Identifiable {
                       "window tile snap halves thirds 分屏 左右 上下 四角 三等分 居中"),
             ToolEntry(.launcher, "快速启动", "找应用、收藏和打开", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母"),
+            ToolEntry(.battery, "电池状态", "电量、估时与循环次数", "battery.75percent", .green,
+                      "power battery 电源 健康 充电 低电量 热状态 监控"),
+            ToolEntry(.capture, "截屏与录屏", "主屏、窗口和选区", "camera.viewfinder", .orange,
+                      "capture screenshot recording 截图 录制 录像 倒计时 剪贴板"),
+            ToolEntry(.textScan, "图片转文字", "识别中英文", "text.viewfinder", .teal,
+                      "OCR 图片识别 截图 文字 中英文 剪贴板 text recognition"),
             ToolEntry(.pixel, "屏幕取色", "采集与转换色值", "eyedropper", .pink,
                       "HEX RGB HSL 颜色 转换 color picker 吸管")
         ]),
@@ -45,7 +51,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.virtual, "虚拟显示器", "创建和连接虚拟屏幕", "plus.rectangle.on.rectangle", .purple,
                       "virtual display hidpi 分辨率"),
             ToolEntry(.stream, "画中画与串流", "浮窗、裁剪和视频滤镜", "pip", .pink,
-                      "pip stream capture 录屏 窗口 画面")
+                      "pip stream 窗口 画面")
         ]),
         ToolGroup(id: "控制", entries: [
             ToolEntry(.audio, "声音", "输出设备、音量和均衡器", "speaker.wave.2.fill", .orange,
