@@ -26,6 +26,11 @@ struct DisplayInfo: Identifiable, Codable {
         self.choices = DisplayMode.choices(modes, near: current)
     }
 
+    // 缩放滑块和快捷键仅移动到相同比例的桌面。下拉菜单保留全部模式。
+    var scaleSteps: [DisplayMode] {
+        choices.filter { $0.isScaleStep(from: current) }
+    }
+
     var rates: [DisplayMode] {
         modes.filter { $0.sameScale(as: current) }.sorted { $0.milliHz > $1.milliHz }
     }

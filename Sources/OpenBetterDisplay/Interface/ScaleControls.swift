@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayInfo 提供可用模式，Workspace 保存收藏并发起试用。
- * [OUTPUT]: ScaleControls 提供缩放预览、精确选择和收藏。Dimmer 提供分组软件调光。
+ * [OUTPUT]: ScaleControls 提供缩放滑块、缩略图、精确选择和收藏。Dimmer 提供分组软件调光。
  * [POS]: 菜单和详情页复用同一套模式选择及回退逻辑。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,8 +33,13 @@ struct ScaleControls: View {
         let saved = screen.modes.filter { favorites.contains($0.id) }
         let choices = screen.choices
         let selection = Binding(get: { screen.current }, set: { workspace.trial.preview($0, on: screen) })
-        if !compact {
-            ScaleStrip(modes: choices.filter { $0.hiDPI == screen.current.hiDPI }, selection: selection)
+        let steps = screen.scaleSteps
+        if steps.count > 1 {
+            VStack(spacing: 8) {
+                if !compact { ScaleStrip(modes: steps, selection: selection) }
+                ScaleSlider(modes: steps, selection: selection)
+                    .id(screen.current.id)
+            }.padding(.vertical, compact ? 0 : 5)
         }
         HStack {
             Picker("分辨率", selection: selection) {
@@ -60,6 +65,38 @@ struct ScaleControls: View {
     }
 }
 
+private struct ScaleSlider: View {
+    let modes: [DisplayMode]
+    @Binding var selection: DisplayMode
+    @State private var draft: DisplayMode?
+
+    var body: some View {
+        let value = Binding<Double>(get: {
+            Double(modes.firstIndex(of: draft ?? selection) ?? 0)
+        }, set: { position in
+            let index = Int(position.rounded())
+            if modes.indices.contains(index) { draft = modes[index] }
+        })
+        let shown = draft ?? selection
+        VStack(spacing: 3) {
+            Slider(value: value, in: 0...Double(modes.count - 1), step: 1) { editing in
+                guard !editing, let requested = draft else { return }
+                draft = nil
+                if modes.contains(requested) { selection = requested }
+            }
+            .accessibilityLabel("显示缩放")
+            .accessibilityValue(shown.title)
+            HStack {
+                Text("文字更大")
+                Spacer()
+                Text(shown.size).monospacedDigit().foregroundStyle(draft == nil ? Color.secondary : Color.accentColor)
+                Spacer()
+                Text("空间更多")
+            }.font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct ScaleStrip: View {
     let modes: [DisplayMode]
     @Binding var selection: DisplayMode
@@ -68,33 +105,26 @@ private struct ScaleStrip: View {
         if let current = modes.firstIndex(of: selection), modes.count > 1 {
             let start = max(0, min(current - 2, modes.count - 5))
             let visible = modes.dropFirst(start).prefix(5)
-            VStack(spacing: 9) {
-                HStack(spacing: 12) {
-                    ForEach(visible) { mode in
-                        let selected = selection == mode
-                        let ratio = CGFloat(selection.width) / CGFloat(max(1, mode.width))
-                        Button { selection = mode } label: {
-                            VStack(spacing: 7) {
-                                Text("Aa")
-                                    .font(.system(size: min(34, max(17, 24 * ratio)), weight: .medium, design: .serif))
-                                    .frame(maxWidth: .infinity, minHeight: 54)
-                                    .background(selected ? Color.accentColor.opacity(0.1) : .secondary.opacity(0.065),
-                                                in: RoundedRectangle(cornerRadius: 8))
-                                    .overlay(RoundedRectangle(cornerRadius: 8)
-                                        .stroke(selected ? Color.accentColor : .secondary.opacity(0.22), lineWidth: selected ? 2 : 1))
-                                Text(mode.size).font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                            }
+            HStack(spacing: 12) {
+                ForEach(visible) { mode in
+                    let selected = selection == mode
+                    let ratio = CGFloat(selection.width) / CGFloat(max(1, mode.width))
+                    Button { selection = mode } label: {
+                        VStack(spacing: 7) {
+                            Text("Aa")
+                                .font(.system(size: min(34, max(17, 24 * ratio)), weight: .medium, design: .serif))
+                                .frame(maxWidth: .infinity, minHeight: 54)
+                                .background(selected ? Color.accentColor.opacity(0.1) : .secondary.opacity(0.065),
+                                            in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(selected ? Color.accentColor : .secondary.opacity(0.22), lineWidth: selected ? 2 : 1))
+                            Text(mode.size).font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                         }
-                        .buttonStyle(.plain).help(mode.title)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
+                    .buttonStyle(.plain).help(mode.title)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-                HStack {
-                    Text("文字更大")
-                    Spacer()
-                    Text("空间更多")
-                }.font(.caption).foregroundStyle(.secondary)
-            }.padding(.vertical, 6)
+            }
         }
     }
 }

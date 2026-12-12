@@ -13,6 +13,14 @@ final class DisplayModeTests: XCTestCase {
                     pixelHeight: 800 * scale, milliHz: rate)
     }
 
+    func testScaleStepsStayOnSameAspectAndDensity() {
+        let current = mode(1280, 2, 60_000)
+        XCTAssertFalse(mode(1280, 1, 60_000).isScaleStep(from: current))
+        XCTAssertFalse(mode(1600, 2, 60_000).isScaleStep(from: current))
+        let smaller = DisplayMode(width: 1025, height: 640, pixelWidth: 2050, pixelHeight: 1280, milliHz: 60_000)
+        XCTAssertTrue(smaller.isScaleStep(from: current))
+    }
+
     func testKeepRetinaAndStandardSeparate() {
         let normal = mode(1280, 1, 60_000)
         let retina = mode(1280, 2, 60_000)

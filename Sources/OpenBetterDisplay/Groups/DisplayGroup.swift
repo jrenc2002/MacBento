@@ -69,11 +69,7 @@ enum ScaleMatch {
                         targetMM: Double) -> DisplayMode? {
         guard referenceMM > 0, targetMM > 0, referenceMM.isFinite, targetMM.isFinite else { return nil }
         let desired = Double(reference.width) * targetMM / referenceMM
-        let current = target.current
-        let aspect = Double(current.width) / Double(current.height)
-        return target.choices.filter {
-            $0.hiDPI == current.hiDPI && abs(Double($0.width) / Double($0.height) - aspect) < 0.01
-        }.min {
+        return target.scaleSteps.min {
             abs(Double($0.width) - desired) < abs(Double($1.width) - desired)
         }
     }

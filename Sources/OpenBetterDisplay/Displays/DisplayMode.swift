@@ -18,6 +18,13 @@ struct DisplayMode: Hashable, Identifiable, Codable {
     }
     var title: String { size + (hiDPI ? "  HiDPI" : "") }
 
+    func isScaleStep(from current: Self) -> Bool {
+        guard hiDPI == current.hiDPI, height > 0, current.height > 0 else { return false }
+        // 允许非整数缩放后约一个像素的取整误差。
+        let expected = Double(height) * Double(current.width) / Double(current.height)
+        return abs(Double(width) - expected) <= 1
+    }
+
     func sameScale(as other: DisplayMode) -> Bool {
         width == other.width && height == other.height &&
         pixelWidth == other.pixelWidth && pixelHeight == other.pixelHeight

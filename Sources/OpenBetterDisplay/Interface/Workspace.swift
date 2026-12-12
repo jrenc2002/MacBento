@@ -90,7 +90,7 @@ final class Workspace: ObservableObject {
                 dim(display, to: value)
                 shortcuts.showFeedback(symbol: "sun.max.fill", title: display.name, value: value)
             } else {
-                let choices = display.choices.filter { $0.hiDPI == display.current.hiDPI }
+                let choices = display.scaleSteps
                 guard let i = choices.firstIndex(of: display.current) else { return }
                 let next = i + (action == .moreSpace ? 1 : -1)
                 guard choices.indices.contains(next) else { return }
