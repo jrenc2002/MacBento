@@ -1,6 +1,6 @@
 /**
  * [INPUT]: BatterySnapshot 和 ProcessInfo 提供系统状态。BatteryDetail 只在打开页面或手动刷新时读取。
- * [OUTPUT]: BatteryPanel 分开系统健康状况和带时间的驱动读数。单独显示满充与设计容量之比。
+ * [OUTPUT]: BatteryPanel 分开系统健康状况和带时间的驱动读数。以图文按钮刷新容量与功率。
  * [POS]: Power 原生详情页。仅可见时接入主循环，离开后释放事件源，不保存历史。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -161,10 +161,13 @@ struct BatteryPanel: View {
     }
 
     @ViewBuilder private var refreshButton: some View {
-        let button = Button("刷新电池读数", systemImage: "arrow.clockwise", action: refresh)
-            .labelStyle(.iconOnly)
-            .help("刷新电池读数")
-            .controlSize(.large)
+        let button = Button(action: refresh) {
+            Label("刷新", systemImage: "arrow.clockwise")
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(Color(nsColor: .labelColor))
+        }
+        .help("刷新电池读数")
+        .controlSize(.regular)
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
             button.buttonStyle(.glass)
