@@ -15,4 +15,6 @@
 
 - [Virtual/](Virtual/CLAUDE.md) 创建自定义虚拟屏幕并按需恢复连接。
 
+- [Diagnostics/](Diagnostics/CLAUDE.md) 读取和校验屏幕识别数据，导出自定义显示覆盖文件。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

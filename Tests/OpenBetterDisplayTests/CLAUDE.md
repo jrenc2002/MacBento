@@ -15,4 +15,6 @@
 
 - VirtualTests.swift 验证虚拟屏配置与生命周期。
 
+- DiagnosticsTests.swift 验证识别数据和覆盖文件导出。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
