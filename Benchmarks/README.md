@@ -63,6 +63,34 @@ swift Benchmarks/resolution.swift
 
 Both executables receive `get -resolution`. The order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the current logical resolution. These times apply only to this command.
 
+## MacBento 0.8.0 本机样本 / Local measurements
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.8.0 universal Release (`143fdee`) · BetterDisplay 5.3.3
+
+开盖，仅内屏在线。两边均返回 1710 × 1107。交替预热后每轮各测 20 次。三轮中位数的中位数分别为 27.59 和 81.44 毫秒。该结果只比较分辨率查询。
+
+The lid was open with only the internal display online. Both apps returned 1710 × 1107. Each round included 20 timed calls per app after alternating warm-ups. The medians of the three round medians were 27.59 and 81.44 ms. These measurements cover the resolution query alone.
+
+| 轮 / Run | MacBento 中位数 / Median (ms) | P95 (ms) | BetterDisplay 中位数 / Median (ms) | P95 (ms) |
+|---|---:|---:|---:|---:|
+| 1 | 27.59 | 31.73 | 81.41 | 94.44 |
+| 2 | 30.60 | 44.20 | 91.51 | 114.10 |
+| 3 | 27.45 | 36.48 | 81.44 | 120.17 |
+
+资源测试另用一份临时签名的应用副本。它使用独立应用标识，从菜单栏启动，关闭模拟合盖。BetterDisplay 保持现有会话。两边会话时长和设置不同。旧版进程按路径排除。等待 30 秒后，第一轮 20 秒两端都没有普通窗口。后两轮出现 BetterDisplay 窗口，排除这两轮。单轮样本不能代表稳定空闲占用。
+
+Resource sampling used a separate ad hoc signed copy with a unique bundle ID, menu-only launch and lid monitoring off. BetterDisplay kept its existing session. Session ages and settings differed. Older builds were excluded by path. After a 30-second wait, neither app had standard windows at either boundary of the first 20-second round. The next two rounds were excluded because a BetterDisplay window appeared. One round cannot establish steady idle usage.
+
+| 首轮均值 / First-round means | MacBento | BetterDisplay |
+|---|---:|---:|
+| CPU (%) | 0.116 | 0.571 |
+| 系统记账内存 / Physical footprint (MiB) | 13.981 | 110.111 |
+| 驻留内存 / RSS (MiB) | 26.923 | 25.532 |
+
+该轮 MacBento 驻留内存高 1.391 MiB。两种内存统计口径不同。
+
+MacBento RSS was 1.391 MiB higher in this round. The two memory metrics count different sets of pages.
+
 ## 离线音频处理 / Offline audio processing
 
 在仓库根目录执行。只编译测量程序和 `AudioDSP.c`，无需打开应用或连接音频设备。
