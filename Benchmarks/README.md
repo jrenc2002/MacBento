@@ -63,6 +63,52 @@ swift Benchmarks/resolution.swift
 
 Both executables receive `get -resolution`. The order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the current logical resolution. These times apply only to this command.
 
+## 0.3.0 本机样本 / Local measurements
+
+2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.3.0 arm64 Release (`6094847`) · BetterDisplay 5.3.3
+
+仅外接屏在线。逻辑尺寸 1920 × 1080，渲染尺寸 3840 × 2160，60 Hz。使用独立的应用标识和设置启动新版。两份旧版仍在运行。按程序包路径排除旧版。移除签名后，测试副本与发布版的可执行文件逐字节一致。
+
+Only the external display was online at 1920 × 1080 logical, 3840 × 2160 backing pixels and 60 Hz. The test copy ran with a separate bundle ID and preferences. Two older builds remained open and were excluded by path. The test and release executables matched byte for byte after removing signatures.
+
+### 分辨率查询 / Resolution query
+
+每款每轮测 20 次，三轮均返回 1920x1080。三轮中位数的中位数分别为 28.41 和 76.99 毫秒。
+
+All three rounds returned 1920x1080 for 20 timed calls per app per round. The medians of the three round medians were 28.41 and 76.99 ms.
+
+| 轮次 / Round | OpenBetterDisplay 中位数 / Median (ms) | P95 (ms) | BetterDisplay 中位数 / Median (ms) | P95 (ms) |
+|---|---:|---:|---:|---:|
+| 1 | 28.41 | 34.95 | 76.99 | 90.81 |
+| 2 | 27.12 | 30.06 | 76.72 | 79.39 |
+| 3 | 28.67 | 45.59 | 79.71 | 164.42 |
+
+### 菜单栏空闲 / Menu bar idle
+
+第一组在新版首次打开菜单和窗口前采样。第二组在访问内建屏、快捷键和虚拟屏等页面并关闭窗口后采样。对照应用沿用原会话。两款应用的设置、已用功能和运行时长不同。
+
+The first set preceded any interaction with the new app. The second followed visits to the built-in display, shortcuts and virtual display views and closing the window. BetterDisplay kept its existing session. Settings, prior use and session age differed.
+
+每组先空闲 30 秒。下表列出三轮各 20 秒的中位数和范围。每轮首尾核实双方都没有窗口。另一次采样中，对照应用出现窗口，整组排除。
+
+Each set followed a 30-second idle period. The table shows medians and ranges across three 20-second rounds. Both window counts were zero at each round boundary. A separate set with an open BetterDisplay window was excluded.
+
+| 指标 / Metric | 首次打开前 / Before use | 同期对照 / BetterDisplay | 关闭后 / After closing | 同期对照 / BetterDisplay |
+|---|---:|---:|---:|---:|
+| 平均 CPU / Mean CPU (%) | 0.001 (0.000–0.001) | 0.273 (0.272–0.298) | 0.007 (0.005–0.007) | 0.307 (0.280–0.319) |
+| 平均驻留内存 / Mean RSS (MiB) | 29.766 (29.551–29.812) | 37.524 (36.934–37.603) | 46.463 (46.078–54.632) | 39.697 (38.755–40.583) |
+| 采样峰值 / Max sampled RSS (MiB) | 29.812 (29.766–30.047) | 37.625 (37.547–38.109) | 46.609 (46.328–60.828) | 40.109 (39.719–40.719) |
+| 平均内存占用 / Mean physical footprint (MiB) | 15.282 (15.282–15.289) | 106.986 (106.986–106.986) | 68.079 (68.076–68.102) | 106.995 (106.986–107.016) |
+| 采样峰值 / Max sampled footprint (MiB) | 15.282 (15.282–15.298) | 106.986 (106.986–106.986) | 68.142 (68.079–68.314) | 107.033 (106.986–107.142) |
+| 中断唤醒 / Interrupt wakeups (1/s) | 0.050 (0.050–0.050) | 2.000 (1.999–2.000) | 0.050 (0.000–0.250) | 2.600 (2.200–3.099) |
+| 处理器退出空闲 / Package idle wakeups (1/s) | 0.000 (0.000–0.050) | 0.200 (0.050–0.600) | 0 | 0.150 (0.050–0.650) |
+| 磁盘读取 / Disk read (MiB) | 0 | 0.000 (0.000–0.578) | 0 | 0.172 (0.016–0.516) |
+| 磁盘写入 / Disk written (MiB) | 0 | 0 | 0 | 0 |
+
+关闭窗口后，新版的系统记账内存低 38.916 MiB，驻留内存高 6.766 MiB。数据仅覆盖这台机器上的两种空闲状态和一种命令行查询。尚未测量同负载串流、交互延迟、耗电或长时间运行。
+
+After closing the window, OpenBetterDisplay used 38.916 MiB less physical footprint and 6.766 MiB more RSS. Results cover two idle states and one CLI query on this Mac. Matched streaming, interaction latency, energy use and long sessions remain unmeasured.
+
 ## 0.2.0 本机样本 / Local measurements
 
 2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.2.0 universal Release (`f70392b` app code) · BetterDisplay 5.3.3
