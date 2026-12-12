@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ColorSync 提供已安装的配置和设备默认配置标识。
- * [OUTPUT]: DisplayProfile 提供已安装 RGB 配置和当前文件地址，ProfileSelection 区分出厂配置和自定义文件。
+ * [OUTPUT]: DisplayProfile 提供已安装 RGB 配置和当前文件地址，ProfileSelection 区分出厂配置和自定义文件。一次读取同时提供选择和文件地址。
  * [POS]: Color 的持久配置边界。按 UUID 撤回试用，避免重插后覆盖另一屏的配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -71,7 +71,7 @@ enum ProfileSelection: Hashable {
         details(uuid: uuid)?.selection
     }
 
-    fileprivate static func details(uuid: CFUUID) -> (selection: Self, url: URL?)? {
+    static func details(uuid: CFUUID) -> (selection: Self, url: URL?)? {
         let deviceClass = kColorSyncDisplayDeviceClass.takeUnretainedValue()
         guard let info = ColorSyncDeviceCopyDeviceInfo(deviceClass, uuid)?.takeRetainedValue() as? [String: Any]
         else { return nil }

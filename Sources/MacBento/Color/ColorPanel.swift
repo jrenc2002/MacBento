@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 按参数分发组调节，ColorController 统一试用计时，ProfileFavorites 按设备保存已安装配置。
+ * [INPUT]: Workspace 分发组调节。ProfileTrialControls 与独立确认窗共用试用动作。ProfileFavorites 按设备保存已安装配置。
  * [OUTPUT]: ColorPanel(displayID:) 提供分通道明暗曲线、调色暂停、系统色彩、ICC 收藏、试用与制作。
  * [POS]: Color 的详情页。当前通道只影响滑块的编辑目标，所有通道参数保存在单屏会话中。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -145,12 +145,7 @@ struct ColorPanel: View {
 
     private var trialSection: some View {
         Section("色彩配置试用") {
-            HStack {
-                Text("\(controller.seconds) 秒后恢复原配置").monospacedDigit()
-                Spacer()
-                Button("立即恢复") { controller.finishTrial(keep: false) }
-                Button("保留配置") { controller.finishTrial(keep: true) }.buttonStyle(.borderedProminent)
-            }
+            ProfileTrialControls(controller: controller)
         }
     }
 

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: DisplayCatalog 核实在线状态。AppKit 提供屏幕和窗口生命周期，ToneCurve 与 ProfileSelection 读写显示状态。
- * [OUTPUT]: ColorController.shared 共享调节状态，按屏暂停曲线，限时试用 ICC。静态截屏时可暂时隐藏调光遮罩。
- * [POS]: Color 的主线程状态源。跨窗口保留试用计时，退出时还原未确认的配置。
+ * [INPUT]: ModeRecovery 复核指向的桌面。ProfileQuickChoice 解析收藏。ToneCurve 与 ProfileSelection 读写显示状态。
+ * [OUTPUT]: ColorController.shared 按屏暂停曲线，限时试用 ICC。菜单和按键可试用指定或相邻收藏。截屏时可隐藏调光遮罩。
+ * [POS]: Color 的主线程状态源。独立确认窗和色彩页共用连续时钟与原配置。退出时按 UUID 核对试用并撤回。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -41,7 +41,9 @@ final class ColorController: ObservableObject {
     @Published private(set) var warnings: [CGDirectDisplayID: String] = [:]
     @Published private(set) var trialID: CGDirectDisplayID?
     @Published private(set) var seconds = 0
-    private var preview: (uuid: CFUUID, original: ProfileSelection, candidate: ProfileSelection)?
+    private var preview: (uuid: CFUUID, trial: ProfileTrial)?
+    private var quickLookup: UUID?
+    private var confirmation: NSPanel?
     private var timer: Task<Void, Never>?
     private var screenChanges: AnyCancellable?
     private let shades = ShadeVisibility()
@@ -133,15 +135,26 @@ final class ColorController: ObservableObject {
 
     func select(_ profile: ProfileSelection, for id: CGDirectDisplayID) {
         guard trialID != id else { return }
-        guard let current = ProfileSelection.read(id) else {
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
+              let current = ProfileSelection.read(uuid: uuid) else {
             warnings[id] = "系统未提供当前色彩配置，无法切换。"
             return
         }
         guard !current.matches(profile) else { return }
+        apply(profile, replacing: current, for: id, uuid: uuid)
+    }
+
+    private func apply(_ profile: ProfileSelection, replacing current: ProfileSelection,
+                       for id: CGDirectDisplayID, uuid: CFUUID) {
         // 新配置会加载新的曲线，先释放旧曲线的还原点。
         let old = session(for: id).adjustment
         guard update(ToneAdjustment(), for: id) else { return }
-        guard profile.write(id) else {
+        guard DisplayCatalog.isOnline(id), CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() == uuid,
+              ProfileSelection.read(uuid: uuid)?.matches(current) == true else {
+            warnings[id] = ProfileQuickChoice.Issue.changed.localizedDescription
+            return
+        }
+        guard profile.write(uuid: uuid) else {
             if update(old, for: id) { warnings[id] = "系统拒绝切换配置，请检查配置文件。" }
             return
         }
@@ -151,26 +164,61 @@ final class ColorController: ObservableObject {
         warnings[id] = nil
     }
 
+    // MARK: - 快捷入口只在有收藏时扫描系统配置。枚举期间不跟随指针改选目标。
+
+    func previewFavorite(_ choice: ProfileQuickChoice, on display: DisplayInfo,
+                         blocked: () -> Bool = { false }) async throws {
+        guard quickLookup == nil else { throw ProfileQuickChoice.Issue.busy }
+        let token = UUID()
+        quickLookup = token
+        defer { if quickLookup == token { quickLookup = nil } }
+        let result = try await choice.prepare(in: ProfileFavorites(displayUUID: display.uuid), blocked: {
+            self.trialID != nil || blocked()
+        }, source: {
+            guard self.quickLookup == token,
+                  ModeRecovery.canApply(display, among: DisplayCatalog.screens(includeModes: false)),
+                  let uuid = CGDisplayCreateUUIDFromDisplayID(display.id)?.takeRetainedValue(),
+                  CFUUIDCreateString(nil, uuid) as String == display.uuid,
+                  let original = ProfileSelection.details(uuid: uuid) else { return nil }
+            return .init(selection: original.selection, file: original.url)
+        }, installed: {
+            await Task.detached(priority: .userInitiated) { DisplayProfile.installed() }.value
+        })
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(display.id)?.takeRetainedValue(),
+              CFUUIDCreateString(nil, uuid) as String == display.uuid else { throw ProfileQuickChoice.Issue.changed }
+        try tryProfile(.custom(result.profile.id), replacing: result.original, for: display.id, uuid: uuid)
+        guard trialID == display.id else {
+            throw AdvancedDisplayError(warnings[display.id] ?? "未能试用收藏的色彩配置。")
+        }
+        confirmation = ProfileQuickConfirmation(displayName: display.name, profileName: result.profile.name).present()
+    }
+
     // MARK: - 仅在用户明确选择试用后切换。关闭面板不取消计时。
 
     func tryProfile(_ profile: ProfileSelection, replacing original: ProfileSelection,
                     for id: CGDirectDisplayID, uuid: CFUUID) throws {
-        guard trialID == nil, CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() == uuid,
-              ProfileSelection.read(id)?.matches(original) == true else { throw RetouchProfile.Issue.changed }
+        guard trialID == nil, DisplayCatalog.isOnline(id), CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() == uuid,
+              ProfileSelection.read(uuid: uuid)?.matches(original) == true else { throw RetouchProfile.Issue.changed }
         guard original.isReadable else { throw ProfileFavorites.Issue.cannotRestore }
         guard !profile.matches(original) else { return }
-        select(profile, for: id)
+        apply(profile, replacing: original, for: id, uuid: uuid)
         guard warnings[id] == nil else { return }
-        preview = (uuid, original, profile)
+        let end = ContinuousClock.now.advanced(by: .seconds(ProfileTrial.duration))
+        preview = (uuid, ProfileTrial(original: original, candidate: profile, deadline: end))
         trialID = id
-        seconds = 15
+        seconds = ProfileTrial.duration
         timer = Task { [weak self] in
-            for _ in 0..<15 {
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            for value in (0..<ProfileTrial.duration).reversed() {
+                do {
+                    try await Task.sleep(until: end.advanced(by: .seconds(-value)), clock: .continuous)
+                } catch { return }
                 guard let self, !Task.isCancelled else { return }
-                self.seconds -= 1
+                if value == 0 || .now >= end {
+                    self.finishTrial(keep: false)
+                    return
+                }
+                self.seconds = value
             }
-            self?.finishTrial(keep: false)
         }
     }
 
@@ -178,16 +226,26 @@ final class ColorController: ObservableObject {
         guard let id = trialID, let preview else { return }
         timer?.cancel()
         timer = nil
+        confirmation?.close()
+        confirmation = nil
         self.preview = nil
         trialID = nil
         seconds = 0
-        guard !keep else { return }
-        // 用户已从系统设置切到第三份配置时，保留用户的新选择。
-        if let current = ProfileSelection.read(uuid: preview.uuid), !current.matches(preview.candidate) { return }
-        if !preview.original.isReadable && ProfileSelection.factory.write(uuid: preview.uuid) {
-            warnings[id] = "原配置文件已移除，已恢复出厂配置。"
-        } else if !preview.original.write(uuid: preview.uuid) {
-            warnings[id] = "未能恢复原配置，请在系统设置中选择原色彩描述文件。"
+        let sameScreen = DisplayCatalog.isOnline(id) && CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() == preview.uuid
+        let current = ProfileSelection.read(uuid: preview.uuid)
+        switch preview.trial.decision(keep: keep, sameScreen: sameScreen, current: current) {
+        case .leave: break
+        case .unknown:
+            if sameScreen { warnings[id] = "无法核实当前配置，请在系统设置中检查色彩描述文件。" }
+        case .restore(let profile):
+            // 即使系统重新分配编号，也只向原 UUID 发还原请求。
+            let restored = profile.write(uuid: preview.uuid)
+            guard sameScreen else { return }
+            if !restored {
+                warnings[id] = "未能恢复原配置，请在系统设置中选择原色彩描述文件。"
+            } else if profile != preview.trial.original {
+                warnings[id] = "原配置文件已移除，已恢复出厂配置。"
+            }
         }
     }
 
@@ -197,6 +255,7 @@ final class ColorController: ObservableObject {
     }
 
     func restoreAll() {
+        quickLookup = nil
         finishTrial(keep: false)
         for id in Array(sessions.keys) {
             reset(id)
@@ -221,6 +280,11 @@ final class ColorController: ObservableObject {
     }
 
     private func refreshScreens() {
+        quickLookup = nil
+        if let id = trialID, let preview,
+           !DisplayCatalog.isOnline(id) || CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() != preview.uuid {
+            finishTrial(keep: false)
+        }
         for id in Array(sessions.keys) {
             guard DisplayCatalog.isOnline(id) else {
                 sessions.removeValue(forKey: id)?.shade?.orderOut(nil)

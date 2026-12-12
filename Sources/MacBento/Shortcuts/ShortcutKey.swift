@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 提供临时防休眠、纯文本等入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
+ * [OUTPUT]: ShortcutAction 提供五个色彩收藏位及循环、临时防休眠和纯文本入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
  * [POS]: Shortcuts 的值类型边界。按物理键码识别功能键。录入命令不改变原有存档字段。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,6 +24,20 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case fineBrighter, fineDimmer, fineVolumeUp, fineVolumeDown
     case fineBacklightUp, fineBacklightDown, finePanelUp, finePanelDown, fineCombinedUp, fineCombinedDown
     case openPlainText, toggleAwake
+    case previousProfile, nextProfile, profile1, profile2, profile3, profile4, profile5
+
+    var profileChoice: ProfileQuickChoice? {
+        switch self {
+        case .previousProfile: .previous
+        case .nextProfile: .next
+        case .profile1: .slot(1)
+        case .profile2: .slot(2)
+        case .profile3: .slot(3)
+        case .profile4: .slot(4)
+        case .profile5: .slot(5)
+        default: nil
+        }
+    }
 
     var windowTile: WindowTile? { WindowTile(rawValue: rawValue) }
     var captureAction: CaptureAction? { CaptureAction(rawValue: rawValue) }
@@ -55,7 +69,12 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     var title: String {
         if self != standardAction { return "微调 · " + standardAction.title }
-        return standardTitle
+        switch profileChoice {
+        case .next: return "试用下一个色彩收藏"
+        case .previous: return "试用上一个色彩收藏"
+        case .slot(let slot): return "试用色彩收藏 \(slot)"
+        case nil: return standardTitle
+        }
     }
 
     private var standardTitle: String {

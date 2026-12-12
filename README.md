@@ -99,11 +99,11 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 
 **自定菜单栏 / Customize the menu bar**
 
-右键点图标，选择“自定菜单栏…”。在“快捷键与启动 → 菜单栏”选择图标。打开“自定左键菜单”，将十个项目分别设为常显、展开或隐藏。下次打开时点箭头显示展开项。选屏、内屏恢复和模式确认不受影响。隐藏电量后仍可进入“所有工具”。
+右键点图标，选择“自定菜单栏…”。在“快捷键与启动 → 菜单栏”选择图标。打开“自定左键菜单”，将十二个项目分别设为常显、展开或隐藏。下次打开时点箭头显示展开项。选屏、内屏恢复和模式确认不受影响。隐藏电量后仍可进入“所有工具”。
 
 未显示的电量和音量控件不会请求设备读数。硬件亮度和已启用的组合亮度共用一次背光读取。两者都不显示时，菜单跳过该读取。右键的电量入口独立保留。
 
-Right-click the icon and choose 自定菜单栏… (Customize Menu Bar). Pick a system icon and choose whether each of ten items appears by default, on expansion or never. The next time you open the menu, use the arrow to reveal the expandable rows. Display selection, panel recovery and mode confirmation stay available. Hiding battery status leaves an All Tools button.
+Right-click the icon and choose 自定菜单栏… (Customize Menu Bar). Pick a system icon and choose whether each of twelve items appears by default, on expansion or never. The next time you open the menu, use the arrow to reveal the expandable rows. Display selection, panel recovery and mode confirmation stay available. Hiding battery status leaves an All Tools button.
 
 Hidden battery and volume controls make no device requests. Hardware and enabled combined brightness share one backlight reading. Hiding both skips it. The right-click menu keeps its own battery entry.
 
@@ -207,6 +207,16 @@ The launcher scans application directories only when opened or refreshed. Only f
 
 Show Mouse Clicks persists across recordings. Video is silent by default. To include the default input once, check 仅本次录入麦克风 in the recording panel and start there. macOS requests permission if needed. Leaving, starting or cancelling clears the choice. Menu commands and keyboard shortcuts remain silent. The system toolbar has independent settings. MacBento checks for an audio track and keeps the file with a warning if the track is missing or unreadable. A track alone cannot confirm audible speech.
 
+**快速试用色彩收藏 / Quick color profile previews**
+
+在显示器的“色彩”页收藏最多五个已安装的色彩配置文件（ICC）。左键菜单可试用所选屏幕的收藏。“快捷键与启动”可绑定五个槽位，也可设置上一个和下一个。按键以指针所在屏幕为准，循环时跳过失效与重复文件。打开菜单时只读收藏，选择后才枚举系统配置。
+
+切换会重置当前调色参数。独立窗口给出 15 秒确认时间。到期未确认时只恢复原来的色彩配置。其他应用在试用期间另选的配置会保留。
+
+Save up to five installed ICC profiles per display under Color. Preview them on the selected screen in the left-click menu. Bind individual slots or cycle backward and forward in Shortcuts and Launch. Keyboard commands target the screen under the pointer. Cycling skips missing and duplicate files. The menu reads saved slots and waits until selection to enumerate installed profiles.
+
+Switching resets current tone adjustments. A separate window gives you 15 seconds to confirm. A timeout restores only the previous color profile. A different profile selected in another app during preview is preserved.
+
 **明暗曲线 / Tone curves**
 
 在显示器的“色彩”页选择“全部”、红、绿或蓝。各通道的伽马与整体伽马相乘。高光、阴影分别叠加，限制在 ±100%。每次都从原始曲线开始计算。分组时只同步当前调节的参数。暂停调色保留参数和软件亮度。此处采用独立算法，未校准到其他软件的同名数值。
@@ -227,9 +237,13 @@ The reference at 1× is SDR white. This ratio alone cannot determine luminance i
 
 打开外接屏的“硬件”。支持 DDC 输入源读取时，进入“输入源 → 编辑列表”。可从设备声明导入，或填写 1 至 255 的十进制编号，也接受带 `0x` 前缀的十六进制。可指定名称、图标、组内顺序和四个分组，也可单独隐藏。每台显示器独立保存。停用列表会保留编辑内容。
 
+启用自定列表后，左键菜单显示该屏幕的可见输入源。仅打开菜单时不查询硬件输入源。
+
 保存不会发送切换命令。切换前请核对屏幕与编号。切换后 Mac 画面会从该输入消失，部分设备需要用实体按键切回。硬件使用标准的 DDC 输入源控制码 `0x60`。脚本切换使用十进制编号。
 
 Under Hardware on an external monitor that reports DDC input selection, open Input Source → Edit List. Import reported inputs or enter codes from 1 to 255 in decimal or `0x` hexadecimal. Choose a name, icon, order and one of four groups, or hide an input. Disabling a custom list keeps the edits for that display.
+
+Enabled custom lists also appear in the left-click menu. The menu uses saved entries without querying hardware inputs.
 
 Saving a list sends no switch command. Verify the display and input before confirming. Switching away removes the Mac picture on that input. Some monitors require physical controls to switch back. Hardware writes use standard DDC code `0x60`. Command-line input codes are decimal.
 

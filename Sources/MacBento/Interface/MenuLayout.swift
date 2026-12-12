@@ -1,13 +1,13 @@
 /**
  * [INPUT]: 快捷键与启动页写入本地偏好。AppKit 在每次打开弹窗时读取布局。
  * [OUTPUT]: MenuLayout 决定可选行的显示时机。MenuIcon 向状态栏提供系统图标。
- * [POS]: 设置与菜单共用选项。选屏、内屏恢复、模式确认和退出始终保留。
+ * [POS]: 设置与菜单共用选项。输入源和色彩收藏按屏判断。选屏、内屏恢复、模式确认和退出始终保留。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
 enum QuickItem: String, CaseIterable {
-    case battery, tools, hardware, combined, dimmer, scale, resolution, rate, favorites, volume
+    case battery, tools, hardware, combined, dimmer, scale, resolution, rate, favorites, profiles, inputs, volume
 
     var title: String {
         switch self {
@@ -20,6 +20,8 @@ enum QuickItem: String, CaseIterable {
         case .resolution: "分辨率"
         case .rate: "刷新率"
         case .favorites: "收藏的模式"
+        case .profiles: "色彩收藏"
+        case .inputs: "自定输入源"
         case .volume: "输出音量"
         }
     }

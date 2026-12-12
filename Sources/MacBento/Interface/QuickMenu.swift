@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 提供活动屏与模式试用。MenuLayout 确定可见行。MenuReadings 按需访问电量、背光与声音。
+ * [INPUT]: Workspace 提供活动屏与模式试用。MenuLayout 确定可见行。DisplayChoices 按屏装入输入源与色彩收藏。MenuReadings 按需访问电量、背光与声音。
  * [OUTPUT]: QuickMenu 展开或收起次要控件。组合亮度按已启用的范围复用背光读数。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -32,6 +32,7 @@ final class QuickMenu: NSViewController {
     private lazy var rateRow = MenuControls.row(MenuControls.label("刷新率"), rates)
     private let brightnessSeparator = MenuControls.separator()
     private let modeSeparator = MenuControls.separator()
+    private lazy var deviceChoices = DisplayChoices(workspace: workspace)
     private let soundSeparator = MenuControls.separator()
     private lazy var audio = AudioController.shared
     private var audioChanges: AnyCancellable?
@@ -175,7 +176,7 @@ final class QuickMenu: NSViewController {
         saved.widthAnchor.constraint(equalToConstant: MenuControls.width).isActive = true
         append(MenuControls.row(MenuControls.label("显示器"), screens),
                backlight.row, combined.row, lightIssue, dimmer.row, brightnessSeparator,
-               scale, scaleLabels, resolutionRow, rateRow, saved, modeSeparator)
+               scale, scaleLabels, resolutionRow, rateRow, saved, deviceChoices.row, modeSeparator)
     }
 
     // MARK: - 只在选屏或系统模式变化后重建列表。读数与倒计时只更新各自所在行。
@@ -276,6 +277,7 @@ final class QuickMenu: NSViewController {
         }
         if shows(.resolution) { fill(scales, display.choices, { $0.title }) } else { scales.removeAllItems() }
         if shows(.rate) { fill(rates, display.rates, { $0.rate }) } else { rates.removeAllItems() }
+        deviceChoices.update(display, profiles: shows(.profiles), inputs: shows(.inputs))
         updateFavorites()
         readBrightness()
     }
@@ -283,7 +285,8 @@ final class QuickMenu: NSViewController {
     private func updateFavorites() {
         guard let screen else { return }
         defer {
-            modeSeparator.isHidden = scale.isHidden && resolutionRow.isHidden && rateRow.isHidden && saved.isHidden
+            modeSeparator.isHidden = scale.isHidden && resolutionRow.isHidden && rateRow.isHidden
+                && saved.isHidden && deviceChoices.row.isHidden
         }
         let ids = workspace.favorites[screen.uuid] ?? []
         let selected = ids.contains(screen.current.id)
@@ -462,7 +465,7 @@ final class QuickMenu: NSViewController {
     @objc private func selectFavorite() { preview(favorites, index: saved.indexOfSelectedItem - 1) }
 
     private func preview(_ modes: [DisplayMode], index: Int) {
-        guard let target, modes.indices.contains(index) else { return }
+        guard let target, modes.indices.contains(index), !workspace.previewingSettings else { return }
         workspace.trial.preview(modes[index], on: target)
         if target.current != modes[index] { show(target) }
     }

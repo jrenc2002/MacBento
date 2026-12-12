@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，模式跟随指针。
- * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。按音量键时读取当前输出。防休眠键只切换临时请求。纯文本动作只打开页面，不读取剪贴板。
+ * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。按音量键时读取当前输出。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。纯文本动作只打开页面，不读取剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -225,9 +225,36 @@ final class Workspace: ObservableObject {
         }
     }
 
+    var previewingSettings: Bool {
+        trial.pending || DisplayTrial.shared.busy || LayoutSession.shared.deadline != nil ||
+            ColorController.shared.trialID != nil
+    }
+
+    func previewProfile(_ choice: ProfileQuickChoice, on display: DisplayInfo) async throws {
+        try await ColorController.shared.previewFavorite(choice, on: display, blocked: {
+            self.previewingSettings
+        })
+    }
+
+    private func changeProfile(_ choice: ProfileQuickChoice) {
+        let pointer = pointerScreen
+        guard let display = screens.first(where: { $0.id == pointer }) else {
+            ShortcutController.shared.showFeedback(symbol: "paintpalette", title: "指针所在屏幕不可用", value: nil)
+            return
+        }
+        Task {
+            do {
+                try await previewProfile(choice, on: display)
+            } catch {
+                ShortcutController.shared.showFeedback(symbol: "paintpalette", title: error.localizedDescription,
+                                                       value: nil, displayID: display.id)
+            }
+        }
+    }
+
     private func changeScreen(_ action: ShortcutAction) {
         let shortcuts = ShortcutController.shared
-        guard !trial.pending, !DisplayTrial.shared.busy, LayoutSession.shared.deadline == nil else {
+        guard !previewingSettings else {
             shortcuts.showFeedback(symbol: "clock", title: "请先完成当前显示调整", value: nil)
             return
         }
@@ -291,7 +318,9 @@ final class Workspace: ObservableObject {
              .refreshRateUp, .refreshRateDown, .sleepDisplays:
             changeScreen(action)
         default:
-            if let capture = action.captureAction {
+            if let choice = action.profileChoice {
+                changeProfile(choice)
+            } else if let capture = action.captureAction {
                 closePopover?()
                 CaptureController.shared.run(capture)
             } else if let tile = action.windowTile {
