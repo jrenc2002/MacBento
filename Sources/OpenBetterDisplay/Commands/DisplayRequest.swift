@@ -8,9 +8,20 @@ import Foundation
 import CoreGraphics
 
 // MARK: - 离线屏幕只有身份，不能借用上次连接时的分辨率或硬件值。
-struct CommandDisplay {
+final class CommandDisplay {
     let endpoint: DisplayEndpoint
     let desktop: DisplayInfo?
+    private var backlight: AppleBrightnessReport?
+
+    // 一次查询内的尼特、环境光与自动亮度共享同一份快照。
+    @MainActor
+    func brightnessReport() async throws -> AppleBrightnessReport {
+        if let backlight { return backlight }
+        guard let desktop else { throw HardwareError.noDevice }
+        let report = try await DisplayHardware.appleBrightnessReport(for: desktop.id)
+        backlight = report
+        return report
+    }
 
     init(_ desktop: DisplayInfo) {
         self.desktop = desktop
@@ -62,14 +73,14 @@ enum DisplayTarget: Equatable {
 
 enum DisplayWrite: Equatable {
     case level(DDCFeature, Double)
-    case mute(Bool)
+    case mute(Bool), autoBrightness(Bool)
     case input(UInt16)
 
     init?(_ key: String, _ text: String) {
         switch key {
-        case "mute":
+        case "mute", "autobrightness":
             guard text == "on" || text == "off" else { return nil }
-            self = .mute(text == "on")
+            self = key == "mute" ? .mute(text == "on") : .autoBrightness(text == "on")
         case "changeinputsource", "input":
             guard let code = UInt16(text), (1...255).contains(code) else { return nil }
             self = .input(code)
@@ -86,6 +97,7 @@ enum DisplayWrite: Equatable {
     func submit(to screen: DisplayInfo) async throws {
         guard DisplayCatalog.identity(screen.id) == screen.uuid else { throw HardwareError.noDevice }
         switch self {
+        case .autoBrightness(let value): try await DisplayHardware.setAutoBrightness(value, for: screen.id)
         case .mute(let value): try await DisplayHardware.setMuted(value, for: screen.id)
         case .input(let code): try await DisplayHardware.selectInput(code, for: screen.id)
         case .level(let feature, let fraction):

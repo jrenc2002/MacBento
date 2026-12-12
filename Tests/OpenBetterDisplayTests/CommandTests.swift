@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 构造脚本与 get、set 参数、显示器快照、硬件读数和 JSON-RPC 请求。
+ * [INPUT]: 构造脚本、全局与单屏命令、显示器快照、硬件读数和 JSON-RPC 请求。
  * [OUTPUT]: 验证筛选、格式、目标唯一性、写入边界、百分比换算和 MCP 只读约束。
  * [POS]: Commands 回归。模拟失效编号与系统仍保留的内建屏，测试不改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -47,6 +47,38 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(DisplayRequest(["get", "-serial=12", "-name"])?.target, .serial(12))
         XCTAssertNil(DisplayRequest(["set", "-serial=0", "-brightness=0.5"]))
         XCTAssertNil(DisplayRequest(["get", "-vendor=-1", "-name"]))
+    }
+
+    func testGlobalColorCommandsDoNotAcceptDeviceTargets() throws {
+        XCTAssertEqual(CommandAction(["get", "-nightShift", "-nightShiftValue", "-trueTone"]),
+                       .systemColor(.read([.night, .warmth, .tone])))
+        XCTAssertEqual(CommandAction(["toggle", "-trueTone"]), .systemColor(.toggle(.tone)))
+        XCTAssertEqual(CommandAction(["set", "-nightShiftValue=25%"]), .systemColor(.write(.warmth, 0.25)))
+        XCTAssertEqual(CommandAction(["set", "-nightShift=off"]), .systemColor(.write(.night, 0)))
+        XCTAssertNil(CommandAction(["set", "-displayID=1", "-nightShift=on"]))
+        XCTAssertNil(CommandAction(["set", "-trueTone=on", "-nightShift=off"]))
+        XCTAssertNil(CommandAction(["toggle", "-nightShiftValue"]))
+        XCTAssertNil(CommandAction(["set", "-nightShiftValue=nan"]))
+        XCTAssertNil(CommandAction(["set", "-nightShiftValue=101%"]))
+        let state = SystemColor.Snapshot(warmth: 0.5, trueTone: false)
+        XCTAssertThrowsError(try SystemColorCommand.Key.night.value(state))
+        XCTAssertEqual(try SystemColorCommand.Key.warmth.value(state), "0.5")
+        XCTAssertEqual(try SystemColorCommand.Key.tone.value(state), "off")
+    }
+
+    func testAppleReadingsPreserveUnitsAndUnknownState() throws {
+        let report = AppleBrightnessReport(brightness: 0.6, linearBrightness: nil, autoBrightness: true,
+                                           writable: true, state: ["NitsPhysical": 322.5], ambient: nil)
+        let keys = try XCTUnwrap(DisplayRequest(["get", "-autoBrightness", "-brightnessNits", "-ambientLight"]))
+        XCTAssertEqual(keys.properties, [.apple(.auto), .apple(.nits), .apple(.ambient)])
+        XCTAssertEqual(try DisplayProperty.AppleMetric.auto.value(report), "on")
+        XCTAssertEqual(try DisplayProperty.AppleMetric.nits.value(report), "322.5")
+        XCTAssertThrowsError(try DisplayProperty.AppleMetric.ambient.value(report))
+        let encoded = try DisplayProperty.AppleMetric.report.value(report)
+        XCTAssertEqual(try JSONDecoder().decode(AppleBrightnessReport.self, from: Data(encoded.utf8)), report)
+        XCTAssertEqual(DisplayRequest(["set", "-displayID=1", "-autoBrightness=off"])?.write, .autoBrightness(false))
+        XCTAssertNil(DisplayRequest(["set", "-autoBrightness=off"]))
+        XCTAssertNil(DisplayRequest(["set", "-displayID=1", "-autoBrightness=2"]))
     }
 
     func testResolutionQuery() {

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 接收去掉可执行文件路径的参数，使用桌面查询、设备身份与硬件指令。
+ * [INPUT]: 接收去掉可执行文件路径的参数，使用系统色彩、桌面查询、设备身份与硬件指令。
  * [OUTPUT]: DisplayCommand.run 写入标准输出并返回进程退出码。错误单独送到标准错误。
- * [POS]: 无窗口入口。仅命令行显式 set 可下发硬件设置，MCP 路径只使用查询。
+ * [POS]: 无窗口入口。单屏写入与系统色彩命令分开解析，MCP 路径只使用查询。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -12,6 +12,7 @@ enum CommandAction: Equatable {
     case read(DisplayQuery, String?)
     case write(String, DDCFeature, UInt16)
     case request(DisplayRequest)
+    case systemColor(SystemColorCommand)
 
     init?(_ args: [String]) {
         if args == ["--help"] || args == ["help"] || args == ["--cli", "--help"] || args == ["--cli"] {
@@ -39,6 +40,8 @@ enum CommandAction: Equatable {
             let target: DisplayTarget = args[2] == "main" ? .main : .script(args[2])
             guard let request = DisplayRequest(reading: Array(args.dropFirst(3)), from: target) else { return nil }
             self = .request(request)
+        } else if let global = SystemColorCommand(args.first == "--cli" ? Array(args.dropFirst()) : args) {
+            self = .systemColor(global)
         } else if let request = DisplayRequest(args.first == "--cli" ? Array(args.dropFirst()) : args) {
             self = .request(request)
         } else {
@@ -62,6 +65,11 @@ enum DisplayCommand {
       get [TARGET] -resolution -hiDPI -refreshRate
       get [TARGET] -hdr -rotation -identifier=name
       get [TARGET] -hardwareBrightness -volume -hardwareContrast
+      get [TARGET] -autoBrightness | -brightnessNits | -ambientLight | -appleBrightnessReport
+      set TARGET -autoBrightness=on
+      get -nightShift -nightShiftValue -trueTone
+      set -nightShift=on | -nightShiftValue=50% | -trueTone=off
+      toggle -nightShift | -trueTone
       get [TARGET] -osEDID | -i2cEDID | -EDIDReport | -ddc -vcp=0x10
       get -identifiers                            设备身份，含离线内建屏 / Identities including an offline panel
       get -displayWithMouse -name -connected
@@ -95,6 +103,8 @@ enum DisplayCommand {
                 print(help)
             case .server:
                 try await DisplayMCP().serve()
+            case .systemColor(let command):
+                print(try await command.execute())
             case .request(let request):
                 print(try await request.execute())
             case .read(let query, let selector):

@@ -53,6 +53,8 @@ Use single or double hyphens. Choose one target.
 | `brightness`, `hardwareBrightness`, `volume`, `hardwareVolume`, `hardwareContrast` | 硬件水平为 0–1，音量指显示器扬声器 / Hardware levels from 0 to 1. Volume targets the monitor speakers |
 | `redHardwareGain`, `redHardwareBlackLevel` | 红色增益、黑电平。绿色和蓝色改用 `green` 或 `blue` 前缀 / Red gain and black level. Use `green` or `blue` for other channels |
 | `mute`, `inputSource`, `inputSourceList` | 静音、当前输入编号和设备声明的输入 / Mute, active input code and advertised inputs |
+| `autoBrightness`, `brightnessNits`, `ambientLight` | 自动亮度、物理亮度（尼特）、环境光（勒克斯）。缺失时报错 / Automatic brightness, physical nits and lux. Missing readings return an error |
+| `appleBrightnessReport` | 苹果屏幕实测值 JSON，省略未知项 / Apple display JSON report with unknown readings omitted |
 | `osEDID` | 系统保存的 EDID，Base64 编码 / System EDID in Base64 |
 | `i2cEDID`, `EDIDReport` | 读取 Base64 数据或解析报告。含设备标识 / Base64 EDID or decoded report. Includes device identifiers |
 | `ddcCapabilities`, `ddcCapabilitiesString` | 设备声明的控制码或原文 / Advertised control codes or raw capabilities |
@@ -64,6 +66,20 @@ Use `get -ddc -vcp=0x10` for the raw current value of a decimal or hexadecimal D
 
 When the panel is missing, find its ID with `get -identifiers`. If the ID is 1, use `get -displayID=1 -name -connected`. Only identity and connection status are available. Reconnect in the app before adjusting brightness.
 
+## 系统色彩 / System color
+
+这些命令影响全局设置。省略屏幕选择器。可一次查询多项。修改时只指定一项，系统确认后才返回成功。
+
+These are system-wide settings. Omit the display selector. Query multiple fields together. Each write changes one setting and checks the result.
+
+```sh
+"$OBD" get -nightShift -nightShiftValue -trueTone
+```
+
+用 `set -nightShift=on` 或 `set -trueTone=off` 写入开关。用 `toggle -nightShift` 或 `toggle -trueTone` 切换状态。用 `set -nightShiftValue=50%` 设置暖度。
+
+Use `set -nightShift=on` or `set -trueTone=off` for explicit changes. Use `toggle -nightShift` or `toggle -trueTone` to invert a switch. Set warmth using `set -nightShiftValue=50%` or a fraction from 0 to 1.
+
 ## 硬件写入 / Hardware writes
 
 写入前须选中唯一屏幕。一次只写一个值。
@@ -72,6 +88,7 @@ Select exactly one screen. Each invocation writes one setting.
 - `--cli set DISPLAY brightness|contrast|volume INTEGER` 使用整数 0–100。Use integer percentages from 0 to 100.
 - `--cli set DISPLAY input CODE` 使用十进制编号 1–255。Use a decimal input code from 1 to 255.
 - `set TARGET -hardwareBrightness=0.8` 也可写 `-hardwareBrightness=80%` 或 `-hardwareBrightness -value=0.8`。Use a fraction or a percentage for any hardware level listed above.
+- `set TARGET -autoBrightness=on` 改变受支持苹果屏的自动亮度。Use `on` or `off` to control automatic brightness on a supported Apple display.
 - `set TARGET -mute=on` 与 `-mute=off` 控制静音。Use `on` or `off` for mute.
 - `set TARGET -changeInputSource=CODE` 切换信号源，会中断当前画面。Changing inputs interrupts the current picture.
 

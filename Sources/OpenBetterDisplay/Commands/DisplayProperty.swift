@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 使用 CommandDisplay 身份、可选桌面和当前连接状态、AdvancedDisplayAPI 的 HDR 状态与硬件通道。
+ * [INPUT]: 使用 CommandDisplay 身份、可选桌面、Apple 亮度报告、AdvancedDisplayAPI 的 HDR 状态与硬件通道。
  * [OUTPUT]: DisplayProperty 按属性读取纯文本。仅模式列表和硬件诊断会发起额外探测。
  * [POS]: 兼容 get 的属性名称和量纲，保留脚本 JSON 接口原有的百分数语义。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -11,7 +11,28 @@ enum DisplayProperty: Equatable {
     case resolution, pixels, hiDPI, rate, rotation, hdr, main, connected, placement
     case name, displayID, uuid, vendor, model, serial, identifiers, modes, rates
     case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
-    case level(DDCFeature), mute, input
+    case level(DDCFeature), mute, input, apple(AppleMetric)
+
+    enum AppleMetric: String {
+        case auto = "autobrightness", nits = "brightnessnits", ambient = "ambientlight"
+        case report = "applebrightnessreport"
+
+        func value(_ report: AppleBrightnessReport) throws -> String {
+            switch self {
+            case .auto:
+                if let enabled = report.autoBrightness { return enabled ? "on" : "off" }
+            case .nits:
+                if let nits = report.nits { return String(nits) }
+            case .ambient:
+                if let lux = report.ambientLux { return String(lux) }
+            case .report:
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = .sortedKeys
+                return String(decoding: try encoder.encode(report), as: UTF8.self)
+            }
+            throw HardwareError.unsupported
+        }
+    }
 
     static let levels: [String: DDCFeature] = [
         "brightness": .brightness, "hardwarebrightness": .brightness, "hardwarecontrast": .contrast,
@@ -47,6 +68,7 @@ enum DisplayProperty: Equatable {
     }
 
     init?(key: String) {
+        if let metric = AppleMetric(rawValue: key) { self = .apple(metric); return }
         if let field = Self.identifier(key) { self = field; return }
         if let level = Self.levels[key] { self = .level(level); return }
         switch key {
@@ -93,6 +115,7 @@ enum DisplayProperty: Equatable {
         let id = screen.id
         // 身份与在线状态始终可查。桌面数据只能来自活动快照。
         switch self {
+        case .apple(let metric): return try await metric.value(device.brightnessReport())
         case .connected: return DisplayCatalog.isOnline(id) ? "on" : "off"
         case .name: return screen.name
         case .displayID: return String(id)

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 命令行参数决定启动方式。AppKit 发送应用、窗口和菜单事件。
+ * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口和菜单事件。
  * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 按需挂载 SwiftUI 并在关闭时释放窗口。
  * [POS]: 只有 Workspace 和状态栏图标常驻，后台快捷键与虚拟屏不依赖主窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,7 +10,7 @@ import SwiftUI
 enum Launcher {
     @MainActor static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
-        if let flag = args.first, ["--cli", "--mcp", "--help", "get", "set", "help"].contains(flag) {
+        if let flag = args.first, ["--cli", "--mcp", "--help", "get", "set", "toggle", "help"].contains(flag) {
             exit(await DisplayCommand.run(args))
         }
         launch()
