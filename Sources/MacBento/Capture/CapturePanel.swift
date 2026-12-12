@@ -1,5 +1,5 @@
 /**
- * [INPUT]: CaptureController 提供当前任务、截屏目的地、延时和已核验的输出文件。
+ * [INPUT]: CaptureController 提供任务、目的地、延时和已核验的输出。共用工具页的玻璃背景。
  * [OUTPUT]: CapturePanel 提供三种截屏和两种无声录屏，并可单独打开系统截屏工具栏。
  * [POS]: 工具页只表达用户意图。打开页面不会启动采集或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -47,6 +47,7 @@ struct CapturePanel: View {
                         action(.captureArea, symbol: "viewfinder")
                         action(.captureWindow, symbol: "macwindow")
                     }
+                    .groupToolGlass()
                     hint(capture.clipboard ? "直接拷贝到剪贴板。按 Esc 取消选区或窗口截屏。"
                                           : "PNG 保存到“图片/MacBento”。按 Esc 取消选区或窗口截屏。")
                 }
@@ -61,6 +62,7 @@ struct CapturePanel: View {
                         action(.recordScreen, symbol: "video")
                         action(.recordArea, symbol: "rectangle.dashed")
                     }
+                    .groupToolGlass()
                     hint("主屏直接录制。选区在拖选结束后录制。点击菜单栏的“停止录屏”，或再按一次相同快捷键。MOV 保存到“影片/MacBento”。")
                 }
                 Divider()
@@ -92,7 +94,7 @@ struct CapturePanel: View {
     }
 
     @ViewBuilder private func action(_ action: CaptureAction, symbol: String) -> some View {
-        let button = Button { capture.run(action) } label: {
+        Button { capture.run(action) } label: {
             VStack(spacing: 8) {
                 Image(systemName: symbol)
                     .font(.system(size: 24, weight: .medium))
@@ -100,17 +102,11 @@ struct CapturePanel: View {
                     .frame(height: 27)
                 Text(action.title).font(.body.weight(.medium))
             }
-            .frame(maxWidth: .infinity, minHeight: 75)
+            .frame(maxWidth: .infinity, minHeight: 85)
+            .toolSurface(radius: 17)
             .contentShape(Rectangle())
-        }.disabled(capture.action != nil)
-        #if compiler(>=6.2)
-        if #available(macOS 26, *) {
-            button.buttonStyle(.glass).buttonBorderShape(.roundedRectangle(radius: 17))
-        } else {
-            button.buttonStyle(.bordered)
         }
-        #else
-        button.buttonStyle(.bordered)
-        #endif
+        .buttonStyle(.plain)
+        .disabled(capture.action != nil)
     }
 }

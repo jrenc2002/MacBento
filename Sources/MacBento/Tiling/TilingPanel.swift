@@ -1,5 +1,5 @@
 /**
- * [INPUT]: WindowTiler 给出最近使用的应用。WindowTile 提供动作、名称和布局，WindowAccess 只读授权状态。
+ * [INPUT]: WindowTiler 给出最近应用，WindowTile 提供布局，WindowAccess 只读授权状态。复用首页的玻璃控件。
  * [OUTPUT]: TilingPanel 预览每种布局，按用户选择分屏或还原。间距以逻辑点保存。
  * [POS]: 分屏的原生工具页。权限提示仅由授权按钮触发，预览和执行使用同一份分区算法。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -31,6 +31,7 @@ struct TilingPanel: View {
                     }
                     Spacer()
                     Button("快捷键", systemImage: "command") { workspace.page = .shortcuts }
+                        .buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 7).toolSurface(radius: 17)
                 }
                 if !trusted {
                     HStack(spacing: 12) {

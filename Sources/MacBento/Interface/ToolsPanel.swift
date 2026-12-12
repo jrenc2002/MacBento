@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。工具索引补充固定入口与中英文搜索词。
- * [OUTPUT]: ToolGroup 为侧栏和首页提供同一组目的地。ToolsPanel 按名称或用途查找并打开工具。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页。ToolsPanel 搜索工具，常用入口共享原生玻璃容器。
  * [POS]: 首页只读已有快照。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -54,11 +54,11 @@ struct ToolGroup: Identifiable {
                       "pip stream 窗口 画面")
         ]),
         ToolGroup(id: "控制", entries: [
-            ToolEntry(.audio, "声音", "输出设备、音量和均衡器", "speaker.wave.2.fill", .orange,
-                      "audio volume sound 静音 balance 平衡 调音 音效 声道 滤波 动态 压缩器 噪声门 电平 eq equalizer"),
+            ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,
+                      "audio volume sound 输出设备 静音 balance 平衡 调音 音效 声道 滤波 动态 压缩器 噪声门 电平 eq equalizer"),
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
                       "network remote tv 电视 遥控"),
-            ToolEntry(.shortcuts, "快捷键与启动", "自定义按键和登录启动", "command", .blue,
+            ToolEntry(.shortcuts, "快捷键与启动", "按键和登录项", "command", .blue,
                       "hotkey shortcuts startup launch 开机 菜单栏")
         ])
     ]
@@ -74,7 +74,9 @@ struct ToolGroup: Identifiable {
             displays.append(ToolEntry(.screen(panel.target.id), panel.target.name, panel.state.rawValue,
                                       "laptopcomputer", .cyan, lid + " 重新连接 恢复 reconnect"))
         }
-        return displays.isEmpty ? utilities : [ToolGroup(id: "显示器", entries: displays)] + utilities
+        var result = utilities
+        if !displays.isEmpty { result.insert(ToolGroup(id: "显示器", entries: displays), at: 1) }
+        return result
     }
 
     func matching(_ search: String) -> ToolGroup? {
@@ -90,56 +92,74 @@ struct ToolGroup: Identifiable {
 
 struct ToolsPanel: View {
     @EnvironmentObject private var workspace: Workspace
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     @State private var search = ""
+    @FocusState private var searching: Bool
     let catalog: [ToolGroup]
 
     var body: some View {
         let groups = catalog.compactMap { $0.matching(search) }
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 10) {
                     Image(nsImage: NSApp.applicationIconImage)
-                        .resizable().frame(width: 64, height: 64).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("MacBento").font(.largeTitle.weight(.bold))
-                        Text("Mac 常用工具").foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    TextField("搜索工具或功能", text: $search)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: 215)
-                        .onSubmit {
-                            if groups.count == 1, groups[0].entries.count == 1 {
-                                workspace.page = groups[0].entries[0].id
+                        .resizable().frame(width: 50, height: 50).accessibilityHidden(true)
+                    Text("MacBento").font(.system(size: 26, weight: .bold, design: .rounded))
+                    Spacer(minLength: 12)
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("搜索工具或功能", text: $search)
+                            .textFieldStyle(.plain)
+                            .focused($searching)
+                            .onSubmit {
+                                if groups.count == 1, groups[0].entries.count == 1 {
+                                    workspace.page = groups[0].entries[0].id
+                                }
                             }
+                            .onExitCommand { search = ""; searching = false }
+                        if !search.isEmpty {
+                            Button("清空", systemImage: "xmark.circle.fill") { search = ""; searching = true }
+                                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
                         }
-                        .onExitCommand { search = "" }
+                    }
+                    .padding(.horizontal, 14).frame(maxWidth: 250, minHeight: 36)
+                    .toolSurface(radius: 20)
+                    .contentShape(Capsule()).onTapGesture { searching = true }
                 }
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 9) {
                         Text(group.id).font(.headline)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 12)], spacing: 10) {
+                        let featured = group.id == ToolGroup.utilities.first?.id
+                        let columns = group.entries.count == 3 || featured ? CGFloat(185) : 222
+                        let size: GridItem.Size = group.entries.count == 1 ? .flexible() : .adaptive(minimum: columns)
+                        LazyVGrid(columns: [GridItem(size, spacing: 10)], spacing: 9) {
                             ForEach(group.entries) { entry in
                                 Button { workspace.page = entry.id } label: {
-                                    HStack(spacing: 12) {
+                                    HStack(spacing: 11) {
                                         Image(systemName: entry.symbol)
-                                            .font(.system(size: 17, weight: .medium))
-                                            .foregroundStyle(.white).frame(width: 36, height: 36)
-                                            .background(entry.tint.gradient, in: RoundedRectangle(cornerRadius: 9))
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(entry.title).fontWeight(.medium)
+                                            .font(.system(size: featured ? 19 : 16, weight: .medium))
+                                            .foregroundStyle(.white)
+                                            .frame(width: featured ? 38 : 32, height: featured ? 38 : 32)
+                                            .background(entry.tint.gradient, in: RoundedRectangle(cornerRadius: featured ? 11 : 9))
+                                            .accessibilityHidden(true)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(entry.title).fontWeight(.semibold)
                                             Text(entry.subtitle).font(.callout).foregroundStyle(.secondary)
                                         }.lineLimit(1)
                                         Spacer(minLength: 0)
-                                        Image(systemName: "chevron.right")
-                                            .font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                                        if !featured {
+                                            Image(systemName: "chevron.right").font(.caption.weight(.medium))
+                                                .foregroundStyle(.tertiary).accessibilityHidden(true)
+                                        }
                                     }
-                                    .padding(13)
+                                    .padding(.horizontal, 12).padding(.vertical, featured ? 13 : 9)
                                     .contentShape(Rectangle())
                                 }
-                                .buttonStyle(ToolButtonStyle())
+                                .buttonStyle(ToolButtonStyle(featured: featured))
+                                .help(entry.subtitle)
                             }
                         }
+                        .groupToolGlass(featured)
                     }
                 }
                 if groups.isEmpty {
@@ -147,17 +167,79 @@ struct ToolsPanel: View {
                     Button("显示所有工具") { search = "" }.frame(maxWidth: .infinity)
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 22).padding(.vertical, 16)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background {
+            Color(nsColor: .windowBackgroundColor)
+            if !opaque {
+                LinearGradient(colors: [.cyan.opacity(0.13), .indigo.opacity(0.07), .clear],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }
     }
 }
 
 private struct ToolButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? Color.accentColor.opacity(0.14) : Color(nsColor: .controlBackgroundColor),
-                        in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(.primary.opacity(0.075)))
+    let featured: Bool
+    @State private var hovering = false
+
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        let radius: CGFloat = featured ? 19 : 14
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let label = configuration.label
+            .background((configuration.isPressed ? Color.accentColor.opacity(0.17) :
+                         hovering ? Color.primary.opacity(0.055) : .clear), in: shape)
+            .onHover { hovering = $0 }
+        if featured {
+            label.toolSurface(radius: radius)
+        } else {
+            label.background(.background.opacity(0.73), in: shape)
+                .overlay(shape.strokeBorder(.primary.opacity(0.065)))
+        }
+    }
+}
+
+// MARK: - 分组渲染原生玻璃控件，减少透明度时改用不透明的系统底色。
+extension View {
+    @ViewBuilder func groupToolGlass(_ enabled: Bool = true) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *), enabled {
+            GlassEffectContainer(spacing: 6) { self }
+        } else { self }
+        #else
+        self
+        #endif
+    }
+
+    func toolSurface(radius: CGFloat) -> some View {
+        modifier(ToolSurface(radius: radius))
+    }
+}
+
+private struct ToolSurface: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    let radius: CGFloat
+
+    @ViewBuilder func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if opaque {
+            content.background(Color(nsColor: .controlBackgroundColor), in: shape)
+                .overlay(shape.strokeBorder(.secondary.opacity(0.3)))
+        } else {
+            #if compiler(>=6.2)
+            if #available(macOS 26, *) {
+                // 玻璃只作用于背景，标题和图标始终沿用当前窗口的前景色。
+                content.background {
+                    Color.clear.glassEffect(.regular.interactive(), in: shape)
+                        .background(.background.opacity(0.36), in: shape)
+                        .overlay(shape.strokeBorder(.primary.opacity(0.075)))
+                }
+            } else {
+                content.background(.regularMaterial, in: shape)
+            }
+            #else
+            content.background(.regularMaterial, in: shape)
+            #endif
+        }
     }
 }

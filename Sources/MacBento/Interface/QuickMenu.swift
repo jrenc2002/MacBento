@@ -1,6 +1,6 @@
 /**
- * [INPUT]: Workspace 提供活动屏、屏盖角度与模式试用，AudioController 与 ColorController 发布变化。
- * [OUTPUT]: QuickMenu 展示亮度、缩放、刷新率、收藏和音量来源。组合音量未知时提供手动同步。
+ * [INPUT]: Workspace 提供活动屏与模式试用。音量和颜色控制器发布变化。打开时读取一次电量。
+ * [OUTPUT]: QuickMenu 展示屏幕和音量调节。提供电池、分屏、取色、截屏和快速启动入口。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -59,6 +59,19 @@ final class QuickMenu: NSViewController {
         stack.spacing = 11
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         view = stack
+        let summary = BatterySnapshot.current.menuTitle
+        let battery = NSButton(title: summary ?? "所有工具", target: self,
+                               action: summary == nil ? #selector(tools) : #selector(power))
+        battery.isBordered = false
+        battery.alignment = .left
+        battery.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        battery.lineBreakMode = .byTruncatingTail
+        append(MenuControls.row(battery,
+               MenuControls.icon("rectangle.split.2x1", "快速分屏", self, #selector(tiling)),
+               MenuControls.icon("camera.viewfinder", "截屏与录屏", self, #selector(captures)),
+               MenuControls.icon("eyedropper", "屏幕取色", self, #selector(pixel)),
+               MenuControls.icon("magnifyingglass", "快速启动", self, #selector(launcher))),
+               MenuControls.separator())
         if let panel = workspace.missingPanel {
             let angle = panel.lid.angle.map { " · \($0)°" } ?? ""
             let button = NSButton(title: panel.target.name + " · " + panel.state.rawValue + angle,
@@ -322,6 +335,12 @@ final class QuickMenu: NSViewController {
     @objc private func toggleMute() { audio.toggleMute() }
     @objc private func changeVolume() { audio.setVolume(volume.slider.doubleValue) }
     @objc private func resetDimming() { color.restoreAll() }
+    @objc private func tools() { workspace.show(.tools) }
+    @objc private func power() { workspace.show(.battery) }
+    @objc private func tiling() { workspace.show(.tiling) }
+    @objc private func captures() { workspace.show(.capture) }
+    @objc private func pixel() { workspace.show(.pixel) }
+    @objc private func launcher() { workspace.show(.launcher) }
     @objc private func recover() {
         guard let panel = workspace.missingPanel else { return }
         workspace.page = .screen(panel.target.id)

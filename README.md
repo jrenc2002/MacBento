@@ -5,9 +5,13 @@
 
 **macOS 14+ · SwiftUI + AppKit · MIT · 0.7.0 preview**
 
-MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏调亮度、缩放和音量。在主窗口排列屏幕、创建虚拟桌面、打开画中画或设置快捷键。界面为简体中文。
+MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字或在屏幕上取色。界面为简体中文。
 
-MacBento brings everyday Mac utilities together in one native app. Adjust brightness, scaling and volume from the menu bar. Arrange displays, create virtual screens, open picture in picture or customize shortcuts in the main window. The interface is in Simplified Chinese.
+MacBento brings everyday Mac utilities together in one native app. Tile windows, capture screenshots, record video and check your battery from the menu bar. Adjust displays, launch apps, recognize text or pick colors. The interface is in Simplified Chinese.
+
+在 macOS 26 及以上，首页搜索框和常用工具使用[液态玻璃](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)。较早系统沿用原生材质。若要从源码构建玻璃效果，请用 Xcode 26 及以上版本和配套 SDK。
+
+On macOS 26 and later, search and common actions use [Liquid Glass](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views). Earlier versions use native materials. Build with Xcode 26 or later and its matching SDK for the glass effects.
 
 项目原名 OpenBetterDisplay。新版沿用原来的应用标识，保留模拟合盖、收藏、虚拟屏和快捷键设置。切换版本前请先退出旧版，避免两个进程同时控制设备。
 
