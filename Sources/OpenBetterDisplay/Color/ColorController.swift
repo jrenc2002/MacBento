@@ -1,7 +1,7 @@
 /**
  * [INPUT]: AppKit 提供屏幕和窗口生命周期，ToneCurve 与 ProfileSelection 读写显示状态。
- * [OUTPUT]: ColorController.shared 让菜单和色彩面板共用每块屏幕的临时调节。
- * [POS]: Color 的主线程状态源。遮罩独立于校色曲线，退出时保留用户明确选择的 ICC。
+ * [OUTPUT]: ColorController.shared 让菜单和色彩面板共用调节状态，限时试用新 ICC。
+ * [POS]: Color 的主线程状态源。跨窗口保留试用计时，退出时还原未确认的配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -23,6 +23,10 @@ final class ColorController: ObservableObject {
 
     @Published private var sessions: [CGDirectDisplayID: Session] = [:]
     @Published private(set) var warnings: [CGDirectDisplayID: String] = [:]
+    @Published private(set) var trialID: CGDirectDisplayID?
+    @Published private(set) var seconds = 0
+    private var preview: (uuid: CFUUID, original: ProfileSelection, candidate: ProfileSelection)?
+    private var timer: Task<Void, Never>?
     private var screenChanges: AnyCancellable?
 
     private init() {
@@ -81,6 +85,7 @@ final class ColorController: ObservableObject {
     }
 
     func select(_ profile: ProfileSelection, for id: CGDirectDisplayID) {
+        guard trialID != id else { return }
         guard let current = ProfileSelection.read(id) else {
             warnings[id] = "系统未提供当前色彩配置，无法切换。"
             return
@@ -99,12 +104,49 @@ final class ColorController: ObservableObject {
         warnings[id] = nil
     }
 
+    // MARK: - 仅在用户明确选择试用后切换。关闭面板不取消计时。
+
+    func tryProfile(_ profile: ProfileSelection, replacing original: ProfileSelection,
+                    for id: CGDirectDisplayID, uuid: CFUUID) throws {
+        guard trialID == nil, CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() == uuid,
+              ProfileSelection.read(id) == original else { throw RetouchProfile.Issue.changed }
+        select(profile, for: id)
+        guard warnings[id] == nil else { return }
+        preview = (uuid, original, profile)
+        trialID = id
+        seconds = 15
+        timer = Task { [weak self] in
+            for _ in 0..<15 {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.seconds -= 1
+            }
+            self?.finishTrial(keep: false)
+        }
+    }
+
+    func finishTrial(keep: Bool) {
+        guard let id = trialID, let preview else { return }
+        timer?.cancel()
+        timer = nil
+        self.preview = nil
+        trialID = nil
+        seconds = 0
+        guard !keep else { return }
+        // 用户已从系统设置切到第三份配置时，保留用户的新选择。
+        if let current = ProfileSelection.read(uuid: preview.uuid), !current.matches(preview.candidate) { return }
+        if !preview.original.write(uuid: preview.uuid) {
+            warnings[id] = "未能恢复原配置，请在系统设置中选择原色彩描述文件。"
+        }
+    }
+
     func reset(_ id: CGDirectDisplayID) {
         setBrightness(1, for: id)
         apply(ToneSettings(), to: id)
     }
 
     func restoreAll() {
+        finishTrial(keep: false)
         for id in Array(sessions.keys) {
             reset(id)
             if sessions[id]?.original == nil { sessions[id] = nil }

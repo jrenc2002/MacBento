@@ -1,7 +1,7 @@
 /**
  * [INPUT]: ColorSync 提供已安装的配置和设备默认配置标识。
  * [OUTPUT]: DisplayProfile 枚举 RGB 显示配置，ProfileSelection 区分出厂配置和自定义文件。
- * [POS]: Color 的持久配置边界。还原出厂设置时清除覆盖，保留系统默认配置的后续变化。
+ * [POS]: Color 的持久配置边界。按 UUID 撤回试用，避免重插后覆盖另一屏的配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import ColorSync
@@ -39,10 +39,20 @@ enum ProfileSelection: Hashable {
     case factory
     case custom(URL)
 
+    // ColorSync 返回解析过符号链接的路径。Picker 的哈希仍按原 URL 计算。
+    func matches(_ other: Self) -> Bool {
+        guard case .custom(let left) = self, case .custom(let right) = other else { return self == other }
+        return left.resolvingSymlinksInPath().path == right.resolvingSymlinksInPath().path
+    }
+
     static func read(_ id: CGDirectDisplayID) -> Self? {
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return nil }
+        return read(uuid: uuid)
+    }
+
+    static func read(uuid: CFUUID) -> Self? {
         let deviceClass = kColorSyncDisplayDeviceClass.takeUnretainedValue()
-        guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
-              let info = ColorSyncDeviceCopyDeviceInfo(deviceClass, uuid)?.takeRetainedValue() as? [String: Any]
+        guard let info = ColorSyncDeviceCopyDeviceInfo(deviceClass, uuid)?.takeRetainedValue() as? [String: Any]
         else { return nil }
         let factoryKey = kColorSyncFactoryProfiles.takeUnretainedValue() as String
         let customKey = kColorSyncCustomProfiles.takeUnretainedValue() as String
@@ -62,6 +72,10 @@ enum ProfileSelection: Hashable {
 
     func write(_ id: CGDirectDisplayID) -> Bool {
         guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return false }
+        return write(uuid: uuid)
+    }
+
+    func write(uuid: CFUUID) -> Bool {
         let value: Any
         switch self {
         case .factory: value = NSNull()

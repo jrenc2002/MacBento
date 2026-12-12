@@ -1,10 +1,12 @@
 /**
- * [INPUT]: ColorController 发布每屏调节状态，DisplayProfile 异步列出可用的 ICC 配置。
+ * [INPUT]: ColorController 发布每屏调节状态，RetouchProfile 从当前配置生成新的 ICC。
  * [OUTPUT]: ColorPanel(displayID:) 提供原生调光、白点、明暗曲线和色彩配置选项。
  * [POS]: Color 的详情页。滑块只显示已成功写入的值，持久配置与临时调节分区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import ColorSync
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct ColorPanel: View {
@@ -13,6 +15,10 @@ struct ColorPanel: View {
     @State private var profiles: [DisplayProfile] = []
     @State private var selected: ProfileSelection?
     @State private var loading = true
+    @State private var retouch = RetouchProfile()
+    @State private var importing = false
+    @State private var generating = false
+    @State private var issue: String?
 
     var body: some View {
         Form {
@@ -36,6 +42,7 @@ struct ColorPanel: View {
             } footer: {
                 Text("软件调光不会改变背光。调至最低时，仍保留一成画面。")
             }
+            .disabled(controller.trialID == displayID)
             Section {
                 control("红色", symbol: "r.circle", value: binding(\.red), range: 0.5...1.5)
                 control("绿色", symbol: "g.circle", value: binding(\.green), range: 0.5...1.5)
@@ -46,13 +53,108 @@ struct ColorPanel: View {
             } footer: {
                 Text("退出应用时，调光和色彩会自动还原。")
             }
+            .disabled(controller.trialID == displayID)
             profileSection
+                .disabled(controller.trialID == displayID || generating)
+            retouchSection
         }
         .formStyle(.grouped)
         .task(id: displayID) { await reloadProfiles() }
+        .onChange(of: controller.trialID) { _, _ in selected = ProfileSelection.read(displayID) }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .plainText]) {
+            result in
+            Task {
+                do {
+                    let url = try result.get()
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    retouch.cube = try await StreamCube.load(url)
+                    issue = nil
+                } catch { issue = error.localizedDescription }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             selected = ProfileSelection.read(displayID)
         }
+    }
+
+    private var retouchSection: some View {
+        Section {
+            if controller.trialID == displayID {
+                HStack {
+                    Text("\(controller.seconds) 秒后恢复原配置").monospacedDigit()
+                    Spacer()
+                    Button("立即恢复") { controller.finishTrial(keep: false) }
+                    Button("保留配置") { controller.finishTrial(keep: true) }.buttonStyle(.borderedProminent)
+                }
+            } else {
+                Group {
+                    control("饱和度", symbol: "drop", value: $retouch.saturation, range: 0...2)
+                    control("色相", symbol: "paintpalette", value: $retouch.hue, range: -180...180, step: 1) {
+                        "\(Int($0.rounded()))°"
+                    }
+                    LabeledContent("三维色表") {
+                        if let cube = retouch.cube {
+                            Text(verbatim: cube.name).lineLimit(1).truncationMode(.middle)
+                            Button("移除") { retouch.cube = nil }
+                        }
+                        Button("导入 .cube…") { importing = true }
+                    }
+                    if retouch.cube != nil {
+                        control("色表强度", symbol: "cube", value: $retouch.strength, range: 0...1)
+                    }
+                    HStack {
+                        Button("重置参数") {
+                            retouch = RetouchProfile()
+                            issue = nil
+                        }
+                        Spacer()
+                        if generating { ProgressView().controlSize(.small) }
+                        Button("导出 ICC…") { Task { await saveProfile(preview: false) } }
+                        Button("保存并试用…") { Task { await saveProfile(preview: true) } }
+                            .disabled(selected == nil || controller.trialID != nil)
+                    }
+                    .disabled(retouch.isNeutral)
+                }
+                .disabled(generating || loading)
+            }
+            if let issue {
+                Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+        } header: {
+            Text("制作桌面色彩配置 · 实验性")
+        } footer: {
+            Text("基于当前配置另存新文件。试用 15 秒，未确认自动恢复。请保留正在使用的文件。仅影响经 ColorSync 转换的画面，部分游戏和 HDR 内容会绕过转换。")
+        }
+    }
+
+    private func saveProfile(preview: Bool) async {
+        guard !generating else { return }
+        generating = true
+        issue = nil
+        defer { generating = false }
+        do {
+            let original = ProfileSelection.read(displayID)
+            if preview && original == nil { throw RetouchProfile.Issue.changed }
+            guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue(),
+                  let base = ColorSyncProfileCreateWithDisplayID(displayID)?.takeRetainedValue(),
+                  let bytes = ColorSyncProfileCopyData(base, nil)?.takeRetainedValue() as Data?
+            else { throw RetouchProfile.Issue.unsupported }
+            let name = "OpenBetterDisplay-" + UUID().uuidString.prefix(8)
+            let style = retouch
+            let output = try await Task.detached(priority: .userInitiated) {
+                try style.generate(from: bytes, name: String(name))
+            }.value
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = name + ".icc"
+            panel.allowedContentTypes = [UTType(filenameExtension: "icc") ?? .data]
+            panel.prompt = preview ? "保存并试用" : "导出"
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            try output.write(to: url, options: .withoutOverwriting)
+            if preview, let original {
+                try controller.tryProfile(.custom(url), replacing: original, for: displayID, uuid: uuid)
+            }
+        } catch { issue = error.localizedDescription }
     }
 
     @ViewBuilder
@@ -107,10 +209,10 @@ struct ColorPanel: View {
         }
     }
 
-    private func control(_ title: String, symbol: String, value: Binding<Double>, range: ClosedRange<Double>,
+    private func control(_ title: String, symbol: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double = 0.01,
                          format: (Double) -> String = { "\(Int(($0 * 100).rounded()))%" }) -> some View {
         LabeledContent {
-            Slider(value: value, in: range, step: 0.01) { Text(title) }
+            Slider(value: value, in: range, step: step) { Text(title) }
                 .labelsHidden()
                 .frame(maxWidth: 320)
                 .accessibilityValue(format(value.wrappedValue))

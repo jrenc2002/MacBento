@@ -11,7 +11,7 @@
 
 - LayoutTests.swift 验证吸附、布局保护、试用和热插拔。
 
-- ColorTests.swift 验证临时调光及色彩曲线。
+- ColorTests.swift 验证临时调光、曲线、ICC 变换和撤回识别。
 
 - VirtualTests.swift 验证虚拟屏配置与生命周期。
 

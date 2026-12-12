@@ -1,14 +1,67 @@
 /**
- * [INPUT]: 使用合成校色曲线与 ColorSync 配置字典。
- * [OUTPUT]: 验证调光边界、三通道调节和配置还原语义。
- * [POS]: Color 的纯运算回归测试，避免写入开发者的显示设备。
+ * [INPUT]: 使用合成校色曲线及系统内置 sRGB 和 Display P3 配置。
+ * [OUTPUT]: 验证调光和配置还原，用真实 ColorSync 转换检查新 ICC 的像素结果。
+ * [POS]: Color 离线测试。所有配置驻留内存，不写入显示设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import ColorSync
 import XCTest
 @testable import OpenBetterDisplay
 
 final class ColorTests: XCTestCase {
     private let original = ToneCurve(red: [0, 0.2, 1], green: [0, 0.4, 1], blue: [0, 0.6, 1])
+    private let swap = """
+    LUT_3D_SIZE 2
+    0 0 0
+    0 0 1
+    0 1 0
+    0 1 1
+    1 0 0
+    1 0 1
+    1 1 0
+    1 1 1
+    """
+
+    private func convert(_ style: RetouchProfile, colorSpace: CFString) throws -> [Float] {
+        let base = try XCTUnwrap(ColorSyncProfileCreateWithName(colorSpace)?.takeRetainedValue())
+        let data = try XCTUnwrap(ColorSyncProfileCopyData(base, nil)?.takeRetainedValue() as Data?)
+        let generated = try style.generate(from: data, name: "OpenBetterDisplay-Test")
+        let profile = try XCTUnwrap(ColorSyncProfileCreate(generated as CFData, nil)?.takeRetainedValue())
+        XCTAssertTrue(ColorSyncProfileVerify(profile, nil, nil))
+        XCTAssertEqual(ColorSyncProfileCopyDescriptionString(profile)?.takeRetainedValue() as String?,
+                       "OpenBetterDisplay-Test")
+        return try RetouchProfile.convert([1, 0, 0, 0.5, 0.25, 0.75], from: base, to: profile)
+    }
+
+    func testColorSyncConvertsRedBlueAndMidtonesForICC2And4() throws {
+        let cube = try StreamCube(name: "swap.cube", text: swap)
+        for name in [kColorSyncSRGBProfile.takeUnretainedValue(), kColorSyncDisplayP3Profile.takeUnretainedValue()] {
+            let result = try convert(RetouchProfile(cube: cube), colorSpace: name)
+            let expected: [Float] = [0, 0, 1, 0.75, 0.25, 0.5]
+            for (value, target) in zip(result, expected) { XCTAssertEqual(value, target, accuracy: 0.005) }
+            let half = try convert(RetouchProfile(cube: cube, strength: 0.5), colorSpace: name)
+            XCTAssertEqual(half[0], 0.5, accuracy: 0.005)
+            XCTAssertEqual(half[2], 0.5, accuracy: 0.005)
+        }
+    }
+
+    func testColorSyncConvertsSaturationAndHue() throws {
+        let name = kColorSyncSRGBProfile.takeUnretainedValue()
+        let gray = try convert(RetouchProfile(saturation: 0), colorSpace: name)
+        XCTAssertEqual(gray[0], gray[1], accuracy: 0.005)
+        XCTAssertEqual(gray[1], gray[2], accuracy: 0.005)
+        let rotated = try convert(RetouchProfile(hue: 120), colorSpace: name)
+        XCTAssertEqual(rotated[0], 0, accuracy: 0.005)
+        XCTAssertEqual(rotated[1], 1, accuracy: 0.005)
+        XCTAssertEqual(rotated[2], 0, accuracy: 0.005)
+    }
+
+    func testRefusesBlackDisplayProfile() throws {
+        let cube = try StreamCube(name: "black.cube", text: swap.replacingOccurrences(of: "1", with: "0"))
+        XCTAssertThrowsError(try convert(RetouchProfile(cube: cube), colorSpace: kColorSyncSRGBProfile.takeUnretainedValue())) {
+            guard case RetouchProfile.Issue.flat = $0 else { return XCTFail("色表错误类型不符") }
+        }
+    }
 
     func testDimmingRetainsVisibleDesktop() {
         XCTAssertEqual(ColorController.shadeOpacity(-1), 0.9)
@@ -54,5 +107,13 @@ final class ColorTests: XCTestCase {
         XCTAssertEqual(resolve(["42": NSNull()]), .factory)
         XCTAssertNil(resolve(["42": 42]))
         XCTAssertNil(ProfileSelection.selection(factory: ["1": [:], "2": [:]], custom: [:], defaultKey: "default"))
+    }
+
+    func testRollbackRecognizesColorSyncCanonicalURL() {
+        let candidate = ProfileSelection.custom(URL(fileURLWithPath: "/tmp"))
+        let resolved = ProfileSelection.custom(URL(fileURLWithPath: "/private/tmp"))
+        XCTAssertTrue(candidate.matches(resolved))
+        XCTAssertFalse(candidate.matches(.factory))
+        XCTAssertFalse(candidate.matches(.custom(URL(fileURLWithPath: "/Library"))))
     }
 }
