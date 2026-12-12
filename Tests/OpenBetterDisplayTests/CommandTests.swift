@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 构造脚本、全局与单屏命令、设备类型、参考模式、硬件读数和 JSON-RPC 请求。
- * [OUTPUT]: 验证组合筛选、目标唯一性、色彩查询、量程、增量边界和 MCP 只读约束。
+ * [INPUT]: 构造合盖传感器与电源服务读数、设备快照、脚本参数和 JSON-RPC 请求。
+ * [OUTPUT]: 验证合盖诊断、组合筛选、目标唯一性、色彩查询、量程、增量边界和 MCP 只读约束。
  * [POS]: Commands 回归。模拟失效编号与系统仍保留的内建屏，测试不改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,35 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class CommandTests: XCTestCase {
+    func testLidQueriesAreGlobalAndReadOnly() {
+        XCTAssertNotNil(CommandAction(["--cli", "lid"]))
+        XCTAssertNotNil(CommandAction(["get", "-lidAngle", "-lidClosed"]))
+        XCTAssertNil(CommandAction(["get", "-displayID=1", "-lidAngle"]))
+        XCTAssertNil(CommandAction(["set", "-lidClosed=off"]))
+        XCTAssertNil(CommandAction(["toggle", "-lidClosed"]))
+        XCTAssertNil(CommandAction(["--cli", "lid", "1"]))
+    }
+
+    func testLidReportPreservesConflictingPowerReading() throws {
+        let reading = LidReading(angle: 0, powerClosed: false, sleepDisabled: true)
+        let report = try LidCommand.report.output(reading)
+        XCTAssertEqual(report, #"{"angle":0,"closed":true,"powerClosed":false,"sleepDisabled":true}"#)
+        let fields = try XCTUnwrap(LidCommand(["get", "-lidAngle", "--lidClosed"]))
+        XCTAssertEqual(try fields.output(reading), "0,on")
+        let open = LidReading(angle: 90, powerClosed: true)
+        XCTAssertEqual(try LidCommand.values([.closed, .angle]).output(open), "off,90")
+    }
+
+    func testLidQueryNeverTurnsUnknownIntoOpen() throws {
+        let reading = LidReading(angle: nil, powerClosed: false, sleepDisabled: true)
+        let report = try LidCommand.report.output(reading)
+        XCTAssertEqual(report, #"{"angle":null,"closed":null,"powerClosed":false,"sleepDisabled":true}"#)
+        XCTAssertThrowsError(try LidCommand.values([.closed]).output(reading))
+        XCTAssertThrowsError(try LidCommand.values([.angle]).output(reading))
+        let missing = LidReading(angle: nil, powerClosed: nil)
+        XCTAssertThrowsError(try LidCommand.report.output(missing))
+    }
+
     @MainActor
     func testRemovedDisplayIsNotReportedAsConnected() async throws {
         let mode = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 60_000)

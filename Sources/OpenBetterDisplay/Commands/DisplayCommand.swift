@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 接收去掉可执行文件路径的参数，独立枚举 ColorSync 配置，分派系统色彩与单屏命令。
+ * [INPUT]: 接收去掉可执行文件路径的参数，分派合盖诊断、ColorSync 配置、系统色彩与单屏命令。
  * [OUTPUT]: DisplayCommand.run 写入标准输出并返回进程退出码。错误单独送到标准错误。
  * [POS]: 无窗口入口。单屏写入与系统色彩命令分开解析，MCP 路径只使用查询。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -13,6 +13,7 @@ enum CommandAction: Equatable {
     case write(String, DDCFeature, UInt16)
     case request(DisplayRequest)
     case systemColor(SystemColorCommand)
+    case lid(LidCommand)
 
     init?(_ args: [String]) {
         let operation = args.first == "--cli" ? Array(args.dropFirst()) : args
@@ -22,6 +23,10 @@ enum CommandAction: Equatable {
             self = .resolution
         } else if args == ["--mcp"] {
             self = .server
+        } else if args == ["--cli", "lid"] {
+            self = .lid(.report)
+        } else if let query = LidCommand(operation) {
+            self = .lid(query)
         } else if operation.count == 2, operation[0] == "get",
                   ["-installedcolorprofileurls", "--installedcolorprofileurls"].contains(operation[1].lowercased()) {
             self = .installedProfiles
@@ -60,6 +65,8 @@ enum DisplayCommand {
     OpenBetterDisplay — 用法 / Usage
       --cli resolution                            主屏逻辑分辨率 / Main display resolution
       --cli list                                  列出显示器 / List displays
+      --cli lid                                   合盖诊断 JSON / Lid diagnostic JSON
+      get -lidAngle -lidClosed                    铰链角度和合盖状态 / Hinge degrees and lid state
       --cli modes DISPLAY                         显示模式 / List modes
       --cli hardware DISPLAY                      硬件读数 / Read hardware controls
       --cli edid DISPLAY                          识别数据 / Read EDID (Base64)
@@ -117,6 +124,8 @@ enum DisplayCommand {
                 print(help)
             case .server:
                 try await DisplayMCP().serve()
+            case .lid(let query):
+                print(try query.output(LidReading.read()))
             case .systemColor(let command):
                 print(try await command.execute())
             case .request(let request):

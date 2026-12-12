@@ -19,11 +19,39 @@ Replace `DISPLAY` with an ID or UUID from `--cli list`. IDs can change after rec
 | 命令 / Command | 输出 / Output |
 | --- | --- |
 | `--cli list` | 活动桌面的 JSON 数组 / JSON array of active desktops |
+| `--cli lid` | 合盖诊断 JSON / Lid diagnostic JSON |
 | `--cli resolution` | 主屏逻辑分辨率 / Main screen logical resolution |
 | `--cli modes DISPLAY` | 模式数组，刷新率单位为毫赫兹 / JSON array of modes with millihertz refresh rates |
 | `--cli hardware DISPLAY` | 硬件读数 JSON，百分数为 0–100。缺失值省略 / Hardware JSON with percentages from 0 to 100. Unknown values are omitted |
 | `--cli edid DISPLAY` | 含 Base64 字段的 JSON 对象 / JSON object with a `base64` field |
 | `--cli read DISPLAY KEY [KEY ...]` | 接受下表属性，亦可用 `main` 选主屏。按顺序用逗号分隔 / Accepts the properties below and `main` for the primary screen. Outputs values in order, separated by commas |
+
+## 合盖诊断 / Lid diagnostics
+
+这些命令只读取本机上盖状态，不接受显示器选择器。每次调用只取一份快照。
+These read-only commands take one lid snapshot per invocation and accept no display selectors.
+
+```sh
+"$OBD" --cli lid
+"$OBD" get -lidAngle -lidClosed
+```
+
+| JSON 字段 / JSON field | 含义 / Meaning |
+| --- | --- |
+| `angle` | 铰链角度，单位为度 / Hinge angle in degrees |
+| `closed` | 合盖判断。角度可读时以 0° 为合盖 / Lid state. When available, a 0° reading indicates a closed lid |
+| `powerClosed` | 电源服务报告的原始合盖标志 / Raw lid flag reported by the power service |
+| `sleepDisabled` | 电源服务报告的禁用睡眠标志 / Raw sleep-disabled flag |
+
+缺测字段为 `null`。角度和电源合盖标志都缺失时，命令报错。若角度缺失、电源标志显示开盖且睡眠已禁用，`closed` 为 `null`。
+
+Missing fields are `null`. The command fails if both angle and power lid flag are unavailable.
+If the angle is missing, sleep is disabled and the power flag indicates an open lid, `closed` remains `null`.
+
+`get` 按请求顺序返回逗号分隔的值。合盖为 `on`，开盖为 `off`。任一请求项未知时返回错误码 1。
+
+`get` returns comma-separated values in request order. A closed lid returns `on` and an open lid returns `off`.
+The command exits with code 1 if any requested reading is unknown.
 
 ## 查询 / Queries
 

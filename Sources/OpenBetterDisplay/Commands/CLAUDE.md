@@ -2,7 +2,8 @@
 > L2 | 父级: [OpenBetterDisplay](../CLAUDE.md)
 
 - SystemColorCommand.swift 读取或设置夜览、色温与原彩显示。拒绝设备选择器，写入后核对结果。
-- DisplayCommand.swift 保留主屏分辨率快速路径。全局配置枚举、命令行写入和只读 MCP 各自分派。
+- LidCommand.swift 从同一份合盖快照输出角度、判定结果及电源标志。缺测时保留未知，不推断开盖。
+- DisplayCommand.swift 保留主屏分辨率快速路径。合盖诊断、全局配置枚举、命令行写入和只读 MCP 各自分派。
 - DisplayRequest.swift 按系统判定的类型、桌面和硬件条件取交集。离线内建屏仍可查身份。写入只允许唯一活动桌面。
 - DisplayLevel.swift 将 min、max 和 offset 转换为硬件比例，按量程起点区分绝对值和增量。
 - DisplayProperty.swift 按需读取当前配置地址、参考模式、背光、在线状态、显示模式、HDR、DDC 和双来源 EDID，输出脚本可用的纯文本。
