@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ShortcutController 提供组合和错误，SMAppService 报告当前登录项授权。
- * [OUTPUT]: ShortcutsPanel 提供分屏亮度快捷键、反馈预览和登录启动与仅菜单栏模式。
+ * [OUTPUT]: ShortcutsPanel 说明模式试用和睡眠的生效范围，提供全局快捷键、反馈预览与启动设置。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -31,6 +31,8 @@ struct ShortcutsPanel: View {
             }
             Section {
                 Text("硬件亮度会同步到已启用背光同步的组员。内建屏已断开时，专用快捷键只打开重连页。")
+                    .font(.callout).foregroundStyle(.secondary)
+                Text("分辨率、HiDPI 和刷新率只调整指针所在屏幕。未确认时自动还原。")
                     .font(.callout).foregroundStyle(.secondary)
                 if let error = shortcuts.setupError { warning(error) }
                 ForEach(ShortcutAction.allCases, id: \.self) { action in

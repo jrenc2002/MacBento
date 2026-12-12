@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。
- * [OUTPUT]: Workspace 分开保管活动桌面与未显示的内建屏，分派快捷动作并通知面板重读硬件亮度。
- * [POS]: 应用级状态只保留一个实例。启动布局保护时避开模式与高级选项试用。
+ * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。ScreenShortcut 按指针选屏。
+ * [OUTPUT]: Workspace 分开保管活动桌面与未显示的内建屏。按设备收藏当前或指定模式，分派快捷动作并通知面板重读硬件亮度。
+ * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -80,9 +80,10 @@ final class Workspace: ObservableObject {
         if missingPanel != updated { missingPanel = updated }
     }
 
-    func toggleFavorite(_ display: DisplayInfo) {
+    func toggleFavorite(_ display: DisplayInfo, mode: DisplayMode? = nil) {
         var saved = favorites[display.uuid] ?? []
-        if !saved.insert(display.current.id).inserted { saved.remove(display.current.id) }
+        let key = (mode ?? display.current).id
+        if !saved.insert(key).inserted { saved.remove(key) }
         favorites[display.uuid] = saved
         UserDefaults.standard.set(Array(saved), forKey: display.favoriteKey)
     }
@@ -128,6 +129,32 @@ final class Workspace: ObservableObject {
         }
     }
 
+    private func changeScreen(_ action: ShortcutAction) {
+        let shortcuts = ShortcutController.shared
+        guard !trial.pending, !DisplayTrial.shared.busy, LayoutSession.shared.deadline == nil else {
+            shortcuts.showFeedback(symbol: "clock", title: "请先完成当前显示调整", value: nil)
+            return
+        }
+        switch ScreenShortcut.resolve(action, screens: screens, pointer: pointerScreen, favorites: favorites) {
+        case let .preview(display, mode):
+            page = .screen(display.id)
+            openWindow?()
+            trial.preview(mode, on: display)
+            if trial.pending {
+                let title = mode.sameScale(as: display.current) ? mode.rate : mode.title
+                shortcuts.showFeedback(symbol: "display", title: title, value: nil)
+            }
+        case .sleep:
+            DisplayTrial.requestDisplaySleep { error in
+                if let error {
+                    shortcuts.showFeedback(symbol: "exclamationmark.triangle", title: error, value: nil)
+                }
+            }
+        case let .unavailable(message):
+            shortcuts.showFeedback(symbol: "display", title: message, value: nil)
+        }
+    }
+
     func perform(_ action: ShortcutAction) {
         let shortcuts = ShortcutController.shared
         switch action {
@@ -143,23 +170,16 @@ final class Workspace: ObservableObject {
                                    title: audio.errorMessage ?? audio.outputName, value: audio.volume)
         case .panelUp, .panelDown, .backlightUp, .backlightDown:
             changeBacklight(action)
-        case .brighter, .dimmer, .largerText, .moreSpace:
+        case .largerText, .moreSpace, .previousFavorite, .nextFavorite, .toggleHiDPI,
+             .refreshRateUp, .refreshRateDown, .sleepDisplays:
+            changeScreen(action)
+        case .brighter, .dimmer:
             let id = pointerScreen
             guard let display = screens.first(where: { $0.id == id }) ?? screens.first else { return }
-            if action == .brighter || action == .dimmer {
-                let old = ColorController.shared.brightness(for: display.id)
-                let value = min(1, max(0, old + (action == .brighter ? 0.0625 : -0.0625)))
-                dim(display, to: value)
-                shortcuts.showFeedback(symbol: "sun.max.fill", title: display.name, value: value)
-            } else {
-                let choices = display.scaleSteps
-                guard let i = choices.firstIndex(of: display.current) else { return }
-                let next = i + (action == .moreSpace ? 1 : -1)
-                guard choices.indices.contains(next) else { return }
-                page = .screen(display.id)
-                openWindow?()
-                trial.preview(choices[next], on: display)
-            }
+            let old = ColorController.shared.brightness(for: display.id)
+            let value = min(1, max(0, old + (action == .brighter ? 0.0625 : -0.0625)))
+            dim(display, to: value)
+            shortcuts.showFeedback(symbol: "sun.max.fill", title: display.name, value: value)
         }
     }
 }

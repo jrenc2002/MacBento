@@ -1,6 +1,6 @@
 /**
- * [INPUT]: DisplayInfo 提供可用模式，Workspace 保存收藏并发起试用。
- * [OUTPUT]: ScaleControls 提供缩放滑块、缩略图、精确选择和收藏。Dimmer 提供分组软件调光。
+ * [INPUT]: DisplayInfo 提供可用模式，Workspace 保存收藏并发起试用，ModeBrowser 浏览完整模式。
+ * [OUTPUT]: ScaleControls 提供缩放、精确选择、筛选入口和收藏。Dimmer 提供分组软件调光。
  * [POS]: 详情页与菜单共享模式列表和试用计时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,6 +25,7 @@ struct Dimmer: View {
 
 struct ScaleControls: View {
     @EnvironmentObject var workspace: Workspace
+    @State private var browsing = false
     let screen: DisplayInfo
 
     var body: some View {
@@ -49,7 +50,12 @@ struct ScaleControls: View {
                     .foregroundStyle(favorites.contains(screen.current.id) ? Color.orange : Color.secondary)
             }
             .buttonStyle(.plain).help("收藏或取消收藏当前模式")
-            .accessibilityLabel("收藏当前模式")
+            .accessibilityLabel(favorites.contains(screen.current.id) ? "取消收藏当前模式" : "收藏当前模式")
+            Button("浏览模式…", systemImage: "line.3.horizontal.decrease.circle") { browsing = true }
+                .help("按分辨率、像素密度、宽高比和刷新率查找模式")
+        }
+        .sheet(isPresented: $browsing) {
+            ModeBrowser(displayUUID: screen.uuid, trial: workspace.trial)
         }
         Picker("刷新率", selection: selection) {
             ForEach(screen.rates) { mode in Text(mode.rate).tag(mode) }

@@ -1,7 +1,7 @@
 # OpenBetterDisplayTests/
 > L2 | 父级: [Tests](../CLAUDE.md)
 
-- DisplayModeTests.swift 验证分辨率分组、刷新率和当前项保留。
+- DisplayModeTests.swift 验证分辨率分组、当前项保留、横竖比例、尺寸搜索与收藏组合筛选。
 - MenuTests.swift 用离屏 AppKit 控件验证断开选屏、弹窗对齐和背光读数缺失时的状态。
 - GroupTests.swift 验证组成员、调节来源、连接条件、旧版迁移及界面尺寸匹配。
 
@@ -20,7 +20,7 @@
 
 - DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。
 
-- ShortcutTests.swift 验证内建屏选取、背光连按、按键组合与冲突规则。
+- ShortcutTests.swift 验证指针屏收藏与模式选择、显示器睡眠请求、内建屏选取、背光连按和旧按键存档。
 
 - LidPolicyTests.swift 模拟合盖、开盖和外屏插拔，验证单屏睡眠、内屏恢复与失败重试。
 - AdvancedTests.swift 核对铰链与电源标志冲突、摄像头模式和设备分类。显式启用合盖实机测试。

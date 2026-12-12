@@ -51,6 +51,11 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 
 ### 快速操作 / Quick actions
 
+- 在“概览”点“浏览模式”。输入桌面尺寸或渲染尺寸，按清晰度、宽高比、刷新率和收藏筛选。点星标直接收藏。点“试用 15 秒”才会切换。
+- 在“快捷键与启动”设置上一个或下一个收藏、切换 HiDPI、提高或降低刷新率。按键作用于指针所在的屏幕。独立的睡眠快捷键作用于全部显示器。
+- In Overview, choose Browse Modes. Search by desktop or rendering size. Combine pixel density, aspect ratio, refresh rate and favorites. Star a mode without switching. Use the 15-second preview to try it.
+- Bind previous and next favorite, HiDPI toggle and refresh rate controls in Shortcuts. They target the screen under the pointer. A separate shortcut requests sleep for all displays.
+
 **0.4.0 新增 / New in 0.4.0**
 
 - 菜单栏用 AppKit 显示当前屏幕。手动选屏后，应用在本次运行中记住选择。屏幕列表变化时，菜单关闭，防止操作落到另一台设备。

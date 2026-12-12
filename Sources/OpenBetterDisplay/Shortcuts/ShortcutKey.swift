@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 区分软件调光、指针屏背光与内建屏背光，ShortcutKey 将录入结果转换为系统热键。
+ * [OUTPUT]: ShortcutAction 用稳定名称保存亮度、模式、声音、显示器睡眠和窗口动作。ShortcutKey 将录入结果转换为系统热键。
  * [POS]: Shortcuts 的值类型边界。物理组合决定冲突，界面文字只用于显示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case brighter, dimmer, volumeUp, volumeDown, mute, largerText, moreSpace, restore, showWindow
 
     case backlightUp, backlightDown, panelUp, panelDown
+    case previousFavorite, nextFavorite, toggleHiDPI, refreshRateUp, refreshRateDown, sleepDisplays
 
     var title: String {
         switch self {
@@ -25,6 +26,12 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .mute: "静音或取消静音"
         case .largerText: "放大文字"
         case .moreSpace: "增加显示空间"
+        case .previousFavorite: "上一个收藏分辨率"
+        case .nextFavorite: "下一个收藏分辨率"
+        case .toggleHiDPI: "切换 HiDPI"
+        case .refreshRateUp: "提高刷新率"
+        case .refreshRateDown: "降低刷新率"
+        case .sleepDisplays: "立即让所有显示器睡眠"
         case .restore: "恢复显示"
         case .showWindow: "显示主窗口"
         }

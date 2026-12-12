@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 模拟桌面、背光读写、Carbon 键码与系统快捷键记录。
- * [OUTPUT]: 验证内建屏目标、背光连按合并、按键冲突与持久化。
+ * [INPUT]: 模拟多屏桌面、收藏、刷新率、背光读写、Carbon 键码与系统快捷键记录。
+ * [OUTPUT]: 验证指针屏模式选择、全体显示器睡眠意图、内建屏选取、背光连按合并与旧绑定兼容性。
  * [POS]: 隔离验证快捷键规则，测试期间不注册全局事件或修改登录项。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,85 @@ import XCTest
 @testable import OpenBetterDisplay
 
 final class ShortcutTests: XCTestCase {
+    private func mode(_ width: Int, scale: Int = 2, rate: Int = 60_000) -> DisplayMode {
+        let height = width * 9 / 16
+        return DisplayMode(width: width, height: height, pixelWidth: width * scale,
+                           pixelHeight: height * scale, milliHz: rate)
+    }
+
+    private func preview(_ action: ShortcutAction, current: DisplayMode, modes: [DisplayMode],
+                         saved: [String] = []) -> DisplayMode? {
+        let panel = DisplayInfo(id: 4, uuid: "panel", name: "Test", builtIn: true, primary: false,
+                                current: current, modes: modes)
+        let other = screen(3, builtIn: false)
+        let result = ScreenShortcut.resolve(action, screens: [other, panel], pointer: panel.id,
+                                            favorites: [panel.uuid: Set(saved), other.uuid: Set(modes.map(\.id))])
+        guard case let .preview(target, next) = result else { return nil }
+        XCTAssertEqual(target.uuid, panel.uuid)
+        return next
+    }
+
+    func testFavoriteCycleUsesOnlyAvailableModesForThePointerScreen() {
+        let first = mode(1280), middle = mode(1600), last = mode(1920, rate: 120_000)
+        let modes = [first, middle, mode(1920), last]
+        let saved = [last.id, "offline", first.id]
+        XCTAssertEqual(preview(.nextFavorite, current: middle, modes: modes, saved: saved), last)
+        XCTAssertEqual(preview(.previousFavorite, current: middle, modes: modes, saved: saved), first)
+        XCTAssertEqual(preview(.previousFavorite, current: first, modes: modes, saved: saved), last)
+        XCTAssertEqual(preview(.nextFavorite, current: last, modes: modes, saved: saved), first)
+        XCTAssertNil(preview(.nextFavorite, current: first, modes: modes, saved: ["offline", first.id]))
+        XCTAssertNil(preview(.previousFavorite, current: middle, modes: modes))
+    }
+
+    func testHiDPIPreservesLogicalSizeAndFindsNearestRate() {
+        let normal = mode(1920, scale: 1), retina = mode(1920, rate: 59_940)
+        let modes = [mode(1600), normal, retina, mode(1920, rate: 120_000)]
+        XCTAssertEqual(preview(.toggleHiDPI, current: normal, modes: modes), retina)
+        XCTAssertEqual(preview(.toggleHiDPI, current: retina, modes: modes), normal)
+        XCTAssertNil(preview(.toggleHiDPI, current: normal, modes: [normal, mode(1600)]))
+    }
+
+    func testRefreshStepsKeepRenderingSizeAndNeverTreatAutomaticAsZero() {
+        let automatic = mode(1920, rate: 0), low = mode(1920, rate: 59_940)
+        let current = mode(1920), high = mode(1920, rate: 120_000)
+        let modes = [mode(1600, rate: 90_000), mode(1920, scale: 1, rate: 75_000),
+                     automatic, low, current, high]
+        XCTAssertEqual(preview(.refreshRateDown, current: current, modes: modes), low)
+        XCTAssertEqual(preview(.refreshRateUp, current: low, modes: modes), current)
+        XCTAssertEqual(preview(.refreshRateUp, current: current, modes: modes), high)
+        XCTAssertNil(preview(.refreshRateUp, current: high, modes: modes))
+        XCTAssertNil(preview(.refreshRateDown, current: low, modes: modes))
+        XCTAssertNil(preview(.refreshRateUp, current: automatic, modes: modes))
+    }
+
+    func testScaleKeysKeepDensityAndAspectRatio() {
+        let low = mode(1280), current = mode(1600), high = mode(1920)
+        let modes = [low, screen(1, builtIn: true).current, current, mode(1760, scale: 1), high]
+        XCTAssertEqual(preview(.largerText, current: current, modes: modes), low)
+        XCTAssertEqual(preview(.moreSpace, current: current, modes: modes), high)
+        XCTAssertNil(preview(.moreSpace, current: high, modes: modes))
+    }
+
+    func testOnlySleepIgnoresMissingPointerScreen() {
+        let screens = [screen(3, builtIn: false)]
+        let actions: [ShortcutAction] = [.nextFavorite, .previousFavorite, .toggleHiDPI, .refreshRateUp,
+                                         .refreshRateDown, .largerText, .moreSpace]
+        for action in actions {
+            guard case .unavailable = ScreenShortcut.resolve(action, screens: screens, pointer: nil, favorites: [:])
+            else { return XCTFail("指针屏缺失时不应改动主屏") }
+        }
+        guard case .sleep = ScreenShortcut.resolve(.sleepDisplays, screens: screens, pointer: nil, favorites: [:])
+        else { return XCTFail("显示器睡眠不依赖指针位置") }
+    }
+
+    func testExistingShortcutArchiveDecodesWithoutEnablingNewActions() throws {
+        let archive = Data(#"["moreSpace",{"code":0,"modifiers":256,"keyName":"A"}]"#.utf8)
+        let bindings = try JSONDecoder().decode([ShortcutAction: ShortcutKey].self, from: archive)
+        XCTAssertEqual(bindings[.moreSpace]?.label, "⌘A")
+        XCTAssertEqual(bindings.count, 1)
+        XCTAssertNil(bindings[.sleepDisplays])
+    }
+
     private func screen(_ id: CGDirectDisplayID, builtIn: Bool) -> DisplayInfo {
         let mode = DisplayMode(width: 1440, height: 900, pixelWidth: 2880, pixelHeight: 1800, milliHz: 60_000)
         return DisplayInfo(id: id, uuid: "fixture-\(id)", name: "Test", builtIn: builtIn, primary: !builtIn,
