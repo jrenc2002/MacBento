@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 构造脚本与 get、set 参数、显示器快照、硬件读数和 JSON-RPC 请求。
  * [OUTPUT]: 验证筛选、格式、目标唯一性、写入边界、百分比换算和 MCP 只读约束。
- * [POS]: Commands 回归。用无效编号模拟拔出的屏幕，测试不改动硬件。
+ * [POS]: Commands 回归。模拟失效编号与系统仍保留的内建屏，测试不改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
@@ -15,6 +15,38 @@ final class CommandTests: XCTestCase {
                                   current: mode, modes: [mode])
         let state = try await DisplayProperty.connected.read(removed)
         XCTAssertEqual(state, "off")
+    }
+
+    @MainActor
+    func testMissingPanelKeepsIdentityButDoesNotReportStaleSettings() async throws {
+        let panel = try XCTUnwrap(BuiltInRecovery(id: .max, uuid: "Panel", builtIn: 1,
+                                                 online: 0, mirrored: 0, closed: false, canEnable: true))
+        let request = try XCTUnwrap(DisplayRequest(["get", "-uuid=panel", "-name", "-connected"]))
+        let answer = try await request.read(desktops: [], panel: panel)
+        XCTAssertEqual(answer, "内建显示屏,off")
+        let inventory = try XCTUnwrap(DisplayRequest(["get", "-identifiers"]))
+        let json = try await inventory.read(desktops: [], panel: panel)
+        let device = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+        XCTAssertEqual(device?["UUID"] as? String, "Panel")
+        for key in ["resolution", "brightness", "hdr", "osEDID"] {
+            let unsupported = try XCTUnwrap(DisplayRequest(["get", "-uuid=panel", "-" + key]))
+            do {
+                _ = try await unsupported.read(desktops: [], panel: panel)
+                XCTFail("离线内建屏不能提供 " + key)
+            } catch let error as HardwareError {
+                XCTAssertEqual(error, .noDevice)
+            }
+        }
+        XCTAssertThrowsError(try DisplayTarget.secondary.matching([CommandDisplay(panel)]))
+    }
+
+    func testPointerAndHardwareSelectors() {
+        XCTAssertEqual(DisplayRequest(["get", "-displayWithMouse", "-connected"])?.target, .mouse)
+        XCTAssertEqual(DisplayRequest(["get", "-vendor=1552", "-osEDID"])?.target, .vendor(1552))
+        XCTAssertEqual(DisplayRequest(["get", "-model=77", "-displayID"])?.target, .model(77))
+        XCTAssertEqual(DisplayRequest(["get", "-serial=12", "-name"])?.target, .serial(12))
+        XCTAssertNil(DisplayRequest(["set", "-serial=0", "-brightness=0.5"]))
+        XCTAssertNil(DisplayRequest(["get", "-vendor=-1", "-name"]))
     }
 
     func testResolutionQuery() {

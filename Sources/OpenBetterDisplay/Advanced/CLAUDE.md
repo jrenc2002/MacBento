@@ -1,7 +1,7 @@
 # Advanced/
 > L2 | 父级: [OpenBetterDisplay](../CLAUDE.md)
 
-- AdvancedDisplayAPI.swift 复用 DisplayCatalog 在线状态与身份。运行时核验 MonitorPanel 方法。读取屏幕能力，按当前设备执行方向、HDR、参考模式和连接请求。
+- AdvancedDisplayAPI.swift 复用 DisplayCatalog 在线状态与身份。从 CoreDisplay 或唯一匹配的端口读取系统 EDID。核验 MonitorPanel 方法后执行方向、HDR、参考模式和连接请求。
 - BuiltInRecovery.swift 从系统清单和电源服务区分断开、合盖和镜像。重连前再次核对设备身份。
 - DisplayTrial.swift 核实手动重连和试用结果。仅自动恢复本次运行断开的显示器。
 - AdvancedPanel.swift 用原生表单呈现能力和错误。后台读取时序表。独立确认窗在显示器从侧栏消失后仍可操作。

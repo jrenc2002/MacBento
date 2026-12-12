@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 CoreGraphics 的在线清单、IOKit 设备树与 DDC 报文。
- * [OUTPUT]: 提供 MonitorConnection 的 EDID、分段能力查询、VCP 只读与受限写入。
+ * [OUTPUT]: 提供按设备匹配的系统端口记录、MonitorConnection 硬件 EDID、分段能力、VCP 查询与受限写入。
  * [POS]: Hardware 的系统边界。只有唯一匹配的外接屏才能接收命令。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,24 @@ struct MonitorIdentity: Equatable {
         }
         guard matches.contains(id) else { throw HardwareError.noDevice }
         guard matches.count == 1 else { throw HardwareError.ambiguous }
+    }
+
+    // 部分 Apple 芯片机型仅在 DisplayPort 状态节点保留系统记录。此处不发起总线读取。
+    func portEDID(for id: CGDirectDisplayID) -> Data? {
+        do { try check(id) } catch { return nil }
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOPortTransportStateDisplayPort"),
+                                           &iterator) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+        var match: Data?
+        while case let entry = IOIteratorNext(iterator), entry != IO_OBJECT_NULL {
+            defer { IOObjectRelease(entry) }
+            guard let bytes = IORegistryEntryCreateCFProperty(entry, "EDID" as CFString, nil, 0)?
+                .takeRetainedValue() as? Data, MonitorIdentity(uncheckedEDID: bytes) == self else { continue }
+            guard match == nil else { return nil }
+            match = bytes
+        }
+        return match
     }
 }
 

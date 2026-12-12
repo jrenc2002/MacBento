@@ -36,6 +36,8 @@ Use single or double hyphens. Choose one target.
 | 目标 / Target | 选择 / Selection |
 | --- | --- |
 | `-displayWithMainStatus` | 主屏。省略目标时默认使用主屏 / Main display, the default target |
+| `-displayWithMouse` | 鼠标指针所在的桌面 / Desktop under the pointer |
+| `-vendor=1552`, `-model=…`, `-serial=…` | 按十进制硬件编号匹配 / Match a nonzero decimal hardware identifier |
 | `-displayWithNonMainStatus` | 其他活动桌面 / Other active desktops |
 | `-displayID=3` 或 / or `-UUID=…` | 系统编号或 UUID / System ID or UUID |
 | `-name="Desk Monitor"` | 系统显示名称完全匹配 / Exact macOS display name |
@@ -46,16 +48,21 @@ Use single or double hyphens. Choose one target.
 | `resolution`, `pixelResolution`, `hiDPI`, `refreshRate` | 逻辑尺寸、渲染尺寸、HiDPI 与刷新率 / Logical size, render size, HiDPI and refresh rate |
 | `hdr`, `rotation`, `main`, `connected`, `placement` | 系统状态，布尔值为 `on` 或 `off` / System state. Boolean values are `on` or `off` |
 | `name`, `UUID`, `displayID`, `vendor`, `model`, `serial` | 设备标识。也可用 `get -identifier=name` / Device identifiers. Also accepts `get -identifier=name` |
-| `identifiers` | 逗号分隔的设备对象。`get -identifiers` 默认列出所有活动桌面 / Comma-separated objects. Bare `get -identifiers` lists every active desktop |
+| `identifiers` | 逗号分隔的设备对象。`get -identifiers` 列出活动桌面和系统仍能识别的离线内建屏 / Comma-separated objects include active desktops and a missing built-in panel if macOS still identifies it |
 | `displayModeList`, `refreshRateList` | 系统公开的模式或当前尺寸的刷新率 / Available modes or rates at the current size |
 | `brightness`, `hardwareBrightness`, `volume`, `hardwareVolume`, `hardwareContrast` | 硬件水平为 0–1，音量指显示器扬声器 / Hardware levels from 0 to 1. Volume targets the monitor speakers |
 | `redHardwareGain`, `redHardwareBlackLevel` | 红色增益、黑电平。绿色和蓝色改用 `green` 或 `blue` 前缀 / Red gain and black level. Use `green` or `blue` for other channels |
 | `mute`, `inputSource`, `inputSourceList` | 静音、当前输入编号和设备声明的输入 / Mute, active input code and advertised inputs |
+| `osEDID` | 系统保存的 EDID，Base64 编码 / System EDID in Base64 |
 | `i2cEDID`, `EDIDReport` | 读取 Base64 数据或解析报告。含设备标识 / Base64 EDID or decoded report. Includes device identifiers |
 | `ddcCapabilities`, `ddcCapabilitiesString` | 设备声明的控制码或原文 / Advertised control codes or raw capabilities |
 
 使用 `get -ddc -vcp=0x10` 读取控制码当前原始值。接受十进制或十六进制编号。
 Use `get -ddc -vcp=0x10` for the raw current value of a decimal or hexadecimal DDC code.
+
+内建屏缺席时，先用 `get -identifiers` 查编号。例如，若编号为 1，用 `get -displayID=1 -name -connected` 查询。仅可查询身份和连接状态。需要调节亮度时，请先在窗口内重新连接。
+
+When the panel is missing, find its ID with `get -identifiers`. If the ID is 1, use `get -displayID=1 -name -connected`. Only identity and connection status are available. Reconnect in the app before adjusting brightness.
 
 ## 硬件写入 / Hardware writes
 

@@ -25,6 +25,6 @@
 
 - NetworkTests.swift 验证私网地址和协议请求。
 
-- CommandTests.swift 验证失效编号、命令参数、设备选择和本地 MCP 只读边界。
+- CommandTests.swift 验证失效编号、内建屏离线查询、设备选择和本地 MCP 只读边界。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

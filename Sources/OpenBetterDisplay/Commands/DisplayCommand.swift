@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 接收去掉可执行文件路径的参数，使用 DisplayQuery、DisplayRequest 和 DisplayWrite。
+ * [INPUT]: 接收去掉可执行文件路径的参数，使用桌面查询、设备身份与硬件指令。
  * [OUTPUT]: DisplayCommand.run 写入标准输出并返回进程退出码。错误单独送到标准错误。
  * [POS]: 无窗口入口。仅命令行显式 set 可下发硬件设置，MCP 路径只使用查询。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -62,10 +62,12 @@ enum DisplayCommand {
       get [TARGET] -resolution -hiDPI -refreshRate
       get [TARGET] -hdr -rotation -identifier=name
       get [TARGET] -hardwareBrightness -volume -hardwareContrast
-      get [TARGET] -i2cEDID | -EDIDReport | -ddc -vcp=0x10
-      get -identifiers                            所有桌面 / All active desktops
+      get [TARGET] -osEDID | -i2cEDID | -EDIDReport | -ddc -vcp=0x10
+      get -identifiers                            设备身份，含离线内建屏 / Identities including an offline panel
+      get -displayWithMouse -name -connected
       set TARGET -brightness=0.8 | -volume=25% | -mute=on
       TARGET = -displayWithMainStatus | -displayID=ID | -UUID=UUID | -name=NAME
+             | -displayWithMouse | -vendor=ID | -model=ID | -serial=ID
       --mcp                                       只读工具 / Read-only tools (stdio)
       --help                                      帮助 / Help
 

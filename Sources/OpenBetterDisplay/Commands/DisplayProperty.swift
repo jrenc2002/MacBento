@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 使用 DisplayCatalog 在线状态、DisplayInfo 当前模式、AdvancedDisplayAPI 的 HDR 状态与硬件通道。
+ * [INPUT]: 使用 CommandDisplay 身份、可选桌面和当前连接状态、AdvancedDisplayAPI 的 HDR 状态与硬件通道。
  * [OUTPUT]: DisplayProperty 按属性读取纯文本。仅模式列表和硬件诊断会发起额外探测。
  * [POS]: 兼容 get 的属性名称和量纲，保留脚本 JSON 接口原有的百分数语义。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,7 +10,7 @@ import Foundation
 enum DisplayProperty: Equatable {
     case resolution, pixels, hiDPI, rate, rotation, hdr, main, connected, placement
     case name, displayID, uuid, vendor, model, serial, identifiers, modes, rates
-    case edid, report, ddc(UInt8), capabilities, rawCapabilities, inputs
+    case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
     case level(DDCFeature), mute, input
 
     static let levels: [String: DDCFeature] = [
@@ -63,6 +63,7 @@ enum DisplayProperty: Equatable {
         case "displaymodelist": self = .modes
         case "refreshratelist": self = .rates
         case "edid", "i2cedid": self = .edid
+        case "osedid": self = .osEDID
         case "edidreport": self = .report
         case "ddccapabilities": self = .capabilities
         case "ddccapabilitiesstring": self = .rawCapabilities
@@ -83,25 +84,16 @@ enum DisplayProperty: Equatable {
 
     @MainActor
     func read(_ screen: DisplayInfo) async throws -> String {
+        try await read(CommandDisplay(screen))
+    }
+
+    @MainActor
+    func read(_ device: CommandDisplay) async throws -> String {
+        let screen = device.endpoint
         let id = screen.id
-        let mode = screen.current
+        // 身份与在线状态始终可查。桌面数据只能来自活动快照。
         switch self {
-        case .resolution: return "\(mode.width)x\(mode.height)"
-        case .pixels: return "\(mode.pixelWidth)x\(mode.pixelHeight)"
-        case .hiDPI: return mode.hiDPI ? "on" : "off"
-        case .rate: return Self.rateLabel(mode)
-        case .main: return screen.primary ? "on" : "off"
         case .connected: return DisplayCatalog.isOnline(id) ? "on" : "off"
-        case .placement:
-            let point = CGDisplayBounds(id).origin
-            return "\(Int(point.x))x\(Int(point.y))"
-        case .rotation: return String(Int(CGDisplayRotation(id).rounded()))
-        case .hdr:
-            let endpoint = DisplayEndpoint(id: id, uuid: screen.uuid, name: screen.name)
-            guard case .hdr(let value) = AdvancedDisplayAPI.current(.hdr(false), on: endpoint) else {
-                throw HardwareError.unsupported
-            }
-            return value ? "on" : "off"
         case .name: return screen.name
         case .displayID: return String(id)
         case .uuid: return screen.uuid
@@ -114,6 +106,32 @@ enum DisplayProperty: Equatable {
                                            "serial": CGDisplaySerialNumber(id)]
             let data = try JSONSerialization.data(withJSONObject: identity, options: .sortedKeys)
             return String(decoding: data, as: UTF8.self)
+        default:
+            guard let desktop = device.desktop else { throw HardwareError.noDevice }
+            return try await readActive(desktop)
+        }
+    }
+
+    @MainActor
+    private func readActive(_ screen: DisplayInfo) async throws -> String {
+        let id = screen.id
+        let mode = screen.current
+        switch self {
+        case .resolution: return "\(mode.width)x\(mode.height)"
+        case .pixels: return "\(mode.pixelWidth)x\(mode.pixelHeight)"
+        case .hiDPI: return mode.hiDPI ? "on" : "off"
+        case .rate: return Self.rateLabel(mode)
+        case .main: return screen.primary ? "on" : "off"
+        case .placement:
+            let point = CGDisplayBounds(id).origin
+            return "\(Int(point.x))x\(Int(point.y))"
+        case .rotation: return String(Int(CGDisplayRotation(id).rounded()))
+        case .hdr:
+            let endpoint = DisplayEndpoint(id: id, uuid: screen.uuid, name: screen.name)
+            guard case .hdr(let value) = AdvancedDisplayAPI.current(.hdr(false), on: endpoint) else {
+                throw HardwareError.unsupported
+            }
+            return value ? "on" : "off"
         case .modes:
             return screen.modes.enumerated().map { index, mode in
                 let scale = mode.hiDPI ? " HiDPI" : ""
@@ -121,6 +139,9 @@ enum DisplayProperty: Equatable {
             }.joined(separator: "\n")
         case .rates: return screen.rates.map(Self.rateLabel).joined(separator: "\n")
         case .edid: return try await DisplayHardware.edid(for: id).base64EncodedString()
+        case .osEDID:
+            guard let bytes = AdvancedDisplayAPI.systemEDID(id) else { throw HardwareError.unsupported }
+            return bytes.base64EncodedString()
         case .report:
             let record = try await EDIDRecord(DisplayHardware.edid(for: id))
             return record.fields.map { $0 + "  " + $1 }.joined(separator: "\n") + "\n" + record.hexDump
@@ -143,6 +164,7 @@ enum DisplayProperty: Equatable {
             if self == .input, value > 0 { return String(value) }
             guard self == .mute, [1, 2].contains(value) else { throw HardwareError.unsupported }
             return value == 1 ? "on" : "off"
+        default: throw HardwareError.unsupported
         }
     }
 }

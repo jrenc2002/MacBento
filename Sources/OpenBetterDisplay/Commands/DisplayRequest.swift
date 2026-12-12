@@ -1,31 +1,62 @@
 /**
- * [INPUT]: 解析 get、set 的设备选择、属性和数值。DisplayInfo 提供设备身份。
+ * [INPUT]: 解析 get、set 的设备选择、属性和数值。复用活动桌面与内建屏恢复入口。
  * [OUTPUT]: DisplayRequest 保留查询顺序。写入请求只接受一个明确目标和一项硬件设置。
  * [POS]: 参数校验先于屏幕访问，避免解析到一半就写入。MCP 不经过此入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
+import CoreGraphics
+
+// MARK: - 离线屏幕只有身份，不能借用上次连接时的分辨率或硬件值。
+struct CommandDisplay {
+    let endpoint: DisplayEndpoint
+    let desktop: DisplayInfo?
+
+    init(_ desktop: DisplayInfo) {
+        self.desktop = desktop
+        endpoint = DisplayEndpoint(id: desktop.id, uuid: desktop.uuid, name: desktop.name)
+    }
+
+    init(_ panel: BuiltInRecovery) {
+        desktop = nil
+        endpoint = panel.target
+    }
+}
 
 enum DisplayTarget: Equatable {
-    case main, secondary, all, id(UInt32), uuid(String), name(String), contains(String), script(String)
+    case main, secondary, all, mouse, id(UInt32), uuid(String), name(String), contains(String), script(String)
+    case vendor(UInt32), model(UInt32), serial(UInt32)
 
-    func select(_ screens: [DisplayInfo], requireUnique: Bool = false) throws -> [DisplayInfo] {
-        let matches = screens.filter { screen in
+    func matching(_ devices: [CommandDisplay]) throws -> [CommandDisplay] {
+        let cursor = self == .mouse ? CGEvent(source: nil)?.location : nil
+        let matches = devices.filter { device in
+            let screen = device.endpoint
             switch self {
-            case .main: screen.primary
-            case .secondary: !screen.primary
-            case .all: true
-            case .id(let id): screen.id == id
-            case .uuid(let uuid): screen.uuid.caseInsensitiveCompare(uuid) == .orderedSame
-            case .name(let name): screen.name == name
-            case .contains(let text): screen.name.localizedCaseInsensitiveContains(text)
+            case .main: return device.desktop?.primary == true
+            case .secondary: return device.desktop?.primary == false
+            case .all: return true
+            case .mouse:
+                guard let cursor, device.desktop != nil else { return false }
+                return CGDisplayBounds(screen.id).contains(cursor)
+            case .id(let id): return screen.id == id
+            case .uuid(let uuid): return screen.uuid.caseInsensitiveCompare(uuid) == .orderedSame
+            case .name(let name): return screen.name == name
+            case .contains(let text): return screen.name.localizedCaseInsensitiveContains(text)
+            case .vendor(let value): return CGDisplayVendorNumber(screen.id) == value
+            case .model(let value): return CGDisplayModelNumber(screen.id) == value
+            case .serial(let value): return CGDisplaySerialNumber(screen.id) == value
             case .script(let selector):
-                screen.uuid.caseInsensitiveCompare(selector) == .orderedSame || selector == String(screen.id)
+                return screen.uuid.caseInsensitiveCompare(selector) == .orderedSame || selector == String(screen.id)
             }
         }
         guard !matches.isEmpty else { throw HardwareError.noDevice }
-        if requireUnique && matches.count != 1 { throw HardwareError.ambiguous }
         return matches
+    }
+
+    func select(_ screens: [DisplayInfo], requireUnique: Bool = false) throws -> [DisplayInfo] {
+        let matches = try matching(screens.map(CommandDisplay.init))
+        if requireUnique && matches.count != 1 { throw HardwareError.ambiguous }
+        return matches.compactMap(\.desktop)
     }
 }
 
@@ -94,12 +125,20 @@ struct DisplayRequest: Equatable {
             switch (key, value) {
             case ("displaywithmainstatus", nil): choice = .main
             case ("displaywithnonmainstatus", nil): choice = .secondary
+            case ("displaywithmouse", nil): choice = .mouse
+            case ("vendor", let text?), ("model", let text?), ("serial", let text?):
+                guard let number = UInt32(text), number != 0 else { return nil }
+                switch key {
+                case "vendor": choice = .vendor(number)
+                case "model": choice = .model(number)
+                default: choice = .serial(number)
+                }
             case ("displayid", let text?):
                 guard let id = UInt32(text), id > 0 else { return nil }
                 choice = .id(id)
             case ("uuid", let uuid?): choice = .uuid(uuid)
             case ("name", let name?), ("originalname", let name?): choice = .name(name)
-            case ("namelike", let text?), ("n", let text?): choice = .contains(text)
+            case ("namelike", let text?), ("originalnamelike", let text?), ("n", let text?): choice = .contains(text)
             case ("value", let text?) where operation == "set":
                 guard explicitValue == nil else { return nil }
                 explicitValue = text
@@ -146,16 +185,24 @@ struct DisplayRequest: Equatable {
     @MainActor
     func execute() async throws -> String {
         let includeModes = properties.contains(.modes) || properties.contains(.rates)
-        let screens = try target.select(DisplayCatalog.screens(includeModes: includeModes), requireUnique: write != nil)
+        let desktops = DisplayCatalog.screens(includeModes: includeModes)
         if let write {
+            let screens = try target.select(desktops, requireUnique: true)
             try await write.submit(to: screens[0])
             return #"{"submitted":true}"#
         }
+        let panel = target == .main || target == .secondary || target == .mouse
+            ? nil : AdvancedDisplayAPI.missingBuiltIn(among: desktops)
+        return try await read(desktops: desktops, panel: panel)
+    }
+
+    @MainActor
+    func read(desktops: [DisplayInfo], panel: BuiltInRecovery?) async throws -> String {
+        var devices = desktops.map(CommandDisplay.init)
+        if let panel { devices.append(CommandDisplay(panel)) }
         var output = [String]()
-        for screen in screens {
-            for property in properties {
-                output.append(try await property.read(screen))
-            }
+        for device in try target.matching(devices) {
+            for property in properties { output.append(try await property.read(device)) }
         }
         return output.joined(separator: ",")
     }

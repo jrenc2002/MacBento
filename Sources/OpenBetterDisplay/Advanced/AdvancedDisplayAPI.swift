@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 DisplayCatalog 的在线状态、身份和 CoreGraphics 配置事务，动态探测 CoreDisplay、MonitorPanel 和 SkyLight。
- * [OUTPUT]: 提供 AdvancedDisplayAPI 的设备路径、能力快照、配置读写与缺失内建屏的恢复入口。
+ * [OUTPUT]: 提供系统 EDID、设备路径、能力快照、配置读写与缺失内建屏的恢复入口。
  * [POS]: Advanced 的系统边界。DisplayTrial 只保留设备身份与设置值，不持有易过期的系统对象。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -179,6 +179,13 @@ enum AdvancedDisplayAPI {
             throw AdvancedDisplayError("内建显示屏的状态已改变。请打开屏盖并重新检测。")
         }
         try configure(target.id, enabled: true)
+    }
+
+    static func systemEDID(_ id: CGDirectDisplayID) -> Data? {
+        guard DisplayCatalog.isOnline(id) else { return nil }
+        if let info = copyInfo?(id)?.takeRetainedValue() as? [String: Any],
+           let bytes = info["IODisplayEDID"] as? Data, !bytes.isEmpty { return bytes }
+        return MonitorIdentity(display: id).portEDID(for: id)
     }
 
     static func signalPath(_ id: CGDirectDisplayID) -> String? {
