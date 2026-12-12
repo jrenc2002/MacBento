@@ -9,7 +9,7 @@
 - [Capture/](Capture/CLAUDE.md) 关闭菜单并暂时隐藏主窗口后调用系统截屏工具。直接录屏可显示鼠标点击。面板可单次录入麦克风并核验音轨。按需缩小截图或本地图片并置顶。
 - [TextScan/](TextScan/CLAUDE.md) 提供纯文本整理、图片文字识别和二维码。仅在主动粘贴时读取剪贴板。离页取消任务并释放结果。
 
-- [Displays/](Displays/CLAUDE.md) 枚举显示器、模式与缩放基准。窗口和菜单共用档位与比例。按屏保护精确分辨率和刷新率，未确认自动还原并停用。
+- [Displays/](Displays/CLAUDE.md) 枚举显示器、模式与缩放基准。窗口和菜单共用档位与比例。按屏保护精确分辨率和刷新率，未确认自动还原并停用。保留手动切换历史供往返试用。
 - [Groups/](Groups/CLAUDE.md) 按在线条件与调节来源同步多屏，匹配界面物理尺寸。
 
 - [Streaming/](Streaming/CLAUDE.md) 按采集请求共享画面，支持多路输出、窗口组、选区裁剪、像素映射、命名画面预设和浮窗恢复。
@@ -26,7 +26,7 @@
 
 - [Diagnostics/](Diagnostics/CLAUDE.md) 对照两份 EDID，解码音频和色彩。按实体屏型号生成缩放配置。区分草稿和已安装尺寸，分开执行核验、导出与授权写入。
 
-- [Shortcuts/](Shortcuts/CLAUDE.md) 编辑菜单布局，注册全局快捷键。向苹果快捷指令提供按屏动作、系统调色、铰链与电量读数。
+- [Shortcuts/](Shortcuts/CLAUDE.md) 编辑菜单布局，注册全局快捷键。按系统标志或独立收藏位试用显示模式。向苹果快捷指令提供按屏动作、系统调色、铰链与电量读数。
 
 - [Advanced/](Advanced/CLAUDE.md) 按需读取铰链，按外屏状态模拟合盖。控制 HDR、旋转和连接。
 

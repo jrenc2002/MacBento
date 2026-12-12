@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 提供五个色彩收藏位及循环、临时防休眠和纯文本入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
+ * [OUTPUT]: ShortcutAction 提供五个模式收藏位、原生与默认模式、模式往返、色彩收藏位及循环、临时防休眠和纯文本入口并复用标准调节方向。ShortcutKey 区分录入命令、可注册按键及冲突。
  * [POS]: Shortcuts 的值类型边界。按物理键码识别功能键。录入命令不改变原有存档字段。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,6 +25,20 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case fineBacklightUp, fineBacklightDown, finePanelUp, finePanelDown, fineCombinedUp, fineCombinedDown
     case openPlainText, toggleAwake
     case previousProfile, nextProfile, profile1, profile2, profile3, profile4, profile5
+
+    case defaultMode, nativeMode, nativeHiDPI, lastMode
+    case mode1, mode2, mode3, mode4, mode5
+
+    var modeSlot: Int? {
+        switch self {
+        case .mode1: 1
+        case .mode2: 2
+        case .mode3: 3
+        case .mode4: 4
+        case .mode5: 5
+        default: nil
+        }
+    }
 
     var profileChoice: ProfileQuickChoice? {
         switch self {
@@ -69,6 +83,7 @@ enum ShortcutAction: String, CaseIterable, Codable {
 
     var title: String {
         if self != standardAction { return "微调 · " + standardAction.title }
+        if let modeSlot { return "试用分辨率收藏 \(modeSlot)" }
         switch profileChoice {
         case .next: return "试用下一个色彩收藏"
         case .previous: return "试用上一个色彩收藏"
@@ -94,6 +109,10 @@ enum ShortcutAction: String, CaseIterable, Codable {
         case .moreSpace: "增加显示空间"
         case .previousFavorite: "上一个收藏分辨率"
         case .nextFavorite: "下一个收藏分辨率"
+        case .defaultMode: "试用默认分辨率"
+        case .nativeMode: "试用原生分辨率"
+        case .nativeHiDPI: "试用原生半尺寸 HiDPI"
+        case .lastMode: "切回上一次显示模式"
         case .toggleHiDPI: "切换 HiDPI"
         case .refreshRateUp: "提高刷新率"
         case .refreshRateDown: "降低刷新率"

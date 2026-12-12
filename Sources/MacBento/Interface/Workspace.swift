@@ -1,5 +1,5 @@
 /**
- * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，模式跟随指针。
+ * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，模式跟随指针，按屏保存收藏位和保留历史。
  * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。按音量键时读取当前输出。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。纯文本动作只打开页面，不读取剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -97,7 +97,10 @@ final class Workspace: ObservableObject {
     func toggleFavorite(_ display: DisplayInfo, mode: DisplayMode? = nil) {
         var saved = favorites[display.uuid] ?? []
         let key = (mode ?? display.current).id
-        if !saved.insert(key).inserted { saved.remove(key) }
+        if !saved.insert(key).inserted {
+            saved.remove(key)
+            ModeSlots(uuid: display.uuid).remove(key)
+        }
         favorites[display.uuid] = saved
         UserDefaults.standard.set(Array(saved), forKey: display.favoriteKey)
     }
@@ -258,7 +261,8 @@ final class Workspace: ObservableObject {
             shortcuts.showFeedback(symbol: "clock", title: "请先完成当前显示调整", value: nil)
             return
         }
-        switch ScreenShortcut.resolve(action, screens: screens, pointer: pointerScreen, favorites: favorites) {
+        switch ScreenShortcut.resolve(action, screens: screens, pointer: pointerScreen,
+                                      favorites: favorites, previous: trial.previous) {
         case let .preview(display, mode):
             page = .screen(display.id)
             openWindow?()
@@ -315,7 +319,8 @@ final class Workspace: ObservableObject {
         case .panelUp, .panelDown, .backlightUp, .backlightDown, .brighter, .dimmer, .combinedUp, .combinedDown:
             changeBrightness(action)
         case .largerText, .moreSpace, .previousFavorite, .nextFavorite, .toggleHiDPI,
-             .refreshRateUp, .refreshRateDown, .sleepDisplays:
+             .refreshRateUp, .refreshRateDown, .sleepDisplays, .defaultMode, .nativeMode, .nativeHiDPI,
+             .lastMode, .mode1, .mode2, .mode3, .mode4, .mode5:
             changeScreen(action)
         default:
             if let choice = action.profileChoice {

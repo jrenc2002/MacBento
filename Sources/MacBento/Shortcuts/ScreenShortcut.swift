@@ -1,10 +1,11 @@
 /**
- * [INPUT]: DisplayInfo 提供缩放步进、刷新率与完整模式。Workspace 提供指针屏和按 UUID 保存的收藏。
+ * [INPUT]: DisplayInfo 提供缩放步进、刷新率与完整模式。Workspace 提供指针屏、收藏和已保留的模式。ModeSlots 按 UUID 查找编号。
  * [OUTPUT]: ScreenShortcut 根据桌面快照返回待试用的模式、全屏睡眠请求或无法切换的原因。
  * [POS]: 只计算快捷键目标。真实操作留给 Workspace 和已有的试用流程。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
+import Foundation
 
 enum ScreenShortcut {
     case preview(DisplayInfo, DisplayMode)
@@ -12,13 +13,44 @@ enum ScreenShortcut {
     case unavailable(String)
 
     static func resolve(_ action: ShortcutAction, screens: [DisplayInfo],
-                        pointer: CGDirectDisplayID?, favorites: [String: Set<String>]) -> Self {
+                        pointer: CGDirectDisplayID?, favorites: [String: Set<String>],
+                        defaults: UserDefaults = .standard, previous: (DisplayInfo) -> DisplayMode? = { _ in nil }) -> Self {
         if action == .sleepDisplays { return .sleep }
         guard let screen = screens.first(where: { $0.id == pointer }) else {
             return .unavailable("指针所在屏幕不可用")
         }
         let current = screen.current
+        func preview(_ mode: DisplayMode?, missing: String) -> Self {
+            guard screens.filter({ $0.uuid == screen.uuid }).count == 1 else {
+                return .unavailable("无法唯一识别这台显示器")
+            }
+            guard let mode, screen.modes.contains(mode) else { return .unavailable(missing) }
+            guard mode != current else { return .unavailable("已在使用此模式") }
+            return .preview(screen, mode)
+        }
+        if let slot = action.modeSlot {
+            let slots = ModeSlots(uuid: screen.uuid, defaults: defaults)
+            guard let id = slots[slot], favorites[screen.uuid]?.contains(id) == true else {
+                return .unavailable("尚未指定分辨率收藏 \(slot)")
+            }
+            return preview(screen.modes.first { $0.id == id }, missing: "此收藏模式当前不可用")
+        }
         switch action {
+        case .lastMode:
+            return preview(previous(screen), missing: "没有可切回的显示模式")
+        case .defaultMode:
+            let basis = screen.scaleReference
+            return preview(screen.choices.first {
+                $0.width == basis?.defaultWidth && $0.height == basis?.defaultHeight &&
+                $0.pixelWidth == basis?.defaultPixelWidth && $0.pixelHeight == basis?.defaultPixelHeight
+            }, missing: "无法确定默认分辨率")
+        case .nativeMode, .nativeHiDPI:
+            let basis = screen.scaleReference
+            let factor = action == .nativeHiDPI ? 2 : 1
+            return preview(screen.choices.first {
+                $0.pixelWidth == basis?.nativeWidth && $0.pixelHeight == basis?.nativeHeight &&
+                $0.width * factor == $0.pixelWidth && $0.height * factor == $0.pixelHeight
+            }, missing: "没有匹配的原生模式")
         case .largerText, .moreSpace:
             let steps = screen.scaleSteps
             guard let index = steps.firstIndex(of: current) else { return .unavailable("当前缩放不可用") }

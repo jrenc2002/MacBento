@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 系统模式标志指出原生渲染宽度和默认桌面宽度。DisplayInfo 提供等比例的真实档位。
- * [OUTPUT]: ScaleReference 合并重复标志。ScalePresentation 给概览和菜单提供相同的方向、百分比和分辨率。
+ * [INPUT]: 系统模式标志指出原生渲染尺寸和默认桌面模式。DisplayInfo 提供等比例的真实档位。
+ * [OUTPUT]: ScaleReference 逐轴核实原生像素和默认模式。ScalePresentation 给概览和菜单提供相同的方向、百分比和分辨率。
  * [POS]: 只改变滑块的表达方式。百分比缺少唯一基准时标明估算，不合成模式或修改快捷键的动作含义。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,19 +9,27 @@ import IOKit.graphics
 
 struct ScaleReference: Codable, Equatable {
     private(set) var nativeWidth: Int?
+    private(set) var nativeHeight: Int?
     private(set) var defaultWidth: Int?
+    private(set) var defaultHeight: Int?
+    private(set) var defaultPixelWidth: Int?
+    private(set) var defaultPixelHeight: Int?
 
     mutating func record(_ mode: DisplayMode, flags: UInt32) {
-        // 系统能为多个刷新率返回同一标志。若宽度互相矛盾，用 0 标记该基准不可用。
+        // 系统能为多个刷新率返回同一标志。若某轴互相矛盾，用 0 标记该轴不可用。
         func combine(_ current: Int?, _ width: Int) -> Int {
             guard width > 0 else { return 0 }
             return current == nil || current == width ? width : 0
         }
         if flags & UInt32(kDisplayModeNativeFlag) != 0 {
             nativeWidth = combine(nativeWidth, mode.pixelWidth)
+            nativeHeight = combine(nativeHeight, mode.pixelHeight)
         }
         if flags & UInt32(kDisplayModeDefaultFlag) != 0 {
             defaultWidth = combine(defaultWidth, mode.width)
+            defaultHeight = combine(defaultHeight, mode.height)
+            defaultPixelWidth = combine(defaultPixelWidth, mode.pixelWidth)
+            defaultPixelHeight = combine(defaultPixelHeight, mode.pixelHeight)
         }
     }
 }

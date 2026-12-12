@@ -328,6 +328,16 @@ The Sound panel, mixer sheet and menu volume controls share device listeners. Af
 3. Use bass and treble or a separate ten-band EQ. Adjust channel gain, width, polarity, filters, compression and noise gating. Bypass retains volume, mute and final sample limiting. Meters show digital signal levels.
 4. **Lower hardware volume first.** Stopping, quitting or losing the audio path can remove software attenuation and mute. Enable effects manually after each launch. After a format change, restore a supported stereo format and restart the session.
 
+**分辨率收藏与往返 / Resolution favorites and previous mode**
+
+在显示器的“概览 → 缩放”点星标，或在“浏览模式”中收藏。展开“分辨率收藏快捷键”，为这台屏幕指定最多五个编号。在“快捷键与启动”中搜索“分辨率收藏”并绑键。取消星标会清除对应编号。模式暂时缺失时保留编号。桌面尺寸、渲染像素和刷新率必须全部匹配。
+
+[显示模式快捷键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/shortcuts/)作用于指针所在屏幕。可试用系统默认、原生或原生半尺寸 HiDPI 模式。系统未标明尺寸、标志冲突或没有精确档位时保持原状。“切回上一次显示模式”在最近一次手动保留的前后两个模式间往返。只记本次运行，当前模式已改变时跳过。仍需在 15 秒内确认。
+
+Star modes under Overview → Scaling or in the mode browser. Expand 分辨率收藏快捷键 to assign up to five slots per display. Search for 分辨率收藏 in Shortcuts and Launch to bind keys. Removing a star clears its slots. An unavailable mode keeps its slot. Desktop size, render size and refresh rate must match.
+
+Mode shortcuts target the screen under the pointer. Preview the system default, native or half-native HiDPI resolution. A missing or ambiguous system flag or missing mode leaves the display unchanged. Switch Back alternates between the two modes in the last manually confirmed switch during this launch. It skips a screen whose current mode has changed. Each switch still requires confirmation within 15 seconds.
+
 **模式保护 / Display mode protection**
 
 在显示器的“概览 → 缩放 → 模式保护”中，分别勾选分辨率或刷新率。两项默认关闭。勾选时保存当前值。通过 MacBento 确认的新模式、命令行和苹果快捷指令的成功切换会更新已勾选项。

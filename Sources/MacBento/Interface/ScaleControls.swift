@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayInfo 提供可用模式。ScalePresentation 计算档位和比例。Workspace 保存收藏并发起试用。
- * [OUTPUT]: ScaleControls 按屏保存单位，用通栏滑块对齐两端提示，提供精确选择、筛选、收藏和按屏的模式保护。Dimmer 提供分组调光。
+ * [OUTPUT]: ScaleControls 按屏保存单位，用通栏滑块对齐两端提示，提供精确选择、筛选、五个可指定的收藏位和按屏的模式保护。Dimmer 提供分组调光。
  * [POS]: 详情页与菜单共享模式列表和试用计时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -88,6 +88,15 @@ struct ScaleControls: View {
                     Button(mode.title + " · " + mode.rate) { selection.wrappedValue = mode }
                 }
             } label: { Label("收藏的模式", systemImage: "star") }
+        }
+        if !favorites.isEmpty {
+            DisclosureGroup("分辨率收藏快捷键") {
+                ForEach(ModeSlots.range, id: \.self) { slot in
+                    ModeSlotPicker(uuid: screen.uuid, slot: slot, modes: saved)
+                }
+                Text("先收藏模式，再给它指定编号。在“快捷键与启动”中绑键，按键时试用指针所在屏幕的收藏。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
