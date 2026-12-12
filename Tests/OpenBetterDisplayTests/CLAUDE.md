@@ -21,4 +21,6 @@
 
 - AdvancedTests.swift 检查断开条件和确认时限。
 
+- NetworkTests.swift 验证私网地址和协议请求。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

@@ -21,4 +21,6 @@
 
 - [Advanced/](Advanced/CLAUDE.md) 按系统能力控制 HDR、旋转和连接，增加确认与回退。
 
+- [Network/](Network/CLAUDE.md) 加入局域网接收机和电视的手动控制。
+
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
