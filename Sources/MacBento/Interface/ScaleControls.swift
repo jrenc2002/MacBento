@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayInfo 提供可用模式。ScalePresentation 计算档位和比例。Workspace 保存收藏并发起试用。
- * [OUTPUT]: ScaleControls 按设备保存显示单位，提供比例说明、精确选择、筛选和收藏。Dimmer 提供分组软件调光。
+ * [OUTPUT]: ScaleControls 按屏保存单位，用通栏滑块对齐两端提示，提供精确选择、筛选与收藏。Dimmer 提供分组调光。
  * [POS]: 详情页与菜单共享模式列表和试用计时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -118,6 +118,7 @@ private struct ScaleSlider: View {
                 draft = nil
                 if modes.contains(requested) { selection = requested }
             }
+            .labelsHidden()
             .accessibilityLabel("显示缩放")
             .accessibilityValue(scale.label(shown))
             HStack {

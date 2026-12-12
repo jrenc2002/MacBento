@@ -25,9 +25,13 @@ The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterD
 |---|---|
 | ![快速分屏布局 / Tiling layouts](Packaging/Tiling.png) | ![活动监控示例 / Activity with sample data](Packaging/Activity.png) |
 
-以上为原生界面预览。活动监控使用模拟数据。活动监控页仅在可见时读取进程列表。
+| 界面放大率 / Magnification | 已安装尺寸 / Installed sizes |
+|---|---|
+| ![缩放比例示例 / Scale preview](Packaging/Scale.png) | ![缩放核验示例 / Availability report](Packaging/ScalingAudit.png) |
 
-These previews show native views. Activity uses sample data here. The Activity panel samples the process list only while visible.
+以上为原生界面预览。活动监控、缩放和配置核验使用模拟数据。活动监控页仅在可见时读取进程列表。
+
+These previews show native views. Activity, scaling and the availability report use sample data. The Activity panel samples the process list only while visible.
 
 ## 安装与构建 / Install and build
 

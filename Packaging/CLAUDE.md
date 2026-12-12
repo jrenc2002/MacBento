@@ -5,7 +5,9 @@
 - Info.plist 使用 MacBento 展示名，沿用旧版标识。说明系统音频与局域网访问用途，明文例外限定在私网。
 - Icon.swift 使用 AppKit 在构建时绘制 MacBento 的三格图标。
 - MacBento.png 为首页提供同一套图标的 256 像素预览。
-- Tiling.png 展示分屏布局与窗口间距。仅供 README 使用。
+- Tiling.png 展示网格选区、分屏布局与窗口间距。仅供 README 使用。
+- Scale.png 用模拟 4K 面板展示界面放大率和等比例档位。
+- ScalingAudit.png 用示例配置展示 HiDPI 与标准模式的核验结果。
 - Activity.png 用模拟进程和读数展示活动监控。仅供 README 使用。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
