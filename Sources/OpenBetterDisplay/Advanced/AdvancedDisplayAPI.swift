@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 DisplayCatalog 的在线状态、身份和 CoreGraphics 配置事务，动态探测 CoreDisplay、MonitorPanel 和 SkyLight。
- * [OUTPUT]: 提供 AdvancedDisplayAPI 的设备路径、能力快照、配置读写和断开前检查。
+ * [OUTPUT]: 提供 AdvancedDisplayAPI 的设备路径、能力快照、配置读写与缺失内建屏的恢复入口。
  * [POS]: Advanced 的系统边界。DisplayTrial 只保留设备身份与设置值，不持有易过期的系统对象。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -159,6 +159,28 @@ enum AdvancedDisplayAPI {
         return DisplayEndpoint(id: id, uuid: uuid, name: screen(id)?.localizedName ?? "显示器 \(id)")
     }
 
+    // NSScreen 只列出可放置窗口的桌面。断开或镜像的内建屏仍可留在系统清单里。
+    static func missingBuiltIn(among desktops: [DisplayInfo]) -> BuiltInRecovery? {
+        guard !desktops.contains(where: \.builtIn) else { return nil }
+        for id in allDisplayIDs() where CGDisplayIsBuiltin(id) == 1 {
+            guard let uuid = DisplayCatalog.identity(id),
+                  !desktops.contains(where: { $0.id == id || $0.uuid == uuid }) else { continue }
+            return BuiltInRecovery(id: id, uuid: uuid, builtIn: Int32(truncatingIfNeeded: CGDisplayIsBuiltin(id)),
+                                   online: Int32(truncatingIfNeeded: CGDisplayIsOnline(id)),
+                                   mirrored: Int32(truncatingIfNeeded: CGDisplayIsInMirrorSet(id)),
+                                   closed: BuiltInRecovery.lidClosed(), canEnable: setEnabled != nil)
+        }
+        return nil
+    }
+
+    static func reconnectBuiltIn(_ target: DisplayEndpoint) throws {
+        guard let current = missingBuiltIn(among: DisplayCatalog.screens(includeModes: false)),
+              current.target == target, current.state == .disconnected else {
+            throw AdvancedDisplayError("内建显示屏的状态已改变。请打开屏盖并重新检测。")
+        }
+        try configure(target.id, enabled: true)
+    }
+
     static func signalPath(_ id: CGDirectDisplayID) -> String? {
         guard DisplayCatalog.isOnline(id),
               let info = copyInfo?(id)?.takeRetainedValue() as? [String: Any],
@@ -236,7 +258,7 @@ enum AdvancedDisplayAPI {
         if CGDisplayIsBuiltin(id) != 0, isBaseM3 {
             return "基础款 M3 的内建屏存在无法重新点亮的问题。请使用合盖模式。"
         }
-        guard CGDisplayIsActive(id) > 0, CGDisplayIsAsleep(id) == 0 else { return "请先唤醒显示器。" }
+        guard CGDisplayIsActive(id) == 1, CGDisplayIsAsleep(id) == 0 else { return "请先唤醒显示器。" }
         guard hasVisibleDisplay(except: id) else { return "需要另一台已点亮、独立显示的实体屏。" }
         return nil
     }
@@ -252,7 +274,7 @@ enum AdvancedDisplayAPI {
     static func hasVisibleDisplay(except id: CGDirectDisplayID) -> Bool {
         NSScreen.screens.contains { screen in
             guard let other = (screen.deviceDescription[.init("NSScreenNumber")] as? NSNumber)?.uint32Value,
-                  other != id, CGDisplayIsActive(other) > 0, DisplayCatalog.isOnline(other),
+                  other != id, CGDisplayIsActive(other) == 1, DisplayCatalog.isOnline(other),
                   CGDisplayIsAsleep(other) == 0, CGDisplayIsInMirrorSet(other) == 0 else { return false }
             if CGDisplayIsBuiltin(other) != 0 { return true }
             guard let info = copyInfo?(other)?.takeRetainedValue() as? [String: Any] else { return false }

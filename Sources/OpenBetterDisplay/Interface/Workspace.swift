@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 发送屏幕变化，快捷键、菜单和窗口请求切换显示设置。
- * [OUTPUT]: Workspace 保存当前桌面、导航、分组与收藏，统一分派快捷动作。
+ * [OUTPUT]: Workspace 分开保管活动桌面与未显示的内建屏，统一分派导航和快捷动作。
  * [POS]: 应用级状态只保留一个实例。启动布局保护时避开模式与高级选项试用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,7 @@ enum Page: Hashable {
 @MainActor
 final class Workspace: ObservableObject {
     @Published var screens = [DisplayInfo]()
+    @Published private(set) var missingPanel: BuiltInRecovery?
     @Published var page: Page?
     @Published var favorites = [String: Set<String>]()
     @Published var groups = DisplayGroup.load(from: .standard) {
@@ -47,11 +48,20 @@ final class Workspace: ObservableObject {
     }
 
     func refresh() {
+        let previous = missingPanel?.target
         screens = DisplayCatalog.screens()
+        missingPanel = AdvancedDisplayAPI.missingBuiltIn(among: screens)
         for display in screens {
             favorites[display.uuid] = Set(UserDefaults.standard.stringArray(forKey: display.favoriteKey) ?? [])
         }
-        if case let .screen(id) = page, !screens.contains(where: { $0.id == id }) { page = nil }
+        if case let .screen(id) = page {
+            if let previous, previous.id == id,
+               let active = screens.first(where: { $0.uuid == previous.uuid }) {
+                page = .screen(active.id)
+            } else if missingPanel?.target.id != id && !screens.contains(where: { $0.id == id }) {
+                page = nil
+            }
+        }
         if page == nil { page = screens.first.map { .screen($0.id) } ?? .virtual }
     }
 

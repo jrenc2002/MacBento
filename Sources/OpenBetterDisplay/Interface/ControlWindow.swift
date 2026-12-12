@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 提供显示器和导航选择，独立功能页自行探测设备能力。
+ * [INPUT]: Workspace 分开提供活动桌面、未显示的内建屏和导航选择。
  * [OUTPUT]: ControlWindow 以系统分栏布局组织单屏控制和跨屏工具。
  * [POS]: 详情视图随设备身份重建，防止在切屏时沿用上一台设备的滑块状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -22,6 +22,16 @@ struct ControlWindow: View {
                         } icon: { Image(systemName: screen.symbol) }
                         .padding(.vertical, 4)
                         .tag(Page.screen(screen.id))
+                    }
+                    if let panel = workspace.missingPanel {
+                        Label {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(panel.target.name)
+                                Text(panel.state.rawValue).font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "laptopcomputer") }
+                        .padding(.vertical, 4)
+                        .tag(Page.screen(panel.target.id))
                     }
                 }
                 Section("工作区") {
@@ -59,6 +69,8 @@ struct ControlWindow: View {
         case .screen(let id):
             if let screen = workspace.screens.first(where: { $0.id == id }) {
                 DisplayDetail(screen: screen).id(screen.uuid).navigationTitle(screen.name)
+            } else if let panel = workspace.missingPanel, panel.target.id == id {
+                BuiltInPanel(panel: panel).navigationTitle(panel.target.name)
             }
         case .layout: LayoutPanel().navigationTitle("排列与镜像")
         case .groups: GroupsPanel().navigationTitle("显示器组")

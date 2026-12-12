@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 Workspace 的屏幕和模式，复用音量与亮度控制器。
- * [OUTPUT]: QuickMenu 提供菜单栏快捷调整、试用确认和主窗口入口。
+ * [OUTPUT]: QuickMenu 提供菜单栏快捷调整、试用确认、内建屏恢复和主窗口入口。
  * [POS]: 菜单仅装载当前选择的显示器，避免同时探测所有外接屏。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,21 @@ struct QuickMenu: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
+            if let panel = workspace.missingPanel {
+                Button {
+                    workspace.page = .screen(panel.target.id)
+                    workspace.openWindow?()
+                } label: {
+                    HStack {
+                        Label(panel.target.name, systemImage: "laptopcomputer")
+                        Spacer()
+                        Text(panel.state.rawValue).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                Divider()
+            }
             if let screen = workspace.screens.first(where: { $0.id == selected }) ?? workspace.screens.first {
                 Picker("显示器", selection: Binding(get: { screen.id }, set: { selected = $0 })) {
                     ForEach(workspace.screens) { display in Text(display.name).tag(display.id) }

@@ -136,7 +136,7 @@ private enum AppleBacklight {
     )
 
     static func read(_ id: CGDirectDisplayID) -> Double? {
-        guard CGDisplayIsBuiltin(id) > 0 || CGDisplayVendorNumber(id) == 0x0610,
+        guard CGDisplayIsBuiltin(id) == 1 || CGDisplayVendorNumber(id) == 0x0610,
               let library, let supported = dlsym(library, "DisplayServicesCanChangeBrightness"),
               let get = dlsym(library, "DisplayServicesGetBrightness"),
               dlsym(library, "DisplayServicesSetBrightness") != nil,

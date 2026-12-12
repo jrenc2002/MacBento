@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 AdvancedDisplayAPI 的实时读写、AppKit 的屏幕变化通知和独立确认窗。
  * [OUTPUT]: 对外提供 DisplayTrial 的试用、恢复、重新连接和全部显示器睡眠入口。
- * [POS]: Advanced 的事务协调者。侧栏移除已断开的显示器后，确认计时仍须继续。
+ * [POS]: Advanced 的事务协调者。仅记住本应用断开的设备。外部已断开的内建屏只响应手动重连。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -131,7 +131,17 @@ final class DisplayTrial: ObservableObject {
         guard !busy else { return }
         issue = nil
         busy = true
-        restore(.connected(true), on: target)
+        if disconnected.contains(where: { $0.uuid == target.uuid }) {
+            restore(.connected(true), on: target)
+        } else {
+            do {
+                try API.reconnectBuiltIn(target)
+                verify(.connected(true), on: target)
+            } catch {
+                issue = error.localizedDescription
+                busy = false
+            }
+        }
     }
 
     private func restore(_ value: AdvancedSetting, on target: DisplayEndpoint) {
@@ -142,6 +152,10 @@ final class DisplayTrial: ObservableObject {
             busy = false
             return
         }
+        verify(value, on: target)
+    }
+
+    private func verify(_ value: AdvancedSetting, on target: DisplayEndpoint) {
         Task {
             defer { busy = false }
             for _ in 0..<20 {

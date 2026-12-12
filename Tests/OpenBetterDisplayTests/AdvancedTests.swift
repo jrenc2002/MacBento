@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 使用 AdvancedDisplayAPI 的设备分类、DisplaySignal 的时序字典和 DisplayPreview 的单调时钟判断。
+ * [INPUT]: 使用内建屏状态、AdvancedDisplayAPI 设备分类、信号字典和 DisplayPreview 的单调时钟。
  * [OUTPUT]: 验证信号格式、断开保护、读回、确认期限与自动恢复，不调用显示器写接口。
  * [POS]: Advanced 的离线测试，覆盖屏幕被移出系统在线列表后的确认逻辑。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,6 +10,24 @@ import XCTest
 final class AdvancedTests: XCTestCase {
     private let start = ContinuousClock.now
     private let target = DisplayEndpoint(id: 5, uuid: "fixture", name: "测试显示器")
+
+    func testOnlyAnIdentifiedDisconnectedPanelCanReconnect() {
+        func panel(builtIn: Int32 = 1, uuid: String? = "panel", online: Int32 = 0,
+                   mirrored: Int32 = 0, closed: Bool = false, supported: Bool = true) -> BuiltInRecovery? {
+            BuiltInRecovery(id: 1, uuid: uuid, builtIn: builtIn, online: online, mirrored: mirrored,
+                            closed: closed, canEnable: supported)
+        }
+        XCTAssertNil(panel(builtIn: 0, online: 1))
+        XCTAssertNil(panel(builtIn: -1))
+        XCTAssertNil(panel(uuid: nil))
+        XCTAssertNil(panel(online: -1))
+        XCTAssertEqual(panel()?.state, .disconnected)
+        XCTAssertEqual(panel(closed: true)?.state, .closed)
+        XCTAssertEqual(panel(online: 1, mirrored: 1)?.state, .mirrored)
+        XCTAssertEqual(panel(online: 1)?.state, .unavailable)
+        XCTAssertEqual(panel(mirrored: -1)?.state, .unavailable)
+        XCTAssertEqual(panel(supported: false)?.state, .unavailable)
+    }
 
     func testSignalCandidatesMatchTheActiveTiming() throws {
         func row(_ id: Int, virtual: Bool = false) -> [String: Any] {

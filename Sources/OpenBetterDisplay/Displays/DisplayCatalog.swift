@@ -39,8 +39,8 @@ struct DisplayInfo: Identifiable, Codable {
 }
 
 enum DisplayCatalog {
-    // 已移除的编号会返回 -1。只有正值能确认屏幕仍在线。
-    static func isOnline(_ id: CGDirectDisplayID) -> Bool { CGDisplayIsOnline(id) > 0 }
+    // 失效编号返回全 1 位，Intel 上是无符号数。只有 1 表示在线。
+    static func isOnline(_ id: CGDirectDisplayID) -> Bool { CGDisplayIsOnline(id) == 1 }
 
     static func identity(_ id: CGDirectDisplayID) -> String? {
         guard let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return nil }
