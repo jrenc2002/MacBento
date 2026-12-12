@@ -1,5 +1,5 @@
 /**
- * [INPUT]: ShortcutController 提供组合和错误，BrightnessTarget 提供选屏规则。按需检查焦点选屏权限。
+ * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 提供选屏规则。AdjustmentStepsSection 编辑按键步长。
  * [OUTPUT]: ShortcutsPanel 筛选全局快捷键，区分动作与提示的显示目标，提供预览和启动设置。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -33,6 +33,7 @@ struct ShortcutsPanel: View {
                 }
             }
             if shortcuts.feedbackEnabled { FeedbackOptions() }
+            AdjustmentStepsSection()
             Section("亮度快捷键") {
                 Picker("调节目标", selection: $target) {
                     ForEach(BrightnessTarget.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -48,7 +49,9 @@ struct ShortcutsPanel: View {
                     Text("窗口跨屏时选覆盖面积最大的屏幕。无法定位时不调节。")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Text(target == .all ? "每块屏幕按自身亮度调节一次，不重复同步组员。" : "单屏调节沿用已启用的显示器组同步。")
+                Text(target == .all ? "每块屏幕按自身亮度调节一次，不重复同步组员。" : "单屏硬件或软件亮度调节沿用已启用的显示器组同步。")
+                    .font(.callout).foregroundStyle(.secondary)
+                Text("组合亮度键只调节已在概览中启用组合亮度的屏幕，不同步组员。")
                     .font(.callout).foregroundStyle(.secondary)
             }
             .onChange(of: target, initial: true) { if target == .focus { trusted = WindowAccess.trusted } }

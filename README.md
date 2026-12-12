@@ -132,15 +132,19 @@ Above the crossover, the slider controls the backlight. Below it, the backlight 
 
 Changing the toggle or range leaves the image untouched. The combined slider adjusts only the selected display, without group synchronization. MacBento confirms the backlight before applying software dimming. Quitting removes software dimming and leaves the hardware level in place. XDR brightness expansion remains unavailable.
 
-**亮度快捷键 / Brightness shortcuts**
+**亮度与音量快捷键 / Brightness and volume shortcuts**
+
+在“快捷键与启动”展开“调节步长”。默认全程 64 格，标准键每次 4 格，微调键每次 1 格。可设置 2 到 1024 格。搜索“微调”后，分别录制亮度和音量按键。硬件实际步长取决于设备精度。组合亮度键只调节已启用的屏幕。若当前位置显示“手动”，先在概览移动组合亮度滑块。
+
+In Shortcuts, expand Adjustment Steps. The default range has 64 steps, with 4 per standard press and 1 per fine press. Choose 2 to 1024 steps. Search for 微调 to bind fine brightness and volume keys. Hardware precision varies. Combined brightness keys act only on enabled displays. If the position reads Manual, move the combined slider in Overview first.
 
 在“快捷键与启动”中，可把提示放在鼠标所在屏幕、主屏或受调节屏幕。没有单一目标时，提示跟随鼠标。可选顶部居中、右上角或底部居中，可切换连续与 16 段进度条，并单独隐藏百分比。提示位置不会改变调节对象。
 
 In Shortcuts, show feedback on the pointer, main or adjusted display. The adjusted-display option falls back to the pointer when no single display applies. Choose top center, top right or bottom center, a continuous or 16-segment bar and an optional percentage. Placement does not change the adjustment target.
 
-在“快捷键与启动”选择调节目标。默认跟随鼠标。焦点模式仅在多屏按键时查询窗口。读取其他应用窗口需要辅助功能权限。跨屏时选覆盖面积最大的屏幕。无法定位时不调节。选择所有屏幕时，按各自亮度调整一次。选择单屏时沿用显示器组同步。分辨率、刷新率和 HiDPI 快捷键仍跟随鼠标。
+在“快捷键与启动”选择调节目标。默认跟随鼠标。焦点模式仅在多屏按键时查询窗口。读取其他应用窗口需要辅助功能权限。跨屏时选覆盖面积最大的屏幕。无法定位时不调节。选择所有屏幕时，按各自亮度调整一次。单屏硬件和软件亮度键沿用显示器组同步。组合亮度键不联动其他组员。分辨率、刷新率和 HiDPI 快捷键仍跟随鼠标。
 
-Choose a brightness target in Shortcuts. The default follows the pointer. With multiple displays, focus mode queries the window only on a key press. Other apps’ windows require Accessibility access. The largest overlap wins. Missing focus leaves all displays unchanged. All-display mode adjusts each display once from its own level. Single-display operations keep group synchronization. Resolution, refresh rate and HiDPI keys still follow the pointer.
+Choose a brightness target in Shortcuts. The default follows the pointer. With multiple displays, focus mode queries the window only on a key press. Other apps’ windows require Accessibility access. The largest overlap wins. Missing focus leaves all displays unchanged. All-display mode adjusts each display once from its own level. Single-display hardware and software keys keep group synchronization. Combined brightness keys skip group synchronization. Resolution, refresh rate and HiDPI keys still follow the pointer.
 
 **快速分屏 / Quick tiling**
 

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。亮度按偏好选屏，模式跟随指针。
- * [OUTPUT]: Workspace 按后台任务决定启动时机。协调每屏组合亮度，分派快捷键并向提示窗传递单屏目标。
+ * [OUTPUT]: Workspace 按后台任务决定启动时机。复用标准键和微调键的亮度、音量与提示路径。逐屏核实组合亮度。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -152,11 +152,13 @@ final class Workspace: ObservableObject {
     }
 
     private func changeBrightness(_ action: ShortcutAction) {
+        guard let delta = action.delta(using: .load()) else { return }
         let target = UserDefaults.standard.string(forKey: BrightnessTarget.key)
             .flatMap(BrightnessTarget.init(rawValue:)) ?? .pointer
         let displays = target.select(action, screens: screens, pointer: pointerScreen,
                                      focus: focusedFrame, bounds: CGDisplayBounds)
-        let dedicated = action == .panelUp || action == .panelDown
+        let standard = action.standardAction
+        let dedicated = standard == .panelUp || standard == .panelDown
         let feedback = ShortcutController.shared
         guard !displays.isEmpty else {
             if dedicated, let missingPanel { show(.screen(missingPanel.target.id)) }
@@ -170,7 +172,7 @@ final class Workspace: ObservableObject {
             var failure: String?
             for display in displays {
                 do {
-                    if let level = try await adjustBrightness(action, on: display, synchronize: synchronize) {
+                    if let level = try await adjustBrightness(standard, delta: delta, on: display, synchronize: synchronize) {
                         results.append((display.name, level))
                     }
                 } catch { failure = error.localizedDescription }
@@ -186,19 +188,32 @@ final class Workspace: ObservableObject {
         }
     }
 
-    private func adjustBrightness(_ action: ShortcutAction, on display: DisplayInfo,
+    private func adjustBrightness(_ action: ShortcutAction, delta: Double, on display: DisplayInfo,
                                   synchronize: Bool) async throws -> Double? {
         guard DisplayCatalog.identity(display.id) == display.uuid else { throw HardwareError.noDevice }
         if action == .brighter || action == .dimmer {
             let color = ColorController.shared
             let old = color.brightness(for: display.id)
-            let next = min(1, max(0, old + (action == .brighter ? 0.0625 : -0.0625)))
+            let next = min(1, max(0, old + delta))
             if synchronize { dim(display, to: next) }
             else { color.setBrightness(next, for: display.id) }
             return color.brightness(for: display.id)
         }
-        let up = action == .backlightUp || action == .panelUp
-        return try await backlightKeys.adjust(display, up: up) {
+        if action == .combinedUp || action == .combinedDown {
+            let apple = AppleBacklight.accepts(display.id)
+            let options = BrightnessOptions.load(display.uuid, apple: apple)
+            return try await backlightKeys.adjustCombined(display, delta: delta, options: options) {
+                try await DisplayHardware.backlight(for: display.id)
+            } software: {
+                ColorController.shared.brightness(for: display.id)
+            } write: { next in
+                guard BrightnessOptions.load(display.uuid, apple: apple) == options else {
+                    throw AdvancedDisplayError("组合亮度设置已变化，请重试。")
+                }
+                try await setCombined(next, on: display, options: options)
+            }
+        }
+        return try await backlightKeys.adjust(display, delta: delta) {
             try await DisplayHardware.brightness(for: display.id)
         } write: { next in
             guard screens.contains(where: { $0.id == display.id && $0.uuid == display.uuid }) else {
@@ -241,7 +256,7 @@ final class Workspace: ObservableObject {
 
     func perform(_ action: ShortcutAction) {
         let shortcuts = ShortcutController.shared
-        switch action {
+        switch action.standardAction {
         case .showWindow: openWindow?()
         case .openTiling: show(.tiling)
         case .openLauncher: show(.launcher)
@@ -257,10 +272,10 @@ final class Workspace: ObservableObject {
         case .volumeUp, .volumeDown, .mute:
             let audio = AudioController.shared
             if action == .mute { audio.toggleMute() }
-            else { audio.adjustVolume(by: action == .volumeUp ? 0.0625 : -0.0625) }
+            else if let delta = action.delta(using: .load()) { audio.adjustVolume(by: delta) }
             shortcuts.showFeedback(symbol: audio.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill",
                                    title: audio.warning ?? audio.outputName, value: audio.volume)
-        case .panelUp, .panelDown, .backlightUp, .backlightDown, .brighter, .dimmer:
+        case .panelUp, .panelDown, .backlightUp, .backlightDown, .brighter, .dimmer, .combinedUp, .combinedDown:
             changeBrightness(action)
         case .largerText, .moreSpace, .previousFavorite, .nextFavorite, .toggleHiDPI,
              .refreshRateUp, .refreshRateDown, .sleepDisplays:

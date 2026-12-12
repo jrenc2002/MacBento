@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供本地按键和修饰键，Carbon 定义物理键码。
- * [OUTPUT]: ShortcutAction 区分固定内屏与可选亮度目标，稳定名称映射分屏与工具动作。ShortcutKey 转换系统热键。
+ * [OUTPUT]: ShortcutAction 复用标准动作的选屏与方向，分别计算标准和微调幅度。ShortcutKey 转换系统热键。
  * [POS]: Shortcuts 的值类型边界。物理组合决定冲突，界面文字只用于显示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,12 +20,47 @@ enum ShortcutAction: String, CaseIterable, Codable {
     case openBattery, openCapture, openTextScan
     case captureScreen, captureArea, captureWindow, recordScreen, recordArea, captureToolbar
     case openActivity, openQRCode
+    case combinedUp, combinedDown
+    case fineBrighter, fineDimmer, fineVolumeUp, fineVolumeDown
+    case fineBacklightUp, fineBacklightDown, finePanelUp, finePanelDown, fineCombinedUp, fineCombinedDown
 
     var windowTile: WindowTile? { WindowTile(rawValue: rawValue) }
     var captureAction: CaptureAction? { CaptureAction(rawValue: rawValue) }
 
-    var title: String {
+    var standardAction: Self {
         switch self {
+        case .fineBrighter: .brighter
+        case .fineDimmer: .dimmer
+        case .fineVolumeUp: .volumeUp
+        case .fineVolumeDown: .volumeDown
+        case .fineBacklightUp: .backlightUp
+        case .fineBacklightDown: .backlightDown
+        case .finePanelUp: .panelUp
+        case .finePanelDown: .panelDown
+        case .fineCombinedUp: .combinedUp
+        case .fineCombinedDown: .combinedDown
+        default: self
+        }
+    }
+
+    func delta(using steps: AdjustmentSteps) -> Double? {
+        let step = self == standardAction ? steps.standardFraction : steps.fineFraction
+        switch standardAction {
+        case .brighter, .backlightUp, .panelUp, .combinedUp, .volumeUp: return step
+        case .dimmer, .backlightDown, .panelDown, .combinedDown, .volumeDown: return -step
+        default: return nil
+        }
+    }
+
+    var title: String {
+        if self != standardAction { return "微调 · " + standardAction.title }
+        return standardTitle
+    }
+
+    private var standardTitle: String {
+        switch self {
+        case .combinedUp: "提高组合亮度"
+        case .combinedDown: "降低组合亮度"
         case .backlightUp: "提高硬件亮度"
         case .backlightDown: "降低硬件亮度"
         case .panelUp: "提高内建屏硬件亮度"
