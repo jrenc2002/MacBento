@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 观察 StreamSession 会话，导入 .cube 色表，绑定逐窗口 StreamFilterControls
- * [OUTPUT]: StreamingPanel 选择窗口组，分配多路输出，独立调整画面、滤镜与浮窗
+ * [INPUT]: 观察 StreamSession 会话，按输出挂载 StreamPresetControls 与视频滤镜面板
+ * [OUTPUT]: StreamingPanel 选择窗口组，独立调整每路画面与浮窗，保留三维色表并切换画面预设
  * [POS]: 详情页只持有本次来源读取和裁剪预览，离页时取消读取，播放由会话独立维持
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -207,7 +207,7 @@ struct StreamingPanel: View {
                     }
                     Menu("对齐到…") {
                         ForEach(StreamAnchor.allCases, id: \.self) { anchor in
-                            Button(anchor.rawValue) { session.place(anchor) }
+                            Button(anchor.title) { session.place(anchor) }
                         }
                     }
                 }
@@ -235,6 +235,9 @@ struct StreamingPanel: View {
                     }
                 }
             }
+            if let output = session.editing, session.isEditing(output) {
+                StreamPresetControls(session: session, output: output).id(output)
+            }
             LabeledContent("来源选区") {
                 if session.style.crop != nil {
                     Button("取消裁剪") { session.style.crop = nil }
@@ -246,7 +249,7 @@ struct StreamingPanel: View {
             }
             Picker("缩放", selection: $session.style.scale) {
                 ForEach(StreamImage.Scale.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(mode.title).tag(mode)
                 }
             }
             if session.style.scale.pixelAligned {
@@ -254,7 +257,7 @@ struct StreamingPanel: View {
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 LabeledContent("缩放比例") {
-                    Slider(value: $session.style.zoom, in: 0.25...4, step: 0.05)
+                    Slider(value: $session.style.zoom, in: StreamImage.zoomRange, step: 0.05)
                         .accessibilityLabel("缩放比例")
                     Text(Double(session.style.zoom), format: .percent.precision(.fractionLength(0)))
                         .monospacedDigit().frame(width: 48)
@@ -262,11 +265,11 @@ struct StreamingPanel: View {
             }
             Picker("画面对齐", selection: $session.style.anchor) {
                 ForEach(StreamAnchor.allCases, id: \.self) { anchor in
-                    Text(anchor.rawValue).tag(anchor)
+                    Text(anchor.title).tag(anchor)
                 }
             }
             Picker("顺时针旋转", selection: $session.style.rotation) {
-                ForEach([0, 90, 180, 270], id: \.self) { angle in
+                ForEach(StreamImage.rotations, id: \.self) { angle in
                     Text("\(angle)°").tag(angle)
                 }
             }

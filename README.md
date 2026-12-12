@@ -240,6 +240,12 @@ At 12 matching sizes or more, both sliders show percentages and resolution. With
 - Set a virtual display's diagonal in inches or its pixel density. Generate up to 64 percentage steps relative to its preferred mode. On connection the app checks the initial mode and tries to correct it once on the newly created virtual display. macOS may report dimensions at whole-number pixel densities.
 - Adjust video filters per output under Picture in Picture. Disabling filters retains their settings. Resetting them preserves cropping and the 3D LUT.
 
+**画中画预设 / Picture-in-picture presets**
+
+选择正在播放的输出。填写名称并点“保存当前画面设置”。在其他播放窗口选择并套用预设，可复用裁剪、缩放、对齐、旋转、翻转和视频滤镜。窗口位置、鼠标穿透、基础调色与三维色表保持原样。替换和删除需要确认。最多 32 条，每个名称最多 40 字。预设不记录窗口标题、来源、图像或文件路径。
+
+Choose a playing output, enter a name and click 保存当前画面设置 (Save picture settings). Apply it to another output to reuse the crop, scale, alignment, rotation, flips and video filters. Window position, click-through, basic color settings and the 3D LUT stay intact. Replace and Delete require confirmation. Up to 32 presets with 40-character names are stored locally. Presets omit window titles, sources, frames and file paths.
+
 **常用设置 / Common settings**
 
 1. 在“快捷键与启动”分别录制提高和降低内建屏亮度的组合键。指针留在外接屏时，这对按键仍控制内建屏。已有背光同步组的成员会跟随变化。

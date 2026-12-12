@@ -1,16 +1,22 @@
 /**
  * [INPUT]: 使用原始帧范围、播放区域和相对选区
- * [OUTPUT]: StreamCrop 从左上角换算像素范围，StreamAnchor 对齐画面或浮窗
+ * [OUTPUT]: StreamCrop 校验相对选区并换算像素范围，StreamAnchor 用稳定的预设标识对齐画面或浮窗
  * [POS]: 播放与裁剪编辑器共享坐标约定，缩放和屏幕变化不改写选区
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
 
-struct StreamCrop: Equatable {
+struct StreamCrop: Equatable, Codable {
     var x: CGFloat = 0
     var y: CGFloat = 0
     var width: CGFloat = 1
     var height: CGFloat = 1
+
+    var isValid: Bool {
+        (0...0.99).contains(x) && (0...0.99).contains(y)
+            && (0.01...1).contains(width) && (0.01...1).contains(height)
+            && x + width <= 1 && y + height <= 1
+    }
 
     static func drag(from start: CGPoint, to end: CGPoint, in size: CGSize) -> Self {
         let left = min(0.99, max(0, min(start.x, end.x) / size.width))
@@ -30,10 +36,22 @@ struct StreamCrop: Equatable {
     }
 }
 
-enum StreamAnchor: String, CaseIterable {
-    case topLeft = "左上", top = "顶部", topRight = "右上"
-    case left = "左侧", center = "居中", right = "右侧"
-    case bottomLeft = "左下", bottom = "底部", bottomRight = "右下"
+enum StreamAnchor: String, CaseIterable, Codable {
+    case topLeft, top, topRight, left, center, right, bottomLeft, bottom, bottomRight
+
+    var title: String {
+        switch self {
+        case .topLeft: "左上"
+        case .top: "顶部"
+        case .topRight: "右上"
+        case .left: "左侧"
+        case .center: "居中"
+        case .right: "右侧"
+        case .bottomLeft: "左下"
+        case .bottom: "底部"
+        case .bottomRight: "右下"
+        }
+    }
 
     func origin(of size: CGSize, in bounds: CGRect) -> CGPoint {
         let x: CGFloat

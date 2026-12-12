@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收 .cube 文本、采集帧、选区、输出尺寸和逐窗口视频滤镜
- * [OUTPUT]: StreamCube 校验色表，StreamImage 按原图裁剪，完成几何映射与色表变换后应用视频滤镜
+ * [OUTPUT]: StreamCube 校验色表，StreamImage 提供预设与界面共用的缩放和旋转范围，并按序应用几何、色表和视频滤镜
  * [POS]: 串流的纯图像变换层，与采集权限及窗口生命周期无关
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -71,9 +71,21 @@ struct StreamImage {
         case original = "原色", mono = "灰度", invert = "反色", vivid = "鲜艳", custom = "自定色表"
     }
 
-    enum Scale: String, CaseIterable {
-        case fit = "完整显示", fill = "裁切填充", stretch = "拉伸填满"
-        case direct = "像素直映（1∶1）", integer = "整数倍放大"
+    static let zoomRange: ClosedRange<CGFloat> = 0.25...4
+    static let rotations = [0, 90, 180, 270]
+
+    enum Scale: String, CaseIterable, Codable {
+        case fit, fill, stretch, direct, integer
+
+        var title: String {
+            switch self {
+            case .fit: "完整显示"
+            case .fill: "裁切填充"
+            case .stretch: "拉伸填满"
+            case .direct: "像素直映（1∶1）"
+            case .integer: "整数倍放大"
+            }
+        }
 
         var pixelAligned: Bool { self == .direct || self == .integer }
     }

@@ -1,12 +1,12 @@
 /**
  * [INPUT]: 接收单个输出窗口上的参数与开关
- * [OUTPUT]: StreamVideoFilters 以值保存独立参数，StreamAdjustment 统一单位、默认值和范围
+ * [OUTPUT]: StreamVideoFilters 保存逐路滤镜和稳定模式标识，StreamAdjustment 统一界面调节与预设校验范围
  * [POS]: 只影响输出画面，不参与采集请求匹配，不改变系统色彩和导入的色表
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 
-enum StreamAdjustment: String, CaseIterable {
+enum StreamAdjustment: String, CaseIterable, Codable, CodingKeyRepresentable {
     case brightness, contrast, exposure, gamma, highlight, shadow
     case temperature, hue, saturation, vibrance, monochrome, sepia
     case sharpenLuminance, unsharpMask, noiseReduction, gaussianBlur, motionBlur
@@ -60,10 +60,21 @@ enum StreamAdjustment: String, CaseIterable {
     }
 }
 
-struct StreamVideoFilters: Equatable {
-    enum Photo: String, CaseIterable {
-        case none = "无", noir = "黑白", chrome = "铬黄", instant = "即显"
-        case fade = "褪色", transfer = "怀旧", process = "冲印"
+struct StreamVideoFilters: Equatable, Codable {
+    enum Photo: String, CaseIterable, Codable {
+        case none, noir, chrome, instant, fade, transfer, process
+
+        var title: String {
+            switch self {
+            case .none: "无"
+            case .noir: "黑白"
+            case .chrome: "铬黄"
+            case .instant: "即显"
+            case .fade: "褪色"
+            case .transfer: "怀旧"
+            case .process: "冲印"
+            }
+        }
 
         var filter: String? {
             switch self {
@@ -78,10 +89,26 @@ struct StreamVideoFilters: Equatable {
         }
     }
 
-    enum Blend: String, CaseIterable {
-        case none = "无", multiply = "正片叠底", screen = "滤色", overlay = "叠加"
-        case softLight = "柔光", hardLight = "强光", difference = "差值", exclusion = "排除"
-        case color = "颜色", hue = "色相", saturation = "饱和度", luminosity = "明度"
+    enum Blend: String, CaseIterable, Codable {
+        case none, multiply, screen, overlay, softLight, hardLight, difference, exclusion
+        case color, hue, saturation, luminosity
+
+        var title: String {
+            switch self {
+            case .none: "无"
+            case .multiply: "正片叠底"
+            case .screen: "滤色"
+            case .overlay: "叠加"
+            case .softLight: "柔光"
+            case .hardLight: "强光"
+            case .difference: "差值"
+            case .exclusion: "排除"
+            case .color: "颜色"
+            case .hue: "色相"
+            case .saturation: "饱和度"
+            case .luminosity: "明度"
+            }
+        }
 
         var filter: String? {
             switch self {
@@ -112,6 +139,13 @@ struct StreamVideoFilters: Equatable {
     var blendModeEnabled = false
     var blendMode = Blend.multiply
     private(set) var values: [StreamAdjustment: Double] = [:]
+
+    var hasValidValues: Bool {
+        values.allSatisfy { control, value in
+            value.isFinite && control.spec.range.contains(value)
+                && (!control.wholeNumbers || value == value.rounded())
+        }
+    }
 
     subscript(_ control: StreamAdjustment) -> Double {
         get { values[control] ?? control.spec.neutral }

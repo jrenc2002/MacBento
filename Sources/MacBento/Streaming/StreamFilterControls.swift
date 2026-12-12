@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 绑定当前播放画面的 StreamVideoFilters，读取 StreamAdjustment 范围与单位
+ * [INPUT]: 绑定当前画面的 StreamVideoFilters，读取独立于预设标识的中文标题与调节范围
  * [OUTPUT]: StreamFilterControls 提供分组调节、单项还原、整体旁路与重置
  * [POS]: 仅编辑所选输出或新窗口默认值，不触发录屏请求或更换采集来源
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -83,7 +83,7 @@ struct StreamFilterControls: View {
         if filters.photoEffectEnabled {
             Picker("照片风格", selection: $filters.photoEffect) {
                 ForEach(StreamVideoFilters.Photo.allCases, id: \.self) { photo in
-                    Text(photo.rawValue).tag(photo)
+                    Text(photo.title).tag(photo)
                 }
             }
         }
@@ -91,7 +91,7 @@ struct StreamFilterControls: View {
         if filters.blendModeEnabled {
             Picker("混合模式", selection: $filters.blendMode) {
                 ForEach(StreamVideoFilters.Blend.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(mode.title).tag(mode)
                 }
             }
             slider(.blendStrength).disabled(filters.blendMode == .none)

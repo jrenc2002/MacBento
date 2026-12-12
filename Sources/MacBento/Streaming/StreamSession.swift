@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 通过异步读取器取得候选来源快照。ScreenCaptureKit 独立提供各路无音频视频帧
- * [OUTPUT]: StreamSession 离页时释放候选来源，独立启停、裁剪与定位各路输出，向系统窗口菜单提供恢复命令
+ * [OUTPUT]: StreamSession 离页时释放候选来源，只向当前输出套用画面预设，独立启停各路输出并提供恢复命令
  * [POS]: 读取来源与启动串流互斥。离页仅使当前读取失效，不影响共享采集、输出和恢复命令
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -298,6 +298,22 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
 
     func cropPreview() -> CGImage? {
         editing.flatMap { windows[$0]?.cropPreview() }
+    }
+
+    // MARK: - 预设仅作用于已选输出。切换或关闭窗口后不写入默认画面。
+
+    func isEditing(_ output: UUID) -> Bool {
+        editing == output && routes.entries.contains { $0.id == output }
+    }
+
+    func preset(named name: String, for output: UUID) throws -> StreamPreset {
+        guard isEditing(output) else { throw StreamPresetError.inactive }
+        return try StreamPreset(name: name, style: style)
+    }
+
+    func apply(_ preset: StreamPreset, to output: UUID) throws {
+        guard isEditing(output) else { throw StreamPresetError.inactive }
+        style = try preset.applying(to: style)
     }
 
     func place(_ anchor: StreamAnchor, on screen: NSScreen? = nil) {
