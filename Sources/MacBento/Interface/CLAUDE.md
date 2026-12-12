@@ -1,7 +1,7 @@
 # Interface/
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
-- Workspace.swift 按模拟合盖、布局保护、虚拟屏和快捷键偏好判断是否立即启动。分发桌面变化，区分内建屏状态，路由设备和工具动作。
+- Workspace.swift 按模拟合盖、布局保护、自动连接虚拟屏和非空快捷键判断是否立即启动。分发桌面变化，区分内建屏状态，路由设备和工具动作。
 - LidModeSection.swift 显示角度和电源标志差异。开关由 LidModeController 持久保存。
 - BuiltInPanel.swift 承载模拟合盖设置，引导用户开盖、取消镜像或重连。待系统确认后切回内建屏概览。
 - ControlWindow.swift 用 ToolGroup 生成侧栏。按选择挂载详情。活动监控的采样会话归该页所有。切换屏幕时重建详情。

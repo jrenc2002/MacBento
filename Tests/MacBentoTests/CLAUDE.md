@@ -14,7 +14,7 @@
 - CaptureTests.swift 验证截图参数、录屏不请求声音、延时、选区坐标和同名保护。
 
 - DisplayModeTests.swift 验证分辨率分组、当前项保留、横竖比例、尺寸搜索与收藏组合筛选。
-- MenuTests.swift 验证菜单启动与四类后台配置、工具搜索和合盖选屏。用离屏 AppKit 控件核对断开、对齐、手动音量和缺测状态。
+- MenuTests.swift 验证菜单启动与四类后台配置、旧空集合、手动虚拟屏、工具搜索和合盖选屏。用离屏 AppKit 控件核对断开、对齐、手动音量和缺测状态。
 - GroupTests.swift 验证组成员、调节来源、连接条件、旧版迁移及界面尺寸匹配。
 
 - StreamingTests.swift 验证窗口组、选区与像素映射、浮窗恢复、色表叠加和滤镜旁路。

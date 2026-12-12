@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 使用 AppKit 离屏排列菜单控件，不触发硬件写入或系统设置。
+ * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
  * [OUTPUT]: 验证菜单启动条件、工具搜索、分屏动作映射、断开关闭、缩放行对齐和手动音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -28,6 +28,39 @@ final class MenuTests: XCTestCase {
             defaults.removeObject(forKey: key)
             XCTAssertFalse(Workspace.needsLaunch(menuOnly: true, defaults: defaults))
         }
+    }
+
+    @MainActor func testMenuOnlyIgnoresClearedBindingsAndManualVirtualDisplays() async throws {
+        let name = "MacBento.MenuLaunch." + UUID().uuidString
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { preferences.removePersistentDomain(forName: name) }
+        func needsLaunch() -> Bool { Workspace.needsLaunch(menuOnly: true, defaults: preferences) }
+
+        let encoder = JSONEncoder()
+        let binding = ShortcutKey(code: 0, flags: [.command, .option], characters: "A")
+        preferences.set(try encoder.encode([ShortcutAction.showWindow: binding]), forKey: ShortcutController.bindingsKey)
+        XCTAssertTrue(needsLaunch())
+        preferences.set(try encoder.encode([ShortcutAction: ShortcutKey]()), forKey: ShortcutController.bindingsKey)
+        XCTAssertFalse(needsLaunch(), "已删除最后一个快捷键")
+        preferences.removeObject(forKey: ShortcutController.bindingsKey)
+        preferences.set(try encoder.encode([VirtualProfile]()), forKey: VirtualStore.key)
+        XCTAssertFalse(needsLaunch(), "旧版留下的空虚拟屏列表")
+
+        let store = VirtualStore(defaults: preferences) { _ in
+            XCTFail("检查启动偏好时不应启动虚拟屏")
+            throw CocoaError(.userCancelled)
+        }
+        var profile = VirtualProfile(id: 1, name: "预览")
+        store.save(profile)
+        XCTAssertFalse(needsLaunch(), "手动连接的虚拟屏")
+        store.setRestore(true, for: profile.id)
+        XCTAssertTrue(needsLaunch())
+        profile.link = VirtualLink(members: ["test": "外接屏"])
+        store.save(profile)
+        XCTAssertTrue(needsLaunch())
+        store.remove(profile.id)
+        XCTAssertNil(preferences.data(forKey: VirtualStore.key))
+        XCTAssertFalse(needsLaunch(), "已删除最后一块虚拟屏")
     }
 
     func testToolsShareUniqueRoutesAndSupportMultipleSearchTerms() {

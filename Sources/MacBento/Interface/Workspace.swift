@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 屏幕变化和铰链状态，向虚拟屏关联和模拟合盖分发桌面变更。ScreenShortcut 按指针选屏。
- * [OUTPUT]: Workspace 按后台偏好决定启动时机。区分活动桌面和缺席的内建屏，路由设备、窗口和工具快捷键。
+ * [OUTPUT]: Workspace 按实际后台任务决定启动时机。区分活动桌面和缺席的内建屏，路由设备、窗口和工具快捷键。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,12 +15,12 @@ enum Page: Hashable {
 
 @MainActor
 final class Workspace: ObservableObject {
-    // 只检查已有启动配置。若用户保存过虚拟屏或热键，继续由各模块解析和恢复。
+    // 不实例化单例。保留手动连接的虚拟屏，首次访问时再加载。
     static func needsLaunch(menuOnly: Bool, defaults: UserDefaults) -> Bool {
         !menuOnly || defaults.bool(forKey: LidModeController.preference)
             || defaults.string(forKey: LayoutProtection.selectionKey) != nil
-            || defaults.data(forKey: VirtualStore.key) != nil
-            || defaults.data(forKey: ShortcutController.bindingsKey) != nil
+            || ShortcutController.needsLaunch(in: defaults)
+            || VirtualStore.needsLaunch(in: defaults)
     }
 
     @Published var screens = [DisplayInfo]()

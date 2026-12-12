@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 推送快照。AdvancedDisplayAPI 识别实体屏。VirtualBridge 接收模式和毫米尺寸。
- * [OUTPUT]: VirtualStore 提供配置存储键和保存的配置，向面板提供在线实体屏、连接来源和首选模式失败原因。
+ * [OUTPUT]: VirtualStore 判断自动连接需求，向面板提供已存配置、在线实体屏、连接来源和首选模式失败原因。
  * [POS]: 仅在关联条件变化时执行规则。条件失效时只释放该规则建立的连接。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,6 +35,12 @@ final class VirtualStore: ObservableObject {
     var supported: Bool { MBTVirtualConnection.available }
 
     static let key = "virtualDisplays.v1"
+    static func needsLaunch(in defaults: UserDefaults) -> Bool {
+        guard let data = defaults.data(forKey: key) else { return false }
+        guard let saved = try? JSONDecoder().decode([VirtualProfile].self, from: data) else { return true }
+        return saved.contains { $0.restoreOnLaunch || $0.link.configured }
+    }
+
     private let defaults: UserDefaults
     private let makeConnection: (VirtualProfile) throws -> VirtualConnection
 
@@ -138,7 +144,9 @@ final class VirtualStore: ObservableObject {
     }
 
     private func persist() {
-        if let data = try? JSONEncoder().encode(profiles) {
+        if profiles.isEmpty {
+            defaults.removeObject(forKey: Self.key)
+        } else if let data = try? JSONEncoder().encode(profiles) {
             defaults.set(data, forKey: Self.key)
         }
     }
