@@ -9,7 +9,7 @@ Packaging/ - 绘制 MacBento 图标，组装并验证 macOS 程序包。
 Benchmarks/ - 同步采样主进程资源与分辨率查询时间。独立测量离线双声道渲染。
 </directory>
 <config>
-Package.swift - 定义 MacBento、VirtualBridge、AudioDSP 和 MacBentoTests 四个构建目标。
+Package.swift - 定义 MacBento、VirtualBridge、AudioDSP 和 MacBentoTests 四个目标。新增应用模块时同步更新 appMaps，避免文档进入编译输入。
 README.md - 说明平台、功能边界和使用方法。
 LICENSE - MIT 开源条款。
 .gitignore - 排除本地编译结果、签名和机密文件。
