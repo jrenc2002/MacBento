@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 LayoutSession 的在线屏幕和布局草稿，AppStorage 保存命名布局。
- * [OUTPUT]: LayoutPanel 提供可拖动的屏幕排列、主屏选择、镜像和预设保护。
+ * [INPUT]: LayoutSession 提供在线屏幕和布局草稿。LayoutProjection 换算画布，LayoutIdentification 按需识别屏幕。
+ * [OUTPUT]: LayoutPanel 显示网格、贴边预览和对齐参考线，提供主屏选择、镜像和预设保护。
  * [POS]: Layout 的 SwiftUI 入口。手势只改草稿，底栏提供试用和保护停用操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,9 +8,16 @@ import SwiftUI
 
 @MainActor
 struct LayoutPanel: View {
-    @ObservedObject private var session = LayoutSession.shared
+    @ObservedObject private var session: LayoutSession
+    @StateObject private var identification = LayoutIdentification()
+    @State private var grid: LayoutGrid
     @AppStorage(LayoutPreset.storageKey) private var saved = Data()
     @State private var name = ""
+
+    init(session: LayoutSession? = nil, grid: LayoutGrid = .off) {
+        self.session = session ?? LayoutSession.shared
+        _grid = State(initialValue: grid)
+    }
 
     private var draft: LayoutDraft { session.draft }
     private var presets: [LayoutPreset] { (try? JSONDecoder().decode([LayoutPreset].self, from: saved)) ?? [] }
@@ -22,8 +29,26 @@ struct LayoutPanel: View {
                 ContentUnavailableView("未发现在线显示器", systemImage: "display")
             } else {
                 Section {
-                    LayoutCanvas(draft: $session.draft)
-                        .frame(height: 200)
+                    LayoutCanvas(draft: $session.draft, grid: grid) {
+                        identification.show(draft, only: $0)
+                    }
+                    .frame(height: 200)
+                    HStack {
+                        Button("识别显示器", systemImage: "number.square") { identification.show(draft) }
+                            .help("在每个桌面显示编号和名称，3 秒后隐藏")
+                        Spacer()
+                        if draft.desktops.count > 1 {
+                            Picker("网格吸附", selection: $grid) {
+                                ForEach(LayoutGrid.allCases, id: \.self) { step in
+                                    Text(step == .off ? "关闭" : "\(step.rawValue) 点").tag(step)
+                                }
+                            }
+                            .fixedSize()
+                        }
+                    }
+                    if let warning = identification.warning {
+                        Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
                     Picker("主显示器", selection: Binding(get: { draft.main }, set: { session.draft.makeMain($0) })) {
                         ForEach(draft.desktops) { screen in
                             Text(label(screen)).tag(screen.id)
@@ -33,9 +58,13 @@ struct LayoutPanel: View {
                 } header: {
                     Text("排列显示器")
                 } footer: {
-                    Text(draft.screens.count == 1
-                         ? "连接第二台显示器或创建虚拟屏，即可调整位置与镜像。"
-                         : "拖动屏幕以排列，松开时自动对齐边缘。白条标记主显示器。")
+                    if draft.desktops.count > 1 {
+                        Text("白条标记主屏。拖动时优先对齐边缘或中心。按住 ⇧ 暂停吸附，松开后仍会贴边。按住 ⌥ 点按可识别单屏。")
+                    } else if draft.screens.count > 1 {
+                        Text("镜像副屏与来源共用桌面和编号提示。改为扩展显示后即可拖动排列。")
+                    } else {
+                        Text("连接第二台显示器或创建虚拟屏，即可调整位置与镜像。")
+                    }
                 }
                 if draft.screens.count > 1 {
                     Section("扩展与镜像") {
@@ -73,14 +102,16 @@ struct LayoutPanel: View {
         .disabled(session.deadline != nil)
         .safeAreaInset(edge: .bottom) { controls }
         .onAppear { session.refresh() }
+        .onDisappear { identification.hide() }
+        .onChange(of: session.deadline) { _, _ in identification.hide() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            identification.hide()
             session.refresh()
         }
     }
 
     private func label(_ screen: LayoutScreen) -> String {
-        let number = (draft.screens.firstIndex { $0.id == screen.id } ?? 0) + 1
-        return "\(number) · \(screen.name)"
+        "\(draft.number(screen)) · \(screen.name)"
     }
 
     @ViewBuilder private func mirrorPicker(_ screen: LayoutScreen) -> some View {
@@ -180,29 +211,70 @@ struct LayoutPanel: View {
 // ---- 始终按拖动前的比例换算，松开后才缩放画布 ----
 private struct LayoutCanvas: View {
     @Binding var draft: LayoutDraft
-    @GestureState private var moving: (id: CGDirectDisplayID, delta: CGSize)?
+    let grid: LayoutGrid
+    let identify: (CGDirectDisplayID) -> Void
+
+    private struct Move {
+        let id: CGDirectDisplayID
+        let delta: CGSize
+        let preview: LayoutPlacement?
+    }
+
+    @GestureState private var moving: Move?
 
     var body: some View {
         GeometryReader { proxy in
-            let area = draft.desktops.reduce(CGRect.null) { $0.union($1.frame) }
-            let scale = max(0.001, min((proxy.size.width - 40) / max(1, area.width),
-                                       (proxy.size.height - 28) / max(1, area.height)))
-            ForEach(draft.desktops) { screen in
-                let frame = screen.frame
+            let screens = draft.desktops
+            let map = LayoutProjection(desktops: screens, size: proxy.size)
+            if grid != .off && screens.count > 1 {
+                gridLines(map)
+            }
+            ForEach(screens) { screen in
+                let frame = map.canvas(screen.frame)
                 let active = moving?.id == screen.id
-                tile(screen, width: frame.width * scale, height: frame.height * scale)
-                    .position(x: proxy.size.width / 2 + (frame.midX - area.midX) * scale,
-                              y: proxy.size.height / 2 + (frame.midY - area.midY) * scale)
+                tile(screen, width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
                     .offset(active ? moving?.delta ?? .zero : .zero)
+                    .opacity(active ? 0.6 : 1)
                     .zIndex(active ? 1 : 0)
-                    .gesture(drag(screen, scale: scale), isEnabled: draft.desktops.count > 1)
+                    .gesture(drag(screen, map: map), isEnabled: screens.count > 1)
+                    .simultaneousGesture(TapGesture().modifiers(.option).onEnded { _ in identify(screen.id) })
+                    .accessibilityAction(named: Text("识别显示器")) { identify(screen.id) }
+            }
+            if let preview = moving?.preview {
+                LayoutGuideLines(map: map, placement: preview)
+                    .allowsHitTesting(false)
+                    .zIndex(2)
             }
         }
         .clipped()
     }
 
+    private func gridLines(_ map: LayoutProjection) -> some View {
+        Canvas { context, size in
+            let step = CGFloat(grid.rawValue) * map.scale
+            guard step > 0 else { return }
+            // 缩小时只画主网格，落点仍按所选步长换算。
+            let gap = step * (6 / step).rounded(.up)
+            var path = Path()
+            let x0 = map.zero.x.truncatingRemainder(dividingBy: gap)
+            let y0 = map.zero.y.truncatingRemainder(dividingBy: gap)
+            for x in stride(from: x0, through: size.width, by: gap) {
+                path.move(to: CGPoint(x: x, y: 0))
+                path.addLine(to: CGPoint(x: x, y: size.height))
+            }
+            for y in stride(from: y0, through: size.height, by: gap) {
+                path.move(to: CGPoint(x: 0, y: y))
+                path.addLine(to: CGPoint(x: size.width, y: y))
+            }
+            context.stroke(path, with: .color(.secondary.opacity(0.18)), lineWidth: 0.5)
+        }
+        .allowsHitTesting(false)
+    }
+
     private func tile(_ screen: LayoutScreen, width: CGFloat, height: CGFloat) -> some View {
-        let number = (draft.screens.firstIndex { $0.id == screen.id } ?? 0) + 1
+        let number = draft.number(screen)
+        let mirrored = draft.screens.contains { $0.mirror == screen.id }
         return RoundedRectangle(cornerRadius: 7)
             .fill(Color.accentColor.gradient)
             .overlay(alignment: .top) {
@@ -212,7 +284,10 @@ private struct LayoutCanvas: View {
             }
             .overlay {
                 VStack(spacing: 3) {
-                    Text("\(number)").font(.headline)
+                    HStack(spacing: 4) {
+                        Text("\(number)").font(.headline)
+                        if mirrored && width > 50 { Image(systemName: "rectangle.on.rectangle").font(.caption) }
+                    }
                     if width > 85 && height > 60 {
                         Text(screen.name).lineLimit(1).font(.caption)
                     }
@@ -225,13 +300,53 @@ private struct LayoutCanvas: View {
             .accessibilityLabel("\(number) · \(screen.name)")
     }
 
-    private func drag(_ screen: LayoutScreen, scale: CGFloat) -> some Gesture {
-        DragGesture(coordinateSpace: .global)
-            .updating($moving) { value, state, _ in state = (screen.id, value.translation) }
-            .onEnded { value in
-                let point = CGPoint(x: screen.frame.minX + value.translation.width / scale,
-                                    y: screen.frame.minY + value.translation.height / scale)
-                withAnimation(.snappy) { draft.move(screen.id, to: point, tolerance: 8 / scale) }
+    private func drag(_ screen: LayoutScreen, map: LayoutProjection) -> some Gesture {
+        func options() -> (tolerance: CGFloat, grid: LayoutGrid) {
+            NSEvent.modifierFlags.contains(.shift) ? (0, .off) : (8 / map.scale, grid)
+        }
+        return DragGesture(coordinateSpace: .global)
+            .updating($moving) { value, state, _ in
+                let point = map.target(screen, delta: value.translation)
+                let settings = options()
+                let preview = draft.placement(screen.id, to: point, tolerance: settings.tolerance, grid: settings.grid)
+                state = Move(id: screen.id, delta: value.translation, preview: preview)
             }
+            .onEnded { value in
+                guard draft.desktops.contains(screen) else { return }
+                let point = map.target(screen, delta: value.translation)
+                let settings = options()
+                withAnimation(.snappy) {
+                    draft.move(screen.id, to: point, tolerance: settings.tolerance, grid: settings.grid)
+                }
+            }
+    }
+}
+
+// ---- 虚线框标记松手后的草稿位置。实线沿匹配的边缘或中心延伸。 ----
+struct LayoutGuideLines: View {
+    let map: LayoutProjection
+    let placement: LayoutPlacement
+
+    var body: some View {
+        Canvas { context, _ in
+            let frame = map.canvas(placement.frame)
+            let bounds = frame.union(map.canvas(placement.peer)).insetBy(dx: -10, dy: -10)
+            let outline = Path(roundedRect: frame, cornerRadius: 7)
+            context.fill(outline, with: .color(.accentColor.opacity(0.13)))
+            context.stroke(outline, with: .color(.primary), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            var lines = Path()
+            if let column = placement.vertical {
+                let x = map.zero.x + column * map.scale
+                lines.move(to: CGPoint(x: x, y: bounds.minY))
+                lines.addLine(to: CGPoint(x: x, y: bounds.maxY))
+            }
+            if let row = placement.horizontal {
+                let y = map.zero.y + row * map.scale
+                lines.move(to: CGPoint(x: bounds.minX, y: y))
+                lines.addLine(to: CGPoint(x: bounds.maxX, y: y))
+            }
+            context.stroke(lines, with: .color(.black.opacity(0.5)), lineWidth: 2.5)
+            context.stroke(lines, with: .color(.yellow), lineWidth: 1.5)
+        }
     }
 }

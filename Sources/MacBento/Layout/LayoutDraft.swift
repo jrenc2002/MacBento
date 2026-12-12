@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 CoreGraphics 几何类型和系统提供的屏幕标识。
- * [OUTPUT]: LayoutDraft 编辑主屏、位置和镜像。LayoutPreset 精确匹配设备，忽略镜像副屏坐标。
+ * [INPUT]: 系统提供在线屏幕与身份。LayoutGuide 计算贴边和网格落点。
+ * [OUTPUT]: LayoutDraft 按列表分配编号，编辑主屏、位置和镜像。LayoutPreset 精确匹配设备，忽略镜像副屏坐标。
  * [POS]: Layout 的纯计算层。画布和系统事务共用左上角为原点的坐标。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,6 +21,10 @@ struct LayoutDraft: Equatable {
     var main: CGDirectDisplayID
 
     var desktops: [LayoutScreen] { screens.filter { $0.mirror == nil } }
+
+    func number(_ screen: LayoutScreen) -> Int {
+        (screens.firstIndex { $0.id == screen.id } ?? 0) + 1
+    }
 
     var isValid: Bool {
         let ids = Set(desktops.map(\.id))
@@ -57,39 +61,11 @@ struct LayoutDraft: Equatable {
         }
     }
 
-    // 候选位置必须与另一块屏共享一段边，避免指针只能从角点穿过。
-    mutating func move(_ id: CGDirectDisplayID, to point: CGPoint, tolerance: CGFloat) {
-        guard let index = screens.firstIndex(where: { $0.id == id && $0.mirror == nil }) else { return }
-        let size = screens[index].frame.size
-        let peers = desktops.filter { $0.id != id }.map(\.frame)
-        var choices = [CGPoint]()
-        for peer in peers {
-            let x = Self.align(point.x, length: size.width, start: peer.minX, end: peer.maxX, tolerance: tolerance)
-            let y = Self.align(point.y, length: size.height, start: peer.minY, end: peer.maxY, tolerance: tolerance)
-            choices.append(CGPoint(x: x, y: peer.minY - size.height))
-            choices.append(CGPoint(x: x, y: peer.maxY))
-            choices.append(CGPoint(x: peer.minX - size.width, y: y))
-            choices.append(CGPoint(x: peer.maxX, y: y))
-        }
-        let free = choices.filter { candidate in
-            let frame = CGRect(origin: candidate, size: size)
-            return !peers.contains { !$0.intersection(frame).isEmpty }
-        }
-        func distance(_ p: CGPoint) -> CGFloat { hypot(p.x - point.x, p.y - point.y) }
-        guard let best = free.min(by: { distance($0) < distance($1) }) else { return }
-        screens[index].frame.origin = best
+    mutating func move(_ id: CGDirectDisplayID, to point: CGPoint, tolerance: CGFloat, grid: LayoutGrid = .off) {
+        guard let placement = placement(id, to: point, tolerance: tolerance, grid: grid),
+              let index = screens.firstIndex(where: { $0.id == id }) else { return }
+        screens[index].frame.origin = placement.frame.origin
         if id == main { makeMain(main) }
-    }
-
-    private static func align(
-        _ value: CGFloat, length: CGFloat, start: CGFloat, end: CGFloat, tolerance: CGFloat
-    ) -> CGFloat {
-        let anchors = [start, (start + end - length) / 2, end - length]
-        if let best = anchors.min(by: { abs($0 - value) < abs($1 - value) }), abs(best - value) <= tolerance {
-            return best.rounded()
-        }
-        let overlap = min(48, length / 2, (end - start) / 2)
-        return min(end - overlap, max(start + overlap - length, value)).rounded()
     }
 }
 
