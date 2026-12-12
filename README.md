@@ -1,6 +1,6 @@
 # OpenBetterDisplay
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.2.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.3.0 preview**
 
 在菜单栏调节显示器，在原生窗口配置多屏工作区。界面为简体中文。代码只依赖苹果系统框架。
 
@@ -37,26 +37,36 @@ Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. 
 | 菜单栏 / Menu bar | 点击图标调节亮度、音量和缩放。右键打开工具。可选仅在菜单栏启动。 | Click for brightness, volume and scaling. Right-click for tools. Menu-bar-only startup is optional. |
 | 内建显示屏 / Built-in display | 开盖后选择已断开的内建屏，点击“重新连接”。镜像时可从这里进入排列设置。 | With the lid open, select the disconnected built-in panel and choose 重新连接 (Reconnect). Mirrored panels link to Layout. |
 | 概览 / Overview | 滑块按同一宽高比缩放。下拉菜单保留全部系统模式。选定刷新率后可收藏。未确认的变更在 15 秒后还原。 | The slider keeps the aspect ratio. The picker lists all available modes. Star a mode and refresh rate together. Unconfirmed changes revert after 15 seconds. |
-| 硬件 / Hardware | 控制苹果背光。兼容 DDC/CI 的屏幕可调亮度、对比度、音量、静音、输入源、RGB 增益和黑电平。 | Adjust Apple backlights. Compatible DDC/CI monitors expose brightness, contrast, audio, inputs, RGB gains and black levels. |
-| 色彩 / Color | 调暗画面，调整相对色温、伽马、对比度和 RGB 增益。可用色相、饱和度和三维色表生成 ICC 色彩配置，试用 15 秒。 | Dim screens, adjust warmth, gamma, contrast and RGB gains. Generate an ICC profile from hue, saturation and a 3D LUT and preview it for 15 seconds. |
+| 硬件 / Hardware | 控制苹果背光和自动亮度，查看可用的尼特和环境光读数。兼容 DDC/CI 的屏幕可调亮度、对比度、音量、静音、输入源、RGB 增益和黑电平。 | Adjust Apple backlights and automatic brightness. Inspect measured nits and ambient light where available. Compatible DDC/CI monitors expose brightness, contrast, audio, inputs, RGB gains and black levels. |
+| 色彩 / Color | 调节系统夜览、定时和原彩显示。按屏调整亮度、相对色温、伽马、对比度和 RGB 增益。可用色相、饱和度和三维色表生成 ICC 色彩配置，试用 15 秒。 | Control Night Shift, schedules and True Tone. Adjust per-display dimming, warmth, gamma, contrast and RGB gains. Generate an ICC profile from hue, saturation and a 3D LUT and preview it for 15 seconds. |
 | 高级 / Advanced | 按设备能力控制 HDR、旋转、参考模式和临时断开。保留最后一台实体屏。信号页区分当前时序和候选色彩格式。 | Control HDR, rotation, reference modes and temporary disconnection where supported. The last physical screen stays connected. Signal diagnostics separate current timing from candidate formats. |
-| 诊断 / Diagnostics | 查看、校验和导出 EDID 屏幕识别数据。可生成自定义 HiDPI 覆盖文件，需手动检查。 | Inspect, validate and export EDID. Generate custom HiDPI override files for manual review. |
+| 诊断 / Diagnostics | 对照系统与显示通道的 EDID 屏幕识别数据。核对音频、位深、色度和 HDR 声明。可生成自定义 HiDPI 覆盖文件，需手动检查。 | Compare system and display channel EDID bytes. Inspect declared audio, depth, chromaticity and HDR. Generate custom HiDPI override files for manual review. |
 | 排列与镜像 / Layout | 拖动吸附、设主屏、镜像和保存布局。可选唤醒或重连时试用匹配的布局。按住 ⌥ 启动可停用布局保护。 | Snap edges, choose the main screen, mirror and save layouts. Optionally preview matching layouts on wake or reconnection. Hold Option at launch to disable protection. |
 | 显示器组 / Groups | 指定来源屏、跟随屏和同步项。按屏幕物理宽度匹配界面大小。 | Choose which displays drive changes, which follow and which controls sync. Match physical interface sizes across displays. |
-| 虚拟显示器 / Virtual displays | 使用比例预设、自动缩放或自定模式。每台虚拟屏可设置多种分辨率和刷新率。可选启动时重连。 | Use aspect presets, automatic scaling or custom modes. Configure multiple resolutions and refresh rates per virtual screen. Optionally reconnect at launch. |
-| 画中画与串流 / Picture in picture | 选择屏幕、窗口或同屏窗口组。多个浮窗与全屏输出可独立调色、旋转、翻转或加载三维色表。 | Choose a display, a window or a group of windows on one display. Apply colors, rotation, mirroring or a 3D LUT independently to floating or full-screen outputs. |
+| 虚拟显示器 / Virtual displays | 使用比例预设、自动缩放或自定模式。每台虚拟屏可设置多种分辨率和刷新率。可跟随一台或多台实体屏自动连接。 | Use aspect presets, automatic scaling or custom modes. Configure multiple resolutions and refresh rates per virtual screen. Follow any or all linked physical screens, or reconnect at launch. |
+| 画中画与串流 / Picture in picture | 选择屏幕、窗口或同屏窗口组。每路可独立裁剪、逐像素映射、整数缩放、调色、旋转、翻转或加载三维色表。浮窗可置顶、锁定或穿透。 | Choose a display, a window or a group of windows on one display. Crop, map pixels 1:1, scale by integers, adjust colors, rotate, flip or apply a 3D LUT per output. Float, lock or pass clicks through a window. |
 | 声音 / Audio | 切换默认输出，按设备能力调节音量、静音和左右平衡。 | Select the default output and adjust volume, mute or stereo balance when supported. |
 | 局域网设备 / Network | 支持 Yamaha Extended Control v1 主区和 Philips JointSpace v1。可配对兼容的 LG webOS 和三星 Tizen 电视。 | Control Yamaha Extended Control v1 main zones and Philips JointSpace v1 TVs. Pair compatible LG webOS and Samsung Tizen TVs. |
-| 快捷键与启动 / Shortcuts | 设置快捷键、屏幕提示、登录启动和启动窗口。 | Configure hotkeys, feedback overlays, login launch and the startup window. |
+| 快捷键与启动 / Shortcuts | 为内建屏或指针所在屏幕设置硬件亮度快捷键。软件调光可单独设置。 | Assign hardware brightness keys to the built-in display or the display under the pointer. Bind software dimming separately. |
+
+### 快速操作 / Quick actions
+
+1. 在“快捷键与启动”分别录制提高和降低内建屏亮度的组合键。指针留在外接屏时，这对按键仍控制内建屏。已有背光同步组的成员会跟随变化。
+2. 在“虚拟显示器”选择关联屏幕。可在任一或全部关联屏在线时连接。条件失效只会断开自动建立的连接。手动断开后，应用等条件再次满足才重连。
+3. 浮窗穿透后，鼠标点击会落在它下面的窗口。切回本应用按 ⌥⌘R 恢复全部串流窗口，或在“画中画与串流”中单独恢复。画面裁剪只改变输出，采集范围保持不变。
+
+1. Under Shortcuts, record keys to raise and lower the built-in backlight. They target the panel even with the pointer on another screen. Enabled backlight groups still apply.
+2. Link a virtual display to physical screens. Connect when any or all are present. Losing the condition releases only automatic connections. After manual disconnection the rule waits for a new match.
+3. Click-through sends clicks to the window below. Bring this app forward and press ⌥⌘R to restore all streams, or restore one output in Picture in Picture. Cropping affects the output only. The capture still covers the selected source.
 
 **内建屏与恢复 / Built-in displays and recovery**
 
 - 应用只在你点“重新连接”后尝试点亮原本离线的内建屏。系统必须仍能识别屏幕。重连会改变桌面布局。应用退出后，系统可撤销此次重连。
 - A previously offline panel stays off until you choose Reconnect. macOS must still identify the panel. Reconnection changes the desktop layout and may revert on app exit.
 
-- 按 ⌥⌘0 取消未确认的分辨率切换，并撤销临时调光与色彩调节。正常退出也会还原。硬件值和用户选定的 ICC 由设备或系统保留。
+- 按 ⌥⌘0 取消未确认的分辨率切换，并撤销临时调光与色彩调节。正常退出也会还原。硬件值、用户选定的 ICC、夜览和原彩显示由设备或系统保留。
 - 切换输入源会中断当前画面。请先确认能通过显示器按键切回。两款工具同时控制同一屏幕会互相覆盖。
-- Press ⌥⌘0 to cancel a pending resolution change and clear temporary dimming and color adjustments. Normal exit does the same. Hardware values and selected ICC profiles persist.
+- Press ⌥⌘0 to cancel a pending resolution change and clear temporary dimming and color adjustments. Normal exit does the same. Hardware settings, selected ICC profiles, Night Shift and True Tone persist.
 - Switching input can interrupt the picture. Check how to switch back using the monitor buttons first. Two utilities controlling one monitor can overwrite each other's changes.
 
 ## 自动化 / Automation
@@ -66,13 +76,15 @@ app=dist/OpenBetterDisplay.app/Contents/MacOS/OpenBetterDisplay
 "$app" --help
 "$app" --cli list
 "$app" get -resolution -hiDPI -refreshRate
+"$app" get -displayWithMouse -name -connected
+"$app" get -nightShift -nightShiftValue -trueTone
 "$app" --cli modes DISPLAY
 "$app" --cli hardware DISPLAY
 ```
 
-用列表里的显示器编号或 UUID 替换 `DISPLAY`。`--cli set` 和 `set` 可以写入单台设备的硬件值。写入后请再次读取确认。以 `--mcp` 启动本地标准输入输出服务，提供四个只读工具。
+用列表里的显示器编号或 UUID 替换 `DISPLAY`。查询离线内建屏时，用 `get -identifiers` 查找编号。`--cli set` 和 `set` 可以写入单台设备的硬件值。写入后请再次读取确认。以 `--mcp` 启动本地标准输入输出服务，提供四个只读工具。
 
-Replace `DISPLAY` with the ID or UUID from the list. Both `--cli set` and `set` can write a single device setting. Read back to verify. Launch with `--mcp` for four read-only tools over local standard I/O.
+Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to locate an offline built-in panel. Both `--cli set` and `set` can write a single device setting. Read back to verify. Launch with `--mcp` for four read-only tools over local standard I/O.
 
 `list_displays` · `list_modes` · `get_hardware` · `get_edid`
 
