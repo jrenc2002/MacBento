@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收 EDIDRecord 切出的单个 128 字节 CTA 扩展。
- * [OUTPUT]: CTAExtension 解析音频、颜色、HDR 内容亮度和 HDMI 接口声明，保留详细时序描述符。
+ * [OUTPUT]: CTAExtension 解析音频、颜色、HDR、详细时序和 HDMI 声明。保留每个 HDMI 厂商块的物理地址。
  * [POS]: Diagnostics 的 CTA 边界。整块长度通过检查后才交付结果，避免读到下一段时序。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@ import Foundation
 
 struct CTAExtension {
     private(set) var hdrFormats: [String] = []
+    private(set) var hdmiAddresses: [UInt16] = []
     private(set) var fields: [(String, String)] = []
     private(set) var descriptors: [[UInt8]] = []
 
@@ -40,7 +41,10 @@ struct CTAExtension {
                 for i in stride(from: 0, to: bytes.count, by: 3) {
                     audio(bytes[i], bytes[i + 1], bytes[i + 2])
                 }
-            case 3: vendor(bytes)
+            case 3:
+                // HDMI 厂商块中的两字节物理地址不可缺失。短块不能被另一个地址掩盖。
+                guard !bytes.starts(with: [0x03, 0x0c, 0x00]) || bytes.count >= 5 else { return nil }
+                vendor(bytes)
             case 7:
                 guard let extended = bytes.first else { return nil }
                 switch extended {
@@ -95,6 +99,7 @@ struct CTAExtension {
     private mutating func vendor(_ bytes: [UInt8]) {
         if bytes.starts(with: [0x03, 0x0c, 0x00]), bytes.count >= 5 {
             fields.append(("厂商数据块", "HDMI"))
+            hdmiAddresses.append(UInt16(bytes[3]) << 8 | UInt16(bytes[4]))
             if bytes.count > 5 {
                 append("HDMI 深色", Self.bits(bytes[5] >> 4, ["10 位", "12 位", "16 位"]))
             }

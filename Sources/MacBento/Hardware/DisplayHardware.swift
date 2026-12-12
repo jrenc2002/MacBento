@@ -1,6 +1,6 @@
 /**
- * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection 和设备实际返回的量程。
- * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。切换输入源时在队列内再次核实屏幕身份。
+ * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection、CECDevice 和设备实际返回的量程。
+ * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 只按需检测或发送，切换输入源时在队列内再次核实屏幕身份。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -28,6 +28,16 @@ enum DisplayHardware {
 
     static func edid(for id: CGDirectDisplayID) async throws -> Data {
         try await perform { try MonitorConnection(display: id).edid }
+    }
+
+    @MainActor static func cecConnection(for id: CGDirectDisplayID, expectedUUID: String) async throws -> CECConnection {
+        try CECDevice.checkDisplay(id, uuid: expectedUUID)
+        return try await perform { try CECDevice.detect(id, uuid: expectedUUID) }
+    }
+
+    @MainActor static func sendCEC(_ command: CECCommand, to connection: CECConnection) async throws {
+        try CECDevice.checkDisplay(connection.displayID, uuid: connection.uuid)
+        try await perform { try CECDevice.send(command, to: connection) }
     }
 
     static func readVCP(_ code: UInt8, for id: CGDirectDisplayID) async throws -> DDCReading {

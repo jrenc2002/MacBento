@@ -1,7 +1,7 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
  * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
- * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。选择入口才创建详情页，搜索不会访问硬件或请求权限。
+ * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -76,7 +76,7 @@ struct ToolGroup: Identifiable {
         var displays = screens.map { screen in
             ToolEntry(.screen(screen.id), screen.name, screen.current.title + " · " + screen.current.rate,
                       screen.symbol, .blue, "显示器 亮度 灵活缩放 色彩 刷新率 分辨率 诊断 display brightness hdr edid icc hidpi scaling "
-                      + (screen.builtIn ? lid : "外接屏"))
+                      + (screen.builtIn ? lid : "外接屏 HDMI-CEC 电视遥控 输入源"))
         }
         if let panel {
             displays.append(ToolEntry(.screen(panel.target.id), panel.target.name, panel.state.rawValue,

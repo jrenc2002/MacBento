@@ -259,6 +259,16 @@ In Advanced, check the panel’s potential headroom. Above 1×, click 检测 3 �
 
 The reference at 1× is SDR white. This ratio alone cannot determine luminance in nits. The test leaves backlight settings untouched and reads no desktop content. The passive query `--cli read main edrHeadroom potentialEDRHeadroom` draws no highlight.
 
+**HDMI 电视遥控（实验功能）/ HDMI TV remote (experimental)**
+
+Apple 芯片原生版支持手动检测 [HDMI-CEC](https://betterdisplay.pro/guide/interface-reference/settings/displays/display/device-control/hdmi-cec-and-displaylink/) 通道。请先在电视上开启 HDMI-CEC。兼容性取决于 Mac、连接方式和电视。[Apple 列出的转接器](https://support.apple.com/en-us/108928)需要 macOS 14.4 或以上。只保留一台外接设备，断开多余的虚拟屏。进入这台屏幕的“硬件”，点“检测连接”。检测只读现有通道，不改变系统分配的播放地址。
+
+通道已启用且地址唯一时，可发送音量加减、静音切换和 HDMI 1–15 输入选择。显示的端口编号是指令范围，不代表检测到的输入数量。切换前需要确认。切到其他输入会使 Mac 画面消失。发送反馈只表示通道返回的结果，实际状态请在电视上核对。尚未在真实电视上验证。
+
+On Apple silicon, enable HDMI-CEC on the TV first. Compatibility depends on the Mac, adapter and TV. [Apple’s listed adapters](https://support.apple.com/en-us/108928) require macOS 14.4 or newer. Connect only one external display and disconnect extra virtual displays. In Hardware, choose 检测连接 (Detect Connection). Detection reads the existing channel and playback address without changing either.
+
+An enabled channel with a unique address supports volume up, volume down, mute toggle and HDMI 1–15 requests. The numbers represent available commands, not a detected port count. Confirm before switching. The Mac picture disappears when the TV selects another input. Transmission status describes the channel response. Verify the result on your TV. Physical TV operation remains untested.
+
 **自定外接屏输入源 / Customize monitor inputs**
 
 打开外接屏的“硬件”。支持 DDC 输入源读取时，进入“输入源 → 编辑列表”。可从设备声明导入，或填写 1 至 255 的十进制编号，也接受带 `0x` 前缀的十六进制。可指定名称、图标、组内顺序和四个分组，也可单独隐藏。每台显示器独立保存。停用列表会保留编辑内容。
@@ -511,7 +521,7 @@ This command immediately switches the specified display. Omit individual mode op
 - 缩放配置的安装、更新和移除已在临时目录中测试。管理员授权、写入系统目录和重启后实体屏新增模式尚未实测。
 - 软件音效已用合成音频测试。权限弹窗、实际回放、设备兼容性与端到端延迟尚未实测。没有将音效与显示器的 DDC 音量联动。
 - 分屏用合成窗口验证，截屏和录屏已验证参数、选区和模拟授权。用合成影片核验音轨。未测试真实麦克风与权限弹窗。未移动其他应用的窗口，未采集真实桌面。图片识别用内存中的中英文测试图验证。
-- 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC、完整电视协议、复杂自动化与多语言界面等功能。
+- 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC 电源联动、完整电视协议、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
 - Only manually entered private addresses are used. Yamaha and Philips use plain HTTP. LG and Samsung default to verified encrypted connections, with an optional plaintext mode for legacy devices. Pairing credentials use Keychain. Use a trusted LAN.
 - ICC generation requires a matrix RGB profile. Apps bypassing ColorSync and some HDR content skip these adjustments.
@@ -519,7 +529,7 @@ This command immediately switches the specified display. Omit individual mode op
 - Scaling installation, updates and removal were tested in a temporary directory. Administrator authorization, writes to the system directory and new physical display modes after a restart remain unverified.
 - Audio tests use synthetic samples. The permission prompt, real playback, hardware compatibility and end-to-end latency remain unverified. Display DDC volume is separate from the software audio path.
 - Tiling tests use simulated windows. Capture tests cover arguments, region geometry, simulated permission and synthetic movies with and without audio. Microphone capture and live permission prompts remain unverified. Moving other apps’ windows and recording a real desktop remain unverified. Text recognition was tested on a synthetic Chinese and English image.
-- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC, broader TV protocols, advanced automation and localization.
+- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC power automation, broader TV protocols, advanced automation and localization.
 
 ## 实机测试 / Live test
 

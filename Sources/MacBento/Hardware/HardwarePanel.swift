@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从父视图接收 CGDirectDisplayID 和 Workspace 分组控制与背光变化通知，从 DisplayHardware 读取真实硬件能力。
- * [OUTPUT]: 硬件表单展示 Apple 亮度报告与 DDC 控制。有输入源读数时才挂载 InputSourceSection。
+ * [OUTPUT]: 硬件表单展示 Apple 亮度报告与 DDC 控制。外接屏可单独检测 HDMI-CEC。有输入源读数时才挂载 InputSourceSection。
  * [POS]: Hardware 的用户入口。按屏幕隔离草稿，合并连续拖动，写入后重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,11 @@ private struct HardwareForm: View {
             if let appleReport {
                 appleControls(appleReport).disabled(busy)
             }
+            #if arch(arm64)
+            if let display = workspace.screens.first(where: { $0.id == id && !$0.builtIn }) {
+                CECControls(display: display).id(display.uuid).disabled(busy)
+            }
+            #endif
             if CGDisplayIsBuiltin(id) == 0 {
                 advanced.disabled(busy)
             }

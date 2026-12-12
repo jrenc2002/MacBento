@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收硬件或文件中的 EDID，由 Hardware 的 MonitorIdentity 识别设备。
- * [OUTPUT]: EDIDRecord 提供校验结果、完整产品名、基本色度、输入接口、时序及 CTAExtension 解码结果。
+ * [OUTPUT]: EDIDRecord 提供校验结果、完整产品名、基本色度、输入接口、时序及 CTAExtension 记录的每个 HDMI 物理地址。
  * [POS]: Diagnostics 的无状态解析器。界面和命令行共用报告，导出保留原始字节。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,6 +23,7 @@ struct EDIDRecord {
     let name: String?
     let firstTiming: String?
     let hdrFormats: [String]
+    private(set) var hdmiAddresses: [UInt16] = []
     let problems: [String]
     let details: [(String, String)]
 
@@ -59,6 +60,7 @@ struct EDIDRecord {
                     continue
                 }
                 formats.formUnion(cta.hdrFormats)
+                hdmiAddresses += cta.hdmiAddresses
                 timings += cta.descriptors.compactMap(Self.timing)
                 rows += cta.fields.map { ("CTA \(index) · " + $0.0, $0.1) }
             } else {
