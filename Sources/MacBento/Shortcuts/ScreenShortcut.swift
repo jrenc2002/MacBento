@@ -1,5 +1,5 @@
 /**
- * [INPUT]: DisplayInfo 提供缩放步进、刷新率与完整模式。Workspace 提供指针屏、收藏和已保留的模式。ModeSlots 按 UUID 查找编号。
+ * [INPUT]: DisplayInfo 提供缩放步进、刷新率与完整模式。Workspace 提供指针屏、收藏和已保留的模式。ModeSlots 按 UUID 查找编号。ScaleLimits 仅约束缩放步进。
  * [OUTPUT]: ScreenShortcut 根据桌面快照返回待试用的模式、全屏睡眠请求或无法切换的原因。
  * [POS]: 只计算快捷键目标。真实操作留给 Workspace 和已有的试用流程。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -52,7 +52,8 @@ enum ScreenShortcut {
                 $0.width * factor == $0.pixelWidth && $0.height * factor == $0.pixelHeight
             }, missing: "没有匹配的原生模式")
         case .largerText, .moreSpace:
-            let steps = screen.scaleSteps
+            let limits = ScaleLimits.load(screen.uuid, from: defaults)
+            let steps = limits.filtered(screen.scaleSteps, current: current)
             guard let index = steps.firstIndex(of: current) else { return .unavailable("当前缩放不可用") }
             let next = index + (action == .moreSpace ? 1 : -1)
             guard steps.indices.contains(next) else { return .unavailable("已到缩放边界") }

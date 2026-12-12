@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 提供活动屏与模式试用。MenuLayout 确定可见行。DisplayChoices 按屏装入输入源与色彩收藏。MenuReadings 按需访问电量、背光与声音。
+ * [INPUT]: Workspace 提供活动屏与模式试用。MenuLayout 确定可见行。ScaleLimits 只筛选缩放滑块。DisplayChoices 按屏装入输入源与色彩收藏。MenuReadings 按需访问电量、背光与声音。
  * [OUTPUT]: QuickMenu 展开或收起次要控件。组合亮度按已启用的范围复用背光读数。
  * [POS]: 关闭即释放。只探测当前屏幕，断开后不把未完成的调节交给另一台设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -253,7 +253,7 @@ final class QuickMenu: NSViewController {
         screens.selectItem(at: screens.indexOfItem(withRepresentedObject: display.uuid))
         if shows(.dimmer) { dimmer.display(color.brightness(for: display.id)) }
         if shows(.scale) {
-            let presentation = ScalePresentation(display, unit: .load(display.uuid))
+            let presentation = ScalePresentation(display, unit: .load(display.uuid), limits: .load(display.uuid))
             steps = presentation.modes
             scale.isHidden = steps.count < 2
             scaleLabels.isHidden = scale.isHidden

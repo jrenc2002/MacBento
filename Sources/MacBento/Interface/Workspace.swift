@@ -1,5 +1,5 @@
 /**
- * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，新按键跟随指针。连续选档锁定起始屏，松键后核实桌面。
+ * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。亮度按偏好选屏，新按键跟随指针。连续选档锁定起始屏，松键后核实桌面与缩放范围。
  * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发工具入口与调节键。按音量键时读取当前输出。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。图片转换和纯文本动作只打开页面，不读取文件或剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -267,7 +267,7 @@ final class Workspace: ObservableObject {
             ShortcutController.shared.showFeedback(symbol: "display", title: "当前无法连续选档", value: nil)
             return
         }
-        scalePreview.press(action, screen: screen, unit: .load(screen.uuid)) { pick in
+        scalePreview.press(action, screen: screen, unit: .load(screen.uuid), limits: .load(screen.uuid)) { pick in
             let title = pick.scale.label(pick.mode)
             ShortcutController.shared.showFeedback(symbol: "display", title: title, value: nil, displayID: pick.display.id)
         }
@@ -277,7 +277,7 @@ final class Workspace: ObservableObject {
         scalePreview.release(action) { [weak self] pick in
             guard let self, !previewingSettings, ShortcutController.shared.recording == nil else { return }
             let latest = DisplayCatalog.screens()
-            guard let display = pick.target(in: latest, unit: .load(pick.display.uuid)),
+            guard let display = pick.target(in: latest, unit: .load(pick.display.uuid), limits: .load(pick.display.uuid)),
                   ModeRecovery.canApply(display, among: latest) else {
                 ShortcutController.shared.showFeedback(symbol: "display", title: "桌面已变化，已取消选档", value: nil)
                 return

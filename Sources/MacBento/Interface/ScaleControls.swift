@@ -1,6 +1,6 @@
 /**
- * [INPUT]: DisplayInfo 提供可用模式。ScalePresentation 计算档位和比例。Workspace 保存收藏并发起试用。
- * [OUTPUT]: ScaleControls 按屏保存单位，用通栏滑块对齐两端提示，提供精确选择、筛选、五个可指定的收藏位和按屏的模式保护。Dimmer 提供分组调光。
+ * [INPUT]: DisplayInfo 提供可用模式。ScalePresentation 按缩放范围计算档位和比例。Workspace 保存收藏并发起试用。
+ * [OUTPUT]: ScaleControls 按屏保存单位和滑块范围，用通栏滑块对齐两端提示，提供精确选择、筛选、五个可指定的收藏位和按屏的模式保护。Dimmer 提供分组调光。
  * [POS]: 详情页与菜单共享模式列表和试用计时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -27,10 +27,12 @@ struct ScaleControls: View {
     @EnvironmentObject var workspace: Workspace
     @State private var browsing = false
     @AppStorage private var unit: ScaleUnit
+    @AppStorage private var rangeData: Data?
     let screen: DisplayInfo
 
     init(screen: DisplayInfo) {
         self.screen = screen
+        _rangeData = AppStorage(ScaleLimits.key(screen.uuid))
         _unit = AppStorage(wrappedValue: .dimensions, ScaleUnit.key(screen.uuid))
     }
 
@@ -39,7 +41,8 @@ struct ScaleControls: View {
         let saved = screen.modes.filter { favorites.contains($0.id) }
         let choices = screen.choices
         let selection = Binding(get: { screen.current }, set: { workspace.trial.preview($0, on: screen) })
-        let scale = ScalePresentation(screen, unit: unit)
+        let limits = ScaleLimits.decode(rangeData)
+        let scale = ScalePresentation(screen, unit: unit, limits: limits)
         let steps = scale.modes
         if steps.count > 1 {
             HStack {
@@ -54,7 +57,7 @@ struct ScaleControls: View {
             VStack(spacing: 8) {
                 ScaleStrip(modes: steps, selection: selection)
                 ScaleSlider(scale: scale, selection: selection)
-                    .id(screen.current.id + unit.rawValue)
+                    .id(screen.current.id + unit.rawValue).id(limits)
                 if unit != .dimensions, scale.reference > 0 {
                     Text(explanation(scale))
                         .font(.caption).foregroundStyle(.secondary)
@@ -62,6 +65,7 @@ struct ScaleControls: View {
                 }
             }.padding(.vertical, 5)
         }
+        ScaleBoundsEditor(screen: screen, data: $rangeData)
         HStack {
             Picker("分辨率", selection: selection) {
                 ForEach(choices) { mode in Text(mode.title).tag(mode) }
@@ -103,7 +107,7 @@ struct ScaleControls: View {
     private func explanation(_ scale: ScalePresentation) -> String {
         let basis = scale.estimated ? "可用档位估算" : (unit == .desktop ? "默认桌面" : "原生面板")
         let direction = unit == .desktop ? "比例越大，空间越多。" : "放大率越高，文字越大。"
-        let detail = scale.showsPercentage ? "" : " 少于 12 档，滑块仍显示分辨率。"
+        let detail = scale.showsPercentage ? "" : " 全部可用档位少于 12 档，滑块仍显示分辨率。"
         return "100% 依据\(basis)宽度 \(scale.reference)。\(direction)\(detail)"
     }
 }

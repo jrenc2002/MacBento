@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 系统模式标志指出原生渲染尺寸和默认桌面模式。DisplayInfo 提供等比例的真实档位。
+ * [INPUT]: 系统模式标志指出原生渲染尺寸和默认桌面模式。DisplayInfo 提供等比例的真实档位。ScaleLimits 筛选桌面范围。
  * [OUTPUT]: ScaleReference 逐轴核实原生像素和默认模式。ScalePresentation 给概览和菜单提供相同的方向、百分比和分辨率。
- * [POS]: 只改变滑块的表达方式。百分比缺少唯一基准时标明估算，不合成模式或修改快捷键的动作含义。
+ * [POS]: 用筛选前的全部档位确定方向和估算基准，避免调整范围或移回范围时反向。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -58,7 +58,9 @@ struct ScalePresentation {
     let estimated: Bool
     static let minimumSteps = 12
 
-    init(_ screen: DisplayInfo, unit: ScaleUnit) {
+    let showsPercentage: Bool
+
+    init(_ screen: DisplayInfo, unit: ScaleUnit, limits: ScaleLimits = .init()) {
         let steps = screen.scaleSteps
         let magnify = unit == .magnification
         let width = magnify ? screen.scaleReference?.nativeWidth : screen.scaleReference?.defaultWidth
@@ -71,10 +73,11 @@ struct ScalePresentation {
         }
         self.unit = unit
         // 少量档位沿用实际尺寸和原来的移动方向，概览仍显示所选比例与依据。
-        modes = magnify && steps.count >= Self.minimumSteps && reference > 0 ? steps.reversed() : steps
+        showsPercentage = unit != .dimensions && steps.count >= Self.minimumSteps && reference > 0
+        let visible = limits.filtered(steps, current: screen.current)
+        modes = magnify && showsPercentage ? visible.reversed() : visible
     }
 
-    var showsPercentage: Bool { unit != .dimensions && modes.count >= Self.minimumSteps && reference > 0 }
     var reversed: Bool { showsPercentage && unit == .magnification }
     var leading: String { reversed ? "空间更多" : "文字更大" }
     var trailing: String { reversed ? "文字更大" : "空间更多" }

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 按下时锁定指针屏、当前档位与单位。Carbon 松键事件开始倒计时。屏幕与会话通知作废暂选。
+ * [INPUT]: 按下时锁定指针屏、当前档位、范围与单位。Carbon 松键事件开始倒计时。屏幕与会话通知作废暂选。
  * [OUTPUT]: ScaleKeyPreview 只在最后一次松键后交付一次仍可用的目标。Workspace 负责再次核实桌面并调用 ModeTrial。
  * [POS]: 连续选档只改内存中的索引。闲置时不持有屏幕快照、计时任务或通知订阅。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -14,9 +14,9 @@ struct ScalePick {
     var mode: DisplayMode { scale.modes[index] }
     var changed: Bool { mode != display.current }
 
-    init?(_ screen: DisplayInfo, unit: ScaleUnit) {
+    init?(_ screen: DisplayInfo, unit: ScaleUnit, limits: ScaleLimits = .init()) {
         display = screen
-        scale = ScalePresentation(screen, unit: unit)
+        scale = ScalePresentation(screen, unit: unit, limits: limits)
         guard let start = scale.modes.firstIndex(of: screen.current) else { return nil }
         index = start
     }
@@ -36,15 +36,15 @@ struct ScalePick {
         return true
     }
 
-    func matches(_ other: DisplayInfo, unit: ScaleUnit) -> Bool {
+    func matches(_ other: DisplayInfo, unit: ScaleUnit, limits: ScaleLimits) -> Bool {
         display.uuid == other.uuid && display.id == other.id && display.current == other.current &&
             scale.unit == unit && display.scaleReference == other.scaleReference &&
-            scale.modes == ScalePresentation(other, unit: unit).modes
+            scale.modes == ScalePresentation(other, unit: unit, limits: limits).modes
     }
 
-    func target(in screens: [DisplayInfo], unit: ScaleUnit) -> DisplayInfo? {
+    func target(in screens: [DisplayInfo], unit: ScaleUnit, limits: ScaleLimits = .init()) -> DisplayInfo? {
         let candidates = screens.filter { $0.uuid == display.uuid }
-        guard changed, candidates.count == 1, let screen = candidates.first, matches(screen, unit: unit)
+        guard changed, candidates.count == 1, let screen = candidates.first, matches(screen, unit: unit, limits: limits)
         else { return nil }
         return screen
     }
@@ -63,10 +63,13 @@ final class ScaleKeyPreview {
     }
 
     // MARK: - 一个任务只负责连按或松键后的等待。漏掉松键时丢弃暂选。
-    func press(_ action: ShortcutAction, screen: DisplayInfo, unit: ScaleUnit, show: @escaping (ScalePick) -> Void) {
+    func press(_ action: ShortcutAction, screen: DisplayInfo, unit: ScaleUnit,
+               limits: ScaleLimits = .init(), show: @escaping (ScalePick) -> Void) {
         guard action.stepsThroughScale, held != action else { return }
         timer?.cancel()
-        if pick?.matches(screen, unit: unit) != true { pick = ScalePick(screen, unit: unit) }
+        if pick?.matches(screen, unit: unit, limits: limits) != true {
+            pick = ScalePick(screen, unit: unit, limits: limits)
+        }
         guard pick != nil else { cancel(); return }
         if observers.isEmpty { observe() }
         held = action

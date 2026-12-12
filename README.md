@@ -374,6 +374,16 @@ Drag a display in Layout to see a dashed destination and yellow guides. Choose a
 
 Choose Identify Displays to show numbers for three seconds or Option-click a screen to identify it individually. Mirrored displays share the source screen’s overlay.
 
+**滑块与快捷键范围 / Slider and shortcut limits**
+
+在“概览 → 缩放”展开“滑块与快捷键范围”。分别填写最小和最大桌面宽高，留空表示不限。可只填一项。点“保存范围”后，概览、菜单栏滑块、相邻档位键和连续选档键共用这台屏幕的范围。取消勾选并保存可暂停限制。
+
+[缩放范围](https://betterdisplay.pro/guide/faq/scaling/limit-resolution-slider/)按桌面尺寸筛选已有模式。范围外的当前档位仍会显示。只剩当前档位时滑块隐藏。精确选择、收藏和系统缩放配置不受影响。百分比方向和估算基准沿用筛选前的档位。
+
+Under Overview → Scaling, expand 滑块与快捷键范围. Enter any combination of minimum and maximum desktop widths and heights. Blank fields leave that side open. Save to limit the overview and menu sliders, adjacent size keys and held scale keys for this display. Uncheck and save to suspend the limits.
+
+The current mode stays visible outside the range. With no alternative the slider hides. The full picker, favorites and system configuration stay available. Percentage direction and estimates use the unfiltered steps.
+
 **分辨率收藏与往返 / Resolution favorites and previous mode**
 
 在显示器的“概览 → 缩放”点星标，或在“浏览模式”中收藏。展开“分辨率收藏快捷键”，为这台屏幕指定最多五个编号。在“快捷键与启动”中搜索“分辨率收藏”并绑键。取消星标会清除对应编号。模式暂时缺失时保留编号。桌面尺寸、渲染像素和刷新率必须全部匹配。

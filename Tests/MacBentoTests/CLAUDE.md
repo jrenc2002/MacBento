@@ -25,6 +25,7 @@
 - PinnedCaptureTests.swift 用合成图片和离屏窗口核对文件身份、方向、尺寸上限、复制预览、关闭释放与取消。
 - CaptureTests.swift 验证格式、主屏指针、窗口阴影、无声录屏时限与系统工具栏隔离。覆盖调光遮罩恢复、取消、选区和同名保护。
 
+- ScaleLimitsTests.swift 验证四个逻辑边界、越界当前项、单位方向、单步与连按、分屏保存和损坏配置。
 - ScalePresentationTests.swift 验证默认和原生宽度、放大率方向、估算标记、去重后的档位门槛和按屏偏好。
 - ScaleKeyPreviewTests.swift 以合成桌面验证连续选档方向、候选过期、松键合并、移屏、取消和重复按下。
 - ModeShortcutTests.swift 验证默认和原生尺寸冲突、按屏收藏位、刷新率匹配、空位及手动试用往返。
