@@ -135,6 +135,16 @@ The command exits with code 1 if any requested reading is unknown.
 兼容部分 [BetterDisplay 命令](https://betterdisplay.pro/guide/integration/cli-reference/)的 `get` 与 `set` 语法。未实现的参数会报错。
 Supports a subset of the [BetterDisplay CLI](https://betterdisplay.pro/guide/integration/cli-reference/) syntax for `get` and `set`. Unsupported options return an error.
 
+**跨应用脚本 / Cross-app scripts**
+
+在这台单内屏 Mac 上，MacBento 0.15.0 和 BetterDisplay 5.3.3 单独查询 `-main`、`-mirror`、`-placement`、`-identifier=productName` 时结果一致。按完整或部分产品名查询也匹配同一面板。一次查询多项时，MacBento 按参数顺序返回，实测另一应用的顺序不同。脚本需要兼容两款应用时，请逐项查询。
+
+用 `-identifier=name` 读取各应用显示的名称。两款应用的名称可不同。MacBento 还接受不带值的 `-name` 读取桌面名称。可跨应用复用的产品名仍会遇到重名设备。
+
+On one Mac with only its internal display online, individual queries for `-main`, `-mirror`, `-placement` and `-identifier=productName` matched between MacBento 0.15.0 and BetterDisplay 5.3.3. Exact and partial product selectors matched that panel, too. MacBento returns multiple fields in argument order. BetterDisplay returned them in a different order in this test. Query one field per invocation in portable scripts.
+
+Use `-identifier=name` for the label in each app. The labels can differ. MacBento also accepts a bare `-name` for the desktop label. Two displays can share the same product name.
+
 `get [TARGET ...] -KEY [-KEY ...]` 接受单横线或双横线。目标须满足全部筛选条件。
 Use single or double hyphens. Each matching display must satisfy all supplied selectors.
 
