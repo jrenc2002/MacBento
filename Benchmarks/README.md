@@ -65,13 +65,52 @@ Run from the repository root. The default reference is a running BetterDisplay w
 
 ```sh
 swift Benchmarks/resolution.swift
-MACBENTO_APP=dist/0.14.0/MacBento.app swift Benchmarks/resolution.swift --main-display
-MACBENTO_APP=dist/0.14.0/MacBento.app MACBENTO_BASELINE=dist/0.13.0/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.15.0/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.15.0/MacBento.app MACBENTO_BASELINE=dist/0.14.0/MacBento.app swift Benchmarks/resolution.swift --main-display
 ```
 
 默认两边均执行 `get -resolution`。指定主屏时，两边均执行 `get -displayWithMainStatus -resolution`。两种查询分开比较。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统逻辑尺寸一致。若前后屏幕数、主屏编号或主屏分辨率不同，本轮作废。
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
+
+## MacBento 0.15.0 自定菜单栏与磁盘速率 / Custom menu and disk rates
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.15.0 (`de17e68`) · MacBento 0.14.0 (`a79fa11`) · BetterDisplay 5.3.3
+
+**主屏查询 / Primary display query**
+
+基准脚本使用 `--main-display`，对两款应用执行 `get -displayWithMainStatus -resolution`。每款每轮测 20 次，均返回 1710 × 1107。表中列出中位数与第 95 百分位数，单位为毫秒。三轮中位数的中位数分别为 31.33 和 93.25 毫秒。BetterDisplay 有一个可见普通窗口，排除两款应用的空闲资源对比。
+
+With `--main-display`, all 20 timed calls per program per round returned 1710 × 1107. Cells give the median and 95th percentile in milliseconds. The medians of the round medians were 31.33 and 93.25 ms. BetterDisplay had one visible standard window, so the idle comparison below covers only MacBento builds.
+
+| 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---:|---:|---:|
+| MacBento 0.15.0 | 31.33 / 66.21 | 36.85 / 56.99 | 29.24 / 37.60 |
+| BetterDisplay 5.3.3 | 103.06 / 366.61 | 93.25 / 188.47 | 90.54 / 95.97 |
+
+**合盖时菜单栏空闲 / Menu bar idle with lid closed**
+
+两版使用独立标识和临时签名。启动参数为 `-MenuBarOnly YES -simulateClosedLid YES -sleepDisplayOnLidClose NO`。只有内屏在线，铰链为 0°，内屏保持唤醒。静置 30 秒后同步采样三轮，每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数和范围。
+
+Both versions used isolated identifiers, ad hoc signatures and the flags above. The only online display was the awake internal panel. The hinge read 0°. After 30 seconds, we sampled both processes at 1 Hz for three 20-second rounds. Both had zero standard windows at every boundary. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.15.0 | MacBento 0.14.0 |
+|---|---:|---:|
+| CPU (%) | 0.007 (0.001–0.082) | 0.007 (0.001–0.088) |
+| 系统记账内存 / Physical footprint (MiB) | 13.563 (13.499–13.567) | 13.577 (13.531–13.598) |
+| 驻留内存 / RSS (MiB) | 33.025 (28.153–33.354) | 33.089 (27.346–33.427) |
+| 中断唤醒 / Interrupt wakeups per second | 0.100 (0.050–0.450) | 0.050 (0.050–0.450) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+未打开菜单、声音或活动监控。系统记账内存中位数比上版低 0.014 MiB。驻留内存低 0.064 MiB。两项内存范围都与上版重叠。每秒中断唤醒的中位数多 0.05 次。短时测量不代表长期表现。通用压缩包为 5,323,484 字节，增加 120,581 字节。
+
+The menu, Sound and Activity stayed closed. Median physical footprint was 0.014 MiB lower. Median RSS was 0.064 MiB lower. Both memory ranges overlap with the previous version. The median interrupt wakeup rate increased by 0.05 per second. Short runs do not establish long-term behavior. The universal archive grew by 120,581 bytes to 5,323,484 bytes.
+
+**活动监控 / Activity**
+
+独立运行 `activity.swift`，每轮可读进程数为 531 至 541。首次采样前记账内存为 1.938 MiB。显示、隐藏十轮后再等一个刷新周期，读数为 2.891 MiB。每次隐藏均清空快照和两条趋势。采样进程仍多占 0.953 MiB。测试未加载界面。测试期间另有发布测试在编译，进程数随之变化。
+
+The standalone `activity.swift` probe read 531–541 processes. Its physical footprint rose from 1.938 MiB to 2.891 MiB one refresh interval after ten show and hide cycles. The frame and both histories cleared on every hide. The sampler retained an additional 0.953 MiB. This test excludes UI rendering. A concurrent release test build contributed to the varying process count.
 
 ## MacBento 0.14.0 模式保护与按需读数 / Mode protection and on-demand readings
 
