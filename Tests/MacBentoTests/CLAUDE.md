@@ -20,6 +20,7 @@
 - StreamingTests.swift 验证窗口组、选区与像素映射、浮窗恢复、色表叠加和滤镜旁路。
 
 - HardwareTests.swift 验证自动亮度、尼特读数、离线报错、控制报文与设备匹配。
+- CombinedBrightnessTests.swift 用分段边界和 15,015 个位置验证组合亮度的单调性、往返换算与读数误差。
 
 - AudioTests.swift 验证声音属性与音量边界。
 - AudioDSPTests.swift 以合成波形核对频响、声道顺序、动态联动、跨块过渡、计量和并发换参。

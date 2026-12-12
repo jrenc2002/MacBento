@@ -2,6 +2,7 @@
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
 AppleBacklight.swift: 运行时检查 DisplayServices。自动亮度按设备确认读写。只读报告不从滑块推算尼特。
+CombinedBrightness.swift: 按[组合亮度](https://betterdisplay.pro/guide/interface-reference/settings/displays/display/image-adjustments/)切换点换算硬件和软件分量。读取时只对硬件容许半档误差。
 DDC.swift: 校验地址、长度、控制码和校验和。任意控制码只允许查询，写入限定在已知功能。
 DDCCapabilities.swift: 按偏移拼接能力字符串。仅从 VCP 的 60 子项提取输入源，保留设备声明原文。
 MonitorConnection.swift: 按硬件标识唯一匹配显示通道和系统端口 EDID。封装 Apple 芯片与 Intel 的总线差异。
