@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 合成进程编号、启动时刻和资源计数。用闭包模拟系统读数与失败。
- * [OUTPUT]: 核对多核百分比、编号复用、缺测、进程消失和计数边界。
+ * [OUTPUT]: 核对多核百分比、编号复用、重复编号首次读取失败、缺测、进程消失和计数边界。
  * [POS]: Activity 的进程离线测试。不枚举或操作真实进程。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,25 @@ final class ProcessMeterTests: XCTestCase {
             ("恢复", Counts(started: 1, sampled: 200, user: 2, system: 1), 1)
         }
         XCTAssertEqual(later.map(\.cpu), [nil, nil, 4])
+    }
+
+    func testUnreadableDuplicateIsNotRetriedOrCarriedIntoNextSample() {
+        var meter = ProcessMeter()
+        func counts(_ time: UInt64) -> Counts {
+            Counts(started: 1, sampled: time, user: time, system: 0, readBytes: time, writtenBytes: time)
+        }
+        _ = meter.sample([8, 20]) { _ in ("初始", counts(1), 32) }
+        var reads = 0
+        let now = meter.sample([8, 8]) { _ in
+            reads += 1
+            return reads == 1 ? nil : ("重复", counts(2), 32)
+        }
+        XCTAssertEqual(reads, 1)
+        XCTAssertTrue(now.isEmpty)
+        let next = meter.sample([8, 20], secondsPerTick: 1) { _ in ("重现", counts(3), 32) }
+        XCTAssertEqual(next.map(\.cpu), [nil, nil])
+        XCTAssertEqual(next.map(\.readPerSecond), [nil, nil])
+        XCTAssertEqual(next.map(\.writtenPerSecond), [nil, nil])
     }
 
     func testCounterRegressionAndInvalidInterval() {

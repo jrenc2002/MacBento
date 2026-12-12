@@ -1,7 +1,7 @@
 /**
  * [INPUT]: Darwin 提供进程编号、短名称和资源计数。后台采样器决定何时读取。
  * [OUTPUT]: ProcessMeter.sample 返回可读进程的名称、CPU 百分比、记账内存和磁盘每秒读写字节数。
- * [POS]: Activity 的只读进程边界。一次读取共用 CPU 与磁盘计数，只保留一轮基线，不读取路径或文件内容。
+ * [POS]: Activity 的只读进程边界。每轮每个编号只读一次，原位更新 CPU 与磁盘基线，不读取路径或文件内容。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Darwin
@@ -83,18 +83,25 @@ struct ProcessMeter {
     // MARK: - 未读到的进程不沿用旧值。下一轮重现时先建立新基线。
     mutating func sample(_ ids: ArraySlice<pid_t>, secondsPerTick: Double? = ProcessMeter.secondsPerTick,
                          read: (pid_t) -> (String, Counters, UInt64)?) -> [ProcessReading] {
-        var next = [pid_t: Counters](minimumCapacity: ids.count)
+        var seen = Set<pid_t>(minimumCapacity: ids.count)
+        previous.reserveCapacity(ids.count)
         var rows: [ProcessReading] = []
         rows.reserveCapacity(ids.count)
-        for id in ids where id >= 0 && next[id] == nil {
-            guard let (name, counters, footprint) = read(id) else { continue }
-            let old = previous[id]
+        for id in ids where id >= 0 && seen.insert(id).inserted {
+            guard let (name, counters, footprint) = read(id) else {
+                previous.removeValue(forKey: id)
+                continue
+            }
+            let old = previous.updateValue(counters, forKey: id)
             let disk = counters.diskRates(since: old, secondsPerTick: secondsPerTick)
             rows.append(ProcessReading(id: id, name: name, cpu: counters.percent(since: old), footprint: footprint,
                                        readPerSecond: disk.read, writtenPerSecond: disk.written))
-            next[id] = counters
         }
-        previous = next
+        // 读数失败已在循环内移除。剩余多出的条目只来自已退出的进程。
+        if previous.count != rows.count {
+            let removed = previous.keys.filter { !seen.contains($0) }
+            for id in removed { previous.removeValue(forKey: id) }
+        }
         return rows
     }
 }
