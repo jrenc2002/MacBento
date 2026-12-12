@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收硬件或文件中的 EDID，由 Hardware 的 MonitorIdentity 识别设备。
- * [OUTPUT]: EDIDRecord 提供校验结果、基本色度、输入接口、时序及 CTAExtension 解码结果。
+ * [OUTPUT]: EDIDRecord 提供校验结果、完整产品名、基本色度、输入接口、时序及 CTAExtension 解码结果。
  * [POS]: Diagnostics 的无状态解析器。界面和命令行共用报告，导出保留原始字节。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -120,7 +120,9 @@ struct EDIDRecord {
 
     private static func displayName(_ descriptor: [UInt8]) -> String? {
         guard descriptor.starts(with: [0, 0, 0, 0xfc, 0]) else { return nil }
-        let bytes = descriptor.dropFirst(5).prefix { (32...126).contains($0) }
+        // 允许换行或零填充。若名称中间出现非法字节，不能将前缀用作另一台屏幕的名称。
+        let bytes = descriptor.dropFirst(5).prefix { $0 != 10 && $0 != 0 }
+        guard bytes.allSatisfy({ (32...126).contains($0) }) else { return nil }
         let text = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespaces)
         return text.isEmpty ? nil : text
     }

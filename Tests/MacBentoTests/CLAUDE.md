@@ -50,7 +50,7 @@
 - LiveVirtualTests.swift 显式启用后创建临时虚拟屏。核对分类、毫米尺寸、自动缩放、模式保护、命令行和快捷指令切换与断开后的桌面。
 - ShortcutIntentTests.swift 验证苹果快捷指令的屏幕重连、模式搜索和写入验证。可选实机读取合盖与当前模式。
 
-- DiagnosticsTests.swift 验证 CTA 音频、色彩、两份 EDID 差异与覆盖导出。
+- DiagnosticsTests.swift 验证产品名截断、CTA 音频、色彩、两份 EDID 差异与覆盖导出。
 - ScalingTests.swift 使用合成面板核对缩放范围、异常输入、去重、大小端、转屏和实际可用性。
 - ScalingAuditTests.swift 在内存中核验已安装配置。覆盖转屏、不同密度、无效文件、保留草稿和撤销旧确认。
 - ScalingTargetTests.swift 用模拟驱动和显示模式核对实体屏资格、转向、同型号提示和过期身份。

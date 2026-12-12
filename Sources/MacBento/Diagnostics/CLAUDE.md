@@ -2,7 +2,7 @@
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
 EDIDReadings.swift: 通过 AdvancedDisplayAPI 读取系统记录。通过 Hardware 读取显示通道。核对设备身份后才交付两个结果与字节差异。
-EDIDRecord.swift: 校验基本块及扩展块。解析接口、位深、十位色度坐标和详细时序。界面与命令行共用报告。
+EDIDRecord.swift: 校验基本块及扩展块。拒绝将异常编码的产品名截为短名。解析接口、位深、十位色度坐标和详细时序。界面与命令行共用报告。
 CTAExtension.swift: 按声明边界解码 CTA 音频、色彩、HDR 和 HDMI 厂商块。保留扩展时序，拒绝截断的数据。
 DisplayOverride.swift: 用数值型号确定安装路径，生成大端的标准分辨率、旧版兼容或高分辨率请求。保留旧版诊断导出格式。
 ScalingPlan.swift: 按面板比例生成尺寸，合并自定项并标出重复。按转向还原桌面尺寸，严格区分 1× 和 2× 渲染像素。

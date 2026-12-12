@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用合成 EDID、两路读取结果和自定义逻辑尺寸。
- * [OUTPUT]: 验证基本色度、CTA 格式、来源差异、校验失败和覆盖文件的编码。
+ * [OUTPUT]: 验证产品名边界、基本色度、CTA 格式、来源差异、校验失败和覆盖文件的编码。
  * [POS]: Diagnostics 的离线测试。无需真实显示器与写入权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,6 +29,19 @@ final class DiagnosticsTests: XCTestCase {
         var cta = [UInt8](repeating: 0, count: 128)
         cta[0..<8] = [2, 3, 8, 0, 0xe3, 6, 12, 1]
         return checkedBlock(base) + checkedBlock(cta)
+    }
+
+    func testProductNameNeverTruncatesIntoAnotherSelector() throws {
+        func name(_ text: String) throws -> String? {
+            var bytes = Array(fixture().prefix(128))
+            bytes[77..<90] = ArraySlice((Array(text.utf8) + Array(repeating: UInt8(0), count: 13)).prefix(13))
+            return try EDIDRecord(checkedBlock(bytes) + fixture().suffix(128)).name
+        }
+        XCTAssertNil(try name("Panel屏\n"))
+        XCTAssertNil(try name("Panel\u{1}B"))
+        XCTAssertEqual(try name("Panel\n  "), "Panel")
+        XCTAssertEqual(try name("Panel"), "Panel")
+        XCTAssertEqual(try name("0123456789ABC"), "0123456789ABC")
     }
 
     func testReadsNamesDimensionsAndHDR() throws {
