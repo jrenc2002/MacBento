@@ -1,19 +1,26 @@
 #!/usr/bin/env swift
 /**
- * [INPUT]: 两个本地程序包接受相同查询。默认只测单屏，多屏时用 --main-display 明确选择主屏。
+ * [INPUT]: MACBENTO_APP 指定被测版，MACBENTO_BASELINE 可指定旧版作对照。默认与 BetterDisplay 比较单屏查询。
  * [OUTPUT]: 读取主屏逻辑分辨率，报告进程启动至退出的中位数、P95 和范围。
- * [POS]: 比较同一查询的端到端时间。输出不符、命令失败或前后主屏状态不同均丢弃本轮。
+ * [POS]: 用 --main-display 明确选主屏。两个程序路径相同、输出不符、命令失败或桌面变化时拒绝比较。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import CoreGraphics
 
 enum ProbeError: Error { case invalidArguments, requiresSingleDisplay, noDisplay, commandFailed, differentResult, displayChanged }
-let bundle = ProcessInfo.processInfo.environment["MACBENTO_APP"] ?? "dist/MacBento.app"
+func executable(_ bundle: String) -> String {
+    URL(fileURLWithPath: bundle).appendingPathComponent("Contents/MacOS/MacBento")
+        .resolvingSymlinksInPath().path
+}
+
+let environment = ProcessInfo.processInfo.environment
+let baseline = environment["MACBENTO_BASELINE"]
 let commands = [
-    URL(fileURLWithPath: bundle).appendingPathComponent("Contents/MacOS/MacBento").path,
-    "/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay"
+    executable(environment["MACBENTO_APP"] ?? "dist/MacBento.app"),
+    baseline.map(executable) ?? "/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay"
 ]
+let names = ["MacBento", baseline == nil ? "BetterDisplay" : "MacBento baseline"]
 
 struct Desktop: Equatable {
     let count: UInt32
@@ -52,7 +59,9 @@ func request(_ path: String, arguments: [String], expected: String) throws -> Do
 
 func run() throws {
     let options = Array(CommandLine.arguments.dropFirst())
-    guard options.isEmpty || options == ["--main-display"] else { throw ProbeError.invalidArguments }
+    guard commands[0] != commands[1], options.isEmpty || options == ["--main-display"] else {
+        throw ProbeError.invalidArguments
+    }
     let desktop = try Desktop()
     guard desktop.count == 1 || !options.isEmpty else { throw ProbeError.requiresSingleDisplay }
     let query = options.isEmpty ? ["get", "-resolution"] : ["get", "-displayWithMainStatus", "-resolution"]
@@ -68,7 +77,7 @@ func run() throws {
     print("分辨率 / Resolution  \(desktop.resolution) · 20 runs each (ms)")
     for index in commands.indices {
         let values = samples[index].sorted()
-        print(URL(fileURLWithPath: commands[index]).lastPathComponent)
+        print(names[index])
         print(String(format: "中位数 / Median %.2f   P95 %.2f   范围 / Range %.2f–%.2f",
                      (values[9] + values[10]) / 2, values[18], values[0], values[19]))
     }

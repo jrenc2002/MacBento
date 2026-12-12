@@ -59,13 +59,14 @@ The measurements exclude helper processes, WindowServer and additional GPU costs
 
 ## 分辨率查询耗时 / Resolution query latency
 
-在项目根目录执行。先打开两个发布版。BetterDisplay 须支持命令行查询。默认仅测单屏。多屏时加 `--main-display`。
+在项目根目录执行。默认对照已运行的 BetterDisplay，需启用其命令行查询。如需对比两个 MacBento 版本，用 `MACBENTO_BASELINE` 指定另一份程序包。MacBento 命令行查询无需启动图形界面。多屏时加 `--main-display`。
 
-Run from the repository root. Start both release builds and enable CLI queries in BetterDisplay. The default requires one active display. For multiple displays, use `--main-display`.
+Run from the repository root. The default reference is a running BetterDisplay with CLI queries enabled. To compare two MacBento versions, set `MACBENTO_BASELINE` to a separate app bundle. MacBento CLI queries do not require a running GUI. With multiple displays, use `--main-display`.
 
 ```sh
 swift Benchmarks/resolution.swift
-MACBENTO_APP=dist/0.9.1/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.10.0/MacBento.app swift Benchmarks/resolution.swift --main-display
+MACBENTO_APP=dist/0.10.0/MacBento.app MACBENTO_BASELINE=dist/0.9.1/MacBento.app swift Benchmarks/resolution.swift --main-display
 ```
 
 默认两边均执行 `get -resolution`。指定主屏时，两边均执行 `get -displayWithMainStatus -resolution`。两种查询分开比较。每轮交替先后顺序，每款先预热两次，再各测 20 次。计时包含创建进程、读取输出和等待退出。输出须与系统逻辑尺寸一致。若前后屏幕数、主屏编号或主屏分辨率不同，本轮作废。
