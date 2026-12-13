@@ -4,7 +4,7 @@
 
 ## MacBento 0.23.0 虚拟屏、截图标注、电池趋势和画中画暂停 / Virtual screens, markup, battery trends and picture-in-picture pause
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.23.0 (`87e59a7`) · MacBento 0.22.0 (`57926f6`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.23.0 (`800dd99`) · MacBento 0.22.0 (`0daebca`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -83,7 +83,7 @@ Compared with 0.22.0, repeated size changes used 64 KiB less memory and 1.195 fe
 
 ## MacBento 0.22.0 放大率、传输色彩、录屏音源和进程采样 / Magnification, display link formats, recording audio and process sampling
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.22.0 (`57926f6`) · MacBento 0.21.0 (`de50686`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.22.0 (`0daebca`) · MacBento 0.21.0 (`d2e554e`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -162,7 +162,7 @@ With fixed IDs the time per frame fell from 30.29 to 12.03 microseconds. The new
 
 ## MacBento 0.21.0 画面保护、拖动分屏、单位换算和进程详情 / Picture protection, window snapping, unit conversion and process details
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.21.0 (`de50686`) · MacBento 0.20.0 (`bc4333f`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.21.0 (`d2e554e`) · MacBento 0.20.0 (`0b1886a`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 

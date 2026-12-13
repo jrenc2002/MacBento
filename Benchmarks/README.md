@@ -111,7 +111,7 @@ a=Sources/MacBento
 swiftc -O -whole-module-optimization -parse-as-library \
   "$a"/Displays/{DisplayMode,DisplayCatalog,ScalePresentation,ScaleLimits,ModeInspection,ModeFilter}.swift \
   "$a/Activity/ProcessMeter.swift" Benchmarks/modes.swift -o "$tmp/after"
-git archive 82d7ccc Sources/MacBento/{Activity,Displays,Interface} | tar -xf - -C "$tmp"
+git archive b4c4b2c Sources/MacBento/{Activity,Displays,Interface} | tar -xf - -C "$tmp"
 a="$tmp/Sources/MacBento"
 { echo 'import Foundation'; sed -n '/^struct ModeFilter: /,/^}/p' "$a/Interface/ModeBrowser.swift"; } > "$tmp/filter.swift"
 swiftc -O -whole-module-optimization -parse-as-library \
@@ -210,7 +210,7 @@ for n in 1 20 20 1 1 20; do "$tmp/images" "$n" --palette || break; done
 
 ## MacBento 0.29.0 渲染位深、主屏快照、进程趋势、窗口微调和裁剪 / Render depth, main mode snapshots, process trends, window steps and cropping
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.29.0 (`e5fabad`) · MacBento 0.28.0 (`6f4b2d0`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.29.0 (`fd6a3c1`) · MacBento 0.28.0 (`3841c1e`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -327,7 +327,7 @@ The new build took 5.45 and 5.15 ms longer in the original paths. We used `ditto
 
 ## MacBento 0.28.0 模式编号、屏幕对齐、图文标注与常用颜色 / Mode indices, display alignment, labels and swatches
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.28.0 (`6f4b2d0`) · MacBento 0.27.0 (`0a2458d`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.28.0 (`3841c1e`) · MacBento 0.27.0 (`4760404`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -421,7 +421,7 @@ The initial medians of round medians were 50.93 ms on 0.28 and 46.46 ms on 0.27.
 
 ## MacBento 0.27.0 显示模式筛选、同步变化量、拖动区域和文本工具 / Mode filters, relative sync, snap areas and text codecs
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.27.0 (`0a2458d`) · MacBento 0.26.0 (`7989d51`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.27.0 (`4760404`) · MacBento 0.26.0 (`46b6a12`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -504,7 +504,7 @@ The initial medians of round medians were 49.83 ms on 0.27 and 45.46 ms on 0.26.
 
 ## MacBento 0.26.0 主屏查询、画中画方案、虚拟屏复制和进程跳转 / Main display queries, picture-in-picture setups, virtual display copies and process navigation
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.26.0 (`7989d51`) · MacBento 0.25.0 (`4b3b388`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.26.0 (`46b6a12`) · MacBento 0.25.0 (`33edd56`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -581,7 +581,7 @@ The initial medians of round medians were 50.04 ms on 0.26 and 46.65 ms on 0.25.
 
 ## MacBento 0.25.0 外屏动作、JSON 命令、检测图与录屏画质 / Monitor actions, JSON commands, test patterns and recording quality
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.25.0 (`4b3b388`) · MacBento 0.24.0 (`65cf05e`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.25.0 (`33edd56`) · MacBento 0.24.0 (`1d9cef9`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -638,7 +638,7 @@ With `--json`, both commands request only the main display resolution. The JSON 
 
 ## MacBento 0.24.0 分项同步、虚拟屏自动化、画中画指针与时间换算 / Group routing, virtual screen automation, picture-in-picture pointer and time conversion
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.24.0 (`65cf05e`) · MacBento 0.23.0 (`87e59a7`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.24.0 (`1d9cef9`) · MacBento 0.23.0 (`800dd99`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -719,7 +719,7 @@ for run in 1 2 3; do "$tmp/activity" || break; done
 
 The probe runs ten cycles by default. Run `"$tmp/activity" 60` for sixty cycles. Choose 1–600 cycles. It checks the frame and both histories immediately after hiding, again after 250 ms and one extra refresh interval after the last cycle.
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.10.0 (`76ded6d`)
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.10.0 (`eeb1708`)
 
 每个独立进程开关 10 次，刷新间隔 2 秒。每次等待 CPU 和内存趋势都有数据，再读取内存并模拟隐藏。每轮读到 501–515 个进程。表中列出 3 个独立进程的中位数和范围。
 
@@ -756,7 +756,7 @@ clang -O3 -Wall -Wextra -Werror -I Sources/AudioDSP/include Benchmarks/audio.c S
 '
 ```
 
-2026-12-13 · Apple M4 · macOS 27.0 (26A428) · Apple clang 21.0.0 · arm64 · AudioDSP `8a5ddc1`
+2026-12-13 · Apple M4 · macOS 27.0 (26A428) · Apple clang 21.0.0 · arm64 · AudioDSP `aeb6547`
 
 合成 48 kHz 交错立体声，四秒循环含强弱两种电平。每块 256 帧，对应 5,333.333 微秒。中性使用默认参数。另一组开启十段均衡、压缩器和噪声门。均衡增益从低频到高频为 `2, 2, 1, -1, -2, -1, 1, 2, 2, 1` dB。
 

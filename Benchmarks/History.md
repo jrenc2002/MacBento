@@ -4,7 +4,7 @@
 
 ## MacBento 0.17.0 选档、排列、图片转换和电视遥控 / Scale keys, layout, image export and TV remote
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.17.0 (`040f74f`) · MacBento 0.16.0 (`29b2aef`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.17.0 (`b522953`) · MacBento 0.16.0 (`8719c69`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -79,7 +79,7 @@ for n in 1 20 20 1 1 20; do "$tmp/images" "$n" || break; done
 
 ## MacBento 0.16.0 输入源、色彩收藏、图片置顶和防休眠 / Inputs, profiles, pins and idle sleep prevention
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.16.0 (`29b2aef`) · MacBento 0.15.0 (`de17e68`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.16.0 (`8719c69`) · MacBento 0.15.0 (`845ecb0`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -131,7 +131,7 @@ The standalone `activity.swift` probe read 530–534 processes. Its physical foo
 
 ## MacBento 0.15.0 自定菜单栏与磁盘速率 / Custom menu and disk rates
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.15.0 (`de17e68`) · MacBento 0.14.0 (`a79fa11`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.15.0 (`845ecb0`) · MacBento 0.14.0 (`287774c`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -170,7 +170,7 @@ The standalone `activity.swift` probe read 531–541 processes. Its physical foo
 
 ## MacBento 0.14.0 模式保护与按需读数 / Mode protection and on-demand readings
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.14.0 (`a79fa11`) · MacBento 0.13.0 (`5db4534`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.14.0 (`287774c`) · MacBento 0.13.0 (`d6d9ed5`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -209,7 +209,7 @@ The standalone `activity.swift` probe read 521–525 processes. Its physical foo
 
 ## MacBento 0.13.0 苹果快捷指令与搜索计算 / Apple Shortcuts and calculator
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.13.0 (`5db4534`) · MacBento 0.12.0 (`b94d31b`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.13.0 (`d6d9ed5`) · MacBento 0.12.0 (`510586e`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -248,7 +248,7 @@ The standalone `activity.swift` probe read 529–534 processes. Its physical foo
 
 ## MacBento 0.12.0 网格与缩放 / Grid tiling and scaling
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.12.0 (`b94d31b`) · MacBento 0.11.1 (`75987c8`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.12.0 (`510586e`) · MacBento 0.11.1 (`92f5155`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -287,7 +287,7 @@ A standalone `activity.swift` run saw 508–520 readable processes. Physical foo
 
 ## MacBento 0.11.1 按需加载工作区 / On-demand workspace
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.11.1 (`75987c8`) · MacBento 0.11.0 (`5ba09c4`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.11.1 (`92f5155`) · MacBento 0.11.0 (`28c82bd`) · BetterDisplay 5.3.3
 
 **合盖时菜单栏空闲 / Menu bar idle with lid closed**
 
@@ -328,7 +328,7 @@ The universal ZIP was 4,750,351 bytes, up 44 bytes. Results apply only to each w
 
 ## MacBento 0.11.0 合盖与主屏查询 / Lid monitoring and primary display queries
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.11.0 (`5ba09c4`) · MacBento 0.10.0 (`f410a31`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.11.0 (`28c82bd`) · MacBento 0.10.0 (`0fd1fd1`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -369,7 +369,7 @@ The universal ZIP grew 3.65% from 4,583,096 to 4,750,307 bytes. Both archives in
 
 ## MacBento 0.10.0 包体积与开销 / Package size and runtime costs
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.10.0 (`f410a31`) · MacBento 0.9.1 (`ba0419c`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.10.0 (`0fd1fd1`) · MacBento 0.9.1 (`b2865fe`) · BetterDisplay 5.3.3
 
 **通用压缩包 / Universal ZIP**
 
@@ -414,7 +414,7 @@ A separate 0.10.0 session had hinge monitoring enabled and display sleep without
 
 ## 活动监控与菜单栏启动 / Activity and menu-only launch
 
-2026-12-13 · Apple M4 · macOS 27.0 · Universal Release · 0.8.0 (`143fdee`) · 0.9.0 (`c9521b6`) · 0.9.1 (`ba0419c`)
+2026-12-13 · Apple M4 · macOS 27.0 · Universal Release · 0.8.0 (`b649156`) · 0.9.0 (`eeb4323`) · 0.9.1 (`b2865fe`)
 
 A 组比较加入活动监控前后的版本。B 组检查 0.9.1 推迟读取桌面后的开销。每组都重新启动一份 0.8.0 作为对照。只比较同组数据，整机负载随时间波动。
 
@@ -437,7 +437,7 @@ Relative to the paired 0.8.0 process, footprint changed by +0.203 MiB in A. In B
 
 ## 双屏环境下的 MacBento 和 BetterDisplay / Two-display comparison
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.9.1 universal Release (`ba0419c`) · BetterDisplay 5.3.3 · `resolution.swift` (`3009866`)
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.9.1 universal Release (`b2865fe`) · BetterDisplay 5.3.3 · `resolution.swift` (`6c61ccd`)
 
 ### 主屏查询 / Primary display query
 
@@ -471,7 +471,7 @@ MacBento had a 96.720 MiB lower physical footprint and 5.333 MiB higher RSS. RSS
 
 ## MacBento 0.8.0 本机样本 / Local measurements
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.8.0 universal Release (`143fdee`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.8.0 universal Release (`b649156`) · BetterDisplay 5.3.3
 
 开盖，仅内屏在线。两边均返回 1710 × 1107。交替预热后每轮各测 20 次。三轮中位数的中位数分别为 27.59 和 81.44 毫秒。该结果只比较分辨率查询。
 
@@ -499,7 +499,7 @@ MacBento RSS was 1.391 MiB higher in this round. The two memory metrics count di
 
 ## MacBento 0.5.0 本机样本 / Local measurements
 
-2026-12-12 · Apple M4 · macOS 27.0 · MacBento 0.5.0 universal Release (3cae131) · BetterDisplay 5.3.3
+2026-12-12 · Apple M4 · macOS 27.0 · MacBento 0.5.0 universal Release (d4a8551) · BetterDisplay 5.3.3
 
 ### 启用模拟合盖 / With hinge monitoring enabled
 
@@ -541,7 +541,7 @@ MacBento had lower median CPU usage and physical footprint across the three roun
 
 ## 0.4.0 本机样本 / Local measurements
 
-2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.4.0 universal Release (`1b422e4` app code) · BetterDisplay 5.3.3
+2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.4.0 universal Release (`143cc74` app code) · BetterDisplay 5.3.3
 
 一台外接屏在线，逻辑尺寸 1920 × 1080，渲染尺寸 3840 × 2160，60 Hz。用独立标识重新签名测试副本。去掉签名后，可执行文件与发布包逐字节相同。旧版实例仍在后台。采样脚本按路径选中测试副本。BetterDisplay 沿用原会话。设置和运行时长不同。
 
@@ -594,7 +594,7 @@ Using the release bundles, each app completed 20 timed calls per round, all retu
 
 ## 0.3.0 本机样本 / Local measurements
 
-2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.3.0 arm64 Release (`6094847`) · BetterDisplay 5.3.3
+2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.3.0 arm64 Release (`0f69c5a`) · BetterDisplay 5.3.3
 
 仅外接屏在线。逻辑尺寸 1920 × 1080，渲染尺寸 3840 × 2160，60 Hz。使用独立的应用标识和设置启动新版。两份旧版仍在运行。按程序包路径排除旧版。移除签名后，测试副本与发布版的可执行文件逐字节一致。
 
@@ -640,7 +640,7 @@ After closing the window, OpenBetterDisplay used 38.916 MiB less physical footpr
 
 ## 0.2.0 本机样本 / Local measurements
 
-2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.2.0 universal Release (`f70392b` app code) · BetterDisplay 5.3.3
+2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.2.0 universal Release (`85cea91` app code) · BetterDisplay 5.3.3
 
 外接屏 1920 × 1080，渲染尺寸 3840 × 2160，60 Hz。内建屏离线。直接调用通用包执行 20 次查询，均返回 1920x1080。
 
@@ -674,7 +674,7 @@ Enable menu-bar-only launch under Shortcuts. Views load on first use. The proces
 
 ## 0.1.0 历史样本 / Earlier measurements
 
-2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.1.0 arm64 Release (`4583177`) · BetterDisplay 5.3.3
+2026-12-12 · Apple M4 · macOS 27.0 · OpenBetterDisplay 0.1.0 arm64 Release (`c0db188`) · BetterDisplay 5.3.3
 
 单屏，逻辑尺寸 1920 × 1080，渲染尺寸 3840 × 2160，60 Hz。两个程序同时运行。两款程序的运行时长和设置不同。未强行重启用户正在使用的程序。
 

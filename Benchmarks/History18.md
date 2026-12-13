@@ -4,7 +4,7 @@
 
 ## MacBento 0.20.0 屏幕识别、取色、电视电源与自动化 / Screen recognition, image palette, TV power and automation
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.20.0 (`bc4333f`) · MacBento 0.19.0 (`8bebe8b`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.20.0 (`0b1886a`) · MacBento 0.19.0 (`fb03dda`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -65,7 +65,7 @@ All 60 hides cleared the frame and both histories. Footprint stayed above baseli
 
 ## MacBento 0.19.0 色彩预设、整屏目标、音量键与电池页 / Color presets, display capture, volume keys and battery panel
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.19.0 (`8bebe8b`) · MacBento 0.18.0 (`0b21a80`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.19.0 (`fb03dda`) · MacBento 0.18.0 (`b7cf056`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
@@ -126,7 +126,7 @@ All 60 hides cleared the frame and both histories. Footprint stayed above baseli
 
 ## MacBento 0.18.0 缩放范围、媒体键、双窗与电量提醒 / Scale limits, media keys, paired windows and battery alerts
 
-2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.18.0 (`0b21a80`) · MacBento 0.17.0 (`040f74f`) · BetterDisplay 5.3.3
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.18.0 (`b7cf056`) · MacBento 0.17.0 (`b522953`) · BetterDisplay 5.3.3
 
 **主屏查询 / Primary display query**
 
