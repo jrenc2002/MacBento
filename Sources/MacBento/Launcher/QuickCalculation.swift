@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 首页或快速启动的搜索词。只读十进制数、四则运算、括号和百分号。
- * [OUTPUT]: QuickCalculation.evaluate 返回可复制的十进制文本。日期留给搜索，前导等号明确要求计算。
+ * [INPUT]: 首页或快速启动的搜索词。解析十进制、四则运算、括号和百分号。UnitConversion 接收单位短语。
+ * [OUTPUT]: QuickCalculation.evaluate 返回可复制的算式结果或带单位的换算值。日期留给搜索，前导等号明确要求计算。
  * [POS]: 两个搜索入口共用的本地计算器。每次解析独立完成，不执行脚本、不保存输入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,8 +22,26 @@ struct QuickCalculation {
         var parser = QuickCalculation(rest: input[...])
         let explicit = parser.take("=")
         guard explicit || !looksLikeDate(parser.rest), var result = parser.expression(depth: 0),
-              parser.rest.isEmpty, parser.calculated, !result.isNaN else { return nil }
+              !result.isNaN else { return nil }
+        if !parser.rest.isEmpty {
+            if parser.rest.hasPrefix("px") || parser.rest.hasPrefix("像素") {
+                return parser.pixels(result)
+            }
+            return UnitConversion.convert(result, suffix: parser.rest)
+        }
+        guard parser.calculated else { return nil }
         return result == 0 ? "0" : NSDecimalString(&result, locale)
+    }
+
+    // MARK: - 像素只支持乘除单个比例。换算为物理长度还需要像素密度。
+    private mutating func pixels(_ count: Decimal) -> String? {
+        rest.removeFirst(2)
+        skipSpaces()
+        guard let op = rest.first, op == "*" || op == "/" else { return nil }
+        rest.removeFirst()
+        guard let factor = factor(depth: 0), rest.isEmpty,
+              let value = Self.combine(count, op, factor) else { return nil }
+        return UnitConversion.format(value, unit: "px")
     }
 
     // MARK: - 带四位年份的日期留给搜索。相同符号组成的三段数字才视作日期。

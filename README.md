@@ -210,7 +210,11 @@ Only uniquely identified current desktops are listed. A disconnected or ambiguou
 
 In All Tools, search 屏幕识别 for text and QR scanning, 色板 for the image palette, 电视电源 for external displays or HDR 快捷指令 for automation. Searching requests no permissions and performs no hardware probes.
 
-**搜索框计算 / Calculator in search**
+**搜索框计算与换算 / Calculator and unit conversion**
+
+在“所有工具”或“快速启动”中输入 `27 英寸转厘米`、`72°F to °C`、`1 GiB in MB` 或 `2560px / 2`。按回车复制结果和单位。支持长度、面积、重量、温度、容量和数据大小。区分位与字节。像素仅做乘除，不猜测实际尺寸。
+
+Enter a conversion in All Tools or Quick Launch, such as `27 in to cm`, `72°F to °C`, `1 GiB in MB` or `2560px / 2`. Press Return to copy the value and unit. Length, area, mass, temperature, volume and data size are supported. Bits and bytes are distinct. Pixels support multiplication and division without assuming a physical size.
 
 在首页或“快速启动”中输入 `(12.5 + 3.5) × 4` 或 `200 × 15%`。按回车或点击“复制结果”复制纯文本。百分号把紧邻的数值除以 100。类似日期的输入保留搜索功能，加前导等号可强制计算。支持全角符号、256 个 Unicode 标量、16 层括号和最多 38 位的十进制数。计算在本机完成，不保留历史。
 
