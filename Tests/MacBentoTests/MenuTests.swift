@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证媒体键、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -130,7 +130,13 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(found("电量提醒"), [.battery])
         XCTAssertEqual(found("顶排 媒体键"), [.shortcuts])
         XCTAssertEqual(found("亮度键"), [.shortcuts])
-        XCTAssertEqual(found("音量"), [.audio])
+        XCTAssertEqual(found("音量"), [.audio, .shortcuts])
+        XCTAssertEqual(found("外屏 音量键"), [.shortcuts])
+        XCTAssertEqual(found("防休眠请求"), [.battery])
+        XCTAssertEqual(found("阻止睡眠"), [.battery])
+        XCTAssertEqual(found("sleep assertions"), [.battery])
+        XCTAssertEqual(found("指定屏幕 录屏"), [.capture])
+        XCTAssertEqual(found("整屏目标"), [.capture])
         XCTAssertEqual(found("声音 均衡器"), [.audio])
         XCTAssertEqual(found("audio eq"), [.audio])
         XCTAssertEqual(found("pip"), [.stream])
@@ -144,6 +150,7 @@ final class MenuTests: XCTestCase {
                         primary: builtIn, current: mode, modes: [mode])
         }
         let groups = ToolGroup.catalog(screens: screens, panel: nil)
+        XCTAssertEqual(groups.compactMap { $0.matching("色彩预设") }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
         XCTAssertEqual(groups.compactMap { $0.matching("合盖") }.flatMap(\.entries).map(\.id), [.screen(1)])
     }
 

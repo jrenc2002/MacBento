@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分媒体键、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,7 +35,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.launcher, "快速启动", "找应用、收藏和打开", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator"),
             ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
-                      "capture screenshot recording 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
+                      "capture screenshot recording full display 指定屏幕 整屏目标 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.imageExport, "图片转换", "批量压缩、缩小与转格式", "photo.stack", .purple,
                       "批量转换 图片压缩 照片 格式 缩放 尺寸 隐私 定位 EXIF PNG JPEG JPG HEIC TIFF resize convert image export"),
             ToolEntry(.textScan, "图片转文字", "识别中英文", "text.viewfinder", .teal,
@@ -59,7 +59,7 @@ struct ToolGroup: Identifiable {
         ]),
         ToolGroup(id: "控制", entries: [
             ToolEntry(.battery, "电池状态", "电量、估时与防休眠", "battery.75percent", .green,
-                      "power battery 电源 健康 充电 低电量 充电提醒 电量提醒 电量通知 充满 阈值 battery alert 热状态 监控 循环次数 保持唤醒 防止睡眠 常亮 清醒 awake caffeine amphetamine"),
+                      "power battery 电源 健康 充电 低电量 充电提醒 电量提醒 电量通知 充满 阈值 battery alert 热状态 监控 循环次数 保持唤醒 防止睡眠 阻止睡眠 防休眠请求 保持亮屏 sleep assertions 常亮 清醒 awake caffeine amphetamine"),
             ToolEntry(.activity, "活动监控", "进程、磁盘读写和网速", "waveform.path.ecg", .mint,
                       "活动监视器 监控器 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,
@@ -67,7 +67,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
                       "network remote tv 电视 遥控"),
             ToolEntry(.shortcuts, "快捷键与启动", "菜单栏、按键和登录项", "command", .blue,
-                      "hotkey shortcuts media keys 键盘 顶排 媒体键 亮度键 静音键 startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化")
+                      "hotkey shortcuts media keys 键盘 顶排 媒体键 亮度键 静音键 音量键 外屏扬声器 DDC/CI 音量与静音 调节目标 volume keys startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化")
         ])
     ]
 
@@ -75,7 +75,7 @@ struct ToolGroup: Identifiable {
         let lid = "内建屏 合盖 铰链 屏盖 开盖 lid hinge"
         var displays = screens.map { screen in
             ToolEntry(.screen(screen.id), screen.name, screen.current.title + " · " + screen.current.rate,
-                      screen.symbol, .blue, "显示器 亮度 灵活缩放 色彩 刷新率 分辨率 诊断 display brightness hdr edid icc hidpi scaling "
+                      screen.symbol, .blue, "显示器 亮度 灵活缩放 色彩预设 调光 color presets 刷新率 分辨率 诊断 display brightness hdr edid icc hidpi scaling "
                       + (screen.builtIn ? lid : "外接屏 HDMI-CEC 电视遥控 输入源"))
         }
         if let panel {
