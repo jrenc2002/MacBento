@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 观察 StreamSession 会话与各路暂停状态，按输出挂载 StreamPresetControls 和滤镜面板。
- * [OUTPUT]: StreamingPanel 选择窗口组。StreamOutputRow 逐路暂停、继续、显示、恢复窗口和停止。
+ * [OUTPUT]: StreamingPanel 选择窗口组。StreamOutputRow 逐路展示播放命令和可用的原屏定位提示。
  * [POS]: 详情页只持有本次来源读取和裁剪预览，离页时取消读取，播放由会话独立维持
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -312,6 +312,11 @@ struct StreamOutputRow: View {
                 Text(route.paused ? "\(destination) · 已暂停" : "\(destination) · \(route.request.fps) 帧/秒")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if session.showsPointerHint(route) {
+                    Label(StreamPointer.hint, systemImage: "cursorarrow")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
             if session.needsRestore(route.id) {

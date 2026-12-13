@@ -597,6 +597,12 @@ Open Virtual Displays → Add and expand 匹配实体屏或自定宽高比 (Matc
 
 Edit a disconnected virtual screen. Under Other Modes, choose 比例倍数 (Ratio multiples). Bounds are percentages of the preferred size. A multiplier of 1 at 1920 × 1080 spaces sizes by 16 × 9 pixels. An 80% to 120% range gives 49 sizes including the preferred one. Up to 64 steps can be requested. Custom modes take priority. Older configurations retain percentage rounding. Reconnect after saving. macOS determines which modes are available. [Ratio and spacing](https://betterdisplay.pro/guide/faq/virtual-streaming/resolution-steps/)
 
+**从画中画定位指针 / Locate the pointer from picture in picture**
+
+在播放独立整屏的画中画上按住 ⌘ 点按，或右键选择“将指针移到原屏此处”。指针会移到原屏对应位置，不会点击。定位会计入裁剪、旋转、镜像和缩放。暂停、鼠标穿透、窗口来源和黑边不支持定位。原屏位置或方向变化后请重新开始串流。[操作参考](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/picture-in-picture/)
+
+In a live picture-in-picture view of an independent display, Command-click or choose 将指针移到原屏此处 from the context menu. This moves the pointer to the corresponding spot without clicking. Mapping accounts for cropping, rotation, flipping and scaling. It excludes paused or click-through views, window sources and black bars. Restart the stream after moving or rotating the source display. [Interaction reference](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/picture-in-picture/)
+
 **画中画暂停 / Pause picture in picture**
 
 在“本地输出”或右键画面选择“暂停”。每路保留一张独立画面。同来源的其他窗口继续播放。最后一路暂停时停止该来源的采集。点“继续”时复核权限、屏幕或窗口身份。失败时保留暂停画面。点“停止”释放窗口与画面。[画中画操作](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/picture-in-picture/)

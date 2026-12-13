@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ScreenCaptureKit 提供候选来源和无音频帧。继续前重读来源，复核屏幕身份、窗口所属进程与录屏权限。
- * [OUTPUT]: StreamSession 独立暂停、继续和停止各路输出。仅播放中的窗口消费共享帧。最后一路暂停即停止采集。
+ * [OUTPUT]: StreamSession 独立暂停、继续和停止各路输出。各输出共享帧与原屏身份，暂停撤销指针定位。
  * [POS]: 来源读取、开始和继续互斥。离页清除候选清单，保留活动窗口、冻结画面、预设编辑与恢复命令。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -106,8 +106,15 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             if !route.isConnected(to: ids) {
                 stop(route.id)
                 message = "屏幕已断开，已停止对应串流。"
-            } else if let id = route.target, let screen = targets.first(where: { $0.streamID == id }) {
-                windows[route.id]?.setFrame(screen.frame, display: true)
+                continue
+            }
+            guard let output = windows[route.id] else { continue }
+            if let source = output.pointerSource, StreamPointerSource.current(source.id) != source {
+                output.pointerSource = nil
+                if route.supportsPointer { message = "原屏已变化。请停止并重新开始串流，再使用指针定位。" }
+            }
+            if let id = route.target, let screen = targets.first(where: { $0.streamID == id }) {
+                output.setFrame(screen.frame, display: true)
             }
         }
         if let target, !ids.contains(target) { self.target = nil }
@@ -302,9 +309,12 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         let request = route.request
         if let previous = routes.outputs(for: request).first(where: { $0.id != route.id }) {
             // 静止桌面不再发新帧。只从仍在播放的窗口复用，不从已暂停的窗口复制旧画面。
+            windows[route.id]?.pointerSource = windows[previous.id]?.pointerSource
             windows[route.id]?.displayFrame(windows[previous.id]?.currentFrame)
             return
         }
+        let pointer = StreamPointerSource.verified(for: request, contentSize: filter.contentRect.size,
+                                                   read: StreamPointerSource.current)
         let config = configuration(filter, for: request)
         let capture = SCStream(filter: filter, configuration: config, delegate: self)
         try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
@@ -324,6 +334,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             try? await capture.stopCapture()
             throw CancellationError()
         }
+        windows[route.id]?.pointerSource = pointer
         if route.paused { windows[route.id]?.displayFrame(pending?.frame) }
     }
 
@@ -339,6 +350,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             message = "无法保留当前帧，请重试或停止串流。"
             return
         }
+        output.pointerSource = nil
         if let request = routes.pause(id) { releaseFeed(request) }
         output.title = routes.entries.first { $0.id == id }?.windowTitle ?? route.title
     }
@@ -416,6 +428,11 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         if let editing { windows[editing]?.place(anchor, on: screen) }
     }
 
+    func showsPointerHint(_ route: StreamRoute) -> Bool {
+        guard route.supportsPointer, let output = windows[route.id] else { return false }
+        return output.pointerSource != nil && !output.options.ignoresMouse
+    }
+
     func needsRestore(_ id: UUID) -> Bool {
         guard let output = windows[id] else { return false }
         return output.options != StreamWindowOptions()
@@ -453,6 +470,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     func stop(_ id: UUID, alreadyClosing: Bool = false) {
         guard let output = windows.removeValue(forKey: id) else { return }
         output.delegate = nil
+        output.pointerSource = nil
         output.displayFrame(nil)
         if !alreadyClosing { output.close() }
         if editing == id { editing = nil }

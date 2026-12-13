@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收 .cube 文本、采集帧、选区、输出尺寸和逐窗口视频滤镜
- * [OUTPUT]: StreamCube 校验色表，StreamImage 提供预设与界面共用的缩放和旋转范围，并按序应用几何、色表和视频滤镜
+ * [OUTPUT]: StreamCube 校验色表，StreamImage 让绘制和指针定位共用选区、朝向与缩放变换。色表与视频滤镜仅作用于绘制
  * [POS]: 串流的纯图像变换层，与采集权限及窗口生命周期无关
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -122,15 +122,22 @@ struct StreamImage {
             .translatedBy(x: -(flipX ? source.maxX : source.minX), y: -(flipY ? source.maxY : source.minY))
     }
 
-    func render(_ input: CIImage, in bounds: CGRect) -> CIImage {
-        let selected = crop.map { input.cropped(to: $0.pixels(in: input.extent)) } ?? input
-        let rotated: CIImage
+    func selection(in input: CIImage) -> CIImage {
+        crop.map { input.cropped(to: $0.pixels(in: input.extent)) } ?? input
+    }
+
+    var orientation: CGImagePropertyOrientation {
         switch rotation {
-        case 90: rotated = selected.oriented(.right)
-        case 180: rotated = selected.oriented(.down)
-        case 270: rotated = selected.oriented(.left)
-        default: rotated = selected
+        case 90: .right
+        case 180: .down
+        case 270: .left
+        default: .up
         }
+    }
+
+    func render(_ input: CIImage, in bounds: CGRect) -> CIImage {
+        let selected = selection(in: input)
+        let rotated = orientation == .up ? selected : selected.oriented(orientation)
         let sampled = scale.pixelAligned ? rotated.samplingNearest() : rotated
         let image = sampled.transformed(by: transform(from: sampled.extent, to: bounds))
         let adjusted: CIImage

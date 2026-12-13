@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 接收 ScreenCaptureKit 最新帧、StreamImage 设置、目标屏幕和会话提供的播放命令。
- * [OUTPUT]: StreamWindow 可暂停时复制一张原图，继续支持裁剪、调色、穿透与窗口恢复。
+ * [INPUT]: 接收 ScreenCaptureKit 最新帧、StreamImage 设置、原屏身份、目标屏幕和会话提供的播放命令。
+ * [OUTPUT]: StreamWindow 暂停时复制原图。整屏画中画接收 ⌘ 点按和右键定位，执行前复核指针落点。
  * [POS]: 暂停不占用共享采集队列的帧。最后一个视图释放时归还 Metal 队列与缓存。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,6 +26,11 @@ final class StreamWindow: NSWindow {
     private let video: StreamCanvas
     let isPictureInPicture: Bool
     var playbackMenuItem: (() -> NSMenuItem?)?
+    var pointerSource: StreamPointerSource? {
+        didSet { video.toolTip = isPictureInPicture && pointerSource != nil ? StreamPointer.hint : nil }
+    }
+    private var commandClick: PointerClick?
+
     var options = StreamWindowOptions() {
         didSet {
             guard options != oldValue else { return }
@@ -109,9 +114,72 @@ final class StreamWindow: NSWindow {
         if event.keyCode == 53 { close() } else { super.keyDown(with: event) }
     }
 
+    // MARK: - ⌘ 点按须在浮窗拖动之前截获。只在松开后定位，拖动不触发。
+
+    private struct PointerClick {
+        let location: CGPoint
+        let windowFrame: CGRect
+        let pointer: StreamPointer
+    }
+
+    private func pointerClick(at location: CGPoint) -> PointerClick? {
+        guard isPictureInPicture, !options.ignoresMouse, !video.inLiveResize,
+              let source = pointerSource, let image = currentFrame,
+              video.renderedSize == video.drawableSize,
+              let pointer = StreamPointer(source: source, at: video.convert(location, from: nil),
+                                          view: video.bounds, flipped: video.isFlipped,
+                                          drawable: video.renderedSize, frame: image, style: style) else { return nil }
+        return PointerClick(location: location, windowFrame: frame, pointer: pointer)
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown:
+            commandClick = nil
+            let keys = event.modifierFlags.intersection([.command, .shift, .option, .control])
+            if keys == .command, let click = pointerClick(at: event.locationInWindow) {
+                commandClick = click
+                return
+            }
+        case .leftMouseDragged where commandClick != nil:
+            commandClick = nil
+            return
+        case .leftMouseUp:
+            if let click = commandClick {
+                commandClick = nil
+                movePointer(click)
+                return
+            }
+        default: break
+        }
+        super.sendEvent(event)
+    }
+
+    private func movePointer(_ click: PointerClick) {
+        guard isVisible, frame == click.windowFrame,
+              click.pointer.move(ifCurrent: pointerClick(at: click.location)?.pointer,
+                                 read: StreamPointerSource.current, warp: CGWarpMouseCursorPosition) else {
+            NSSound.beep()
+            return
+        }
+    }
+
+    @objc private func locateFromMenu(_ sender: NSMenuItem) {
+        if let click = sender.representedObject as? PointerClick { movePointer(click) }
+    }
+
     override func rightMouseDown(with event: NSEvent) {
         let menu = NSMenu()
         menu.autoenablesItems = false
+        if isPictureInPicture, pointerSource != nil {
+            let item = menu.addItem(withTitle: "将指针移到原屏此处", action: #selector(locateFromMenu), keyEquivalent: "")
+            item.target = self
+            item.image = NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: nil)
+            item.toolTip = StreamPointer.hint
+            item.representedObject = pointerClick(at: event.locationInWindow)
+            item.isEnabled = item.representedObject != nil
+            menu.addItem(.separator())
+        }
         if let item = playbackMenuItem?() { menu.addItem(item) }
         menu.addItem(withTitle: "停止串流", action: #selector(close), keyEquivalent: "").target = self
         NSMenu.popUpContextMenu(menu, with: event, for: video)
@@ -166,8 +234,14 @@ private final class StreamRenderer {
 @MainActor
 private final class StreamCanvas: MTKView {
     let renderer: StreamRenderer
-    var frameImage: CIImage? { didSet { needsDisplay = true } }
-    var style: StreamImage { didSet { needsDisplay = true } }
+    private(set) var renderedSize = CGSize.zero
+    var frameImage: CIImage? {
+        didSet {
+            if frameImage?.extent != oldValue?.extent { renderedSize = .zero }
+            needsDisplay = true
+        }
+    }
+    var style: StreamImage { didSet { renderedSize = .zero; needsDisplay = true } }
 
     init?(style: StreamImage) {
         guard let renderer = StreamRenderer.acquire() else { return nil }
@@ -191,5 +265,6 @@ private final class StreamCanvas: MTKView {
                                 bounds: bounds, colorSpace: renderer.colorSpace)
         command.present(drawable)
         command.commit()
+        renderedSize = bounds.size
     }
 }
