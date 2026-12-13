@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式、单位换算和时间戳，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 为侧栏与首页提供统一入口。中英文关键词把工具动作指向所属页面，分辨率收藏与渲染位深指向在线屏幕。ToolsPanel 展示搜索结果或计算卡片。
+ * [OUTPUT]: ToolGroup 为侧栏与首页提供统一入口。中英文关键词把工具动作指向所属页面，分辨率收藏与渲染位深指向在线屏幕。ToolsPanel 展示搜索结果或计算卡片。toolSurface 为共享工具提供可分组合成的系统玻璃。
  * [POS]: 首页只读已有快照。窗口微调、裁剪与进程趋势共用已有工具入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -243,12 +243,8 @@ private struct ToolSurface: ViewModifier {
         } else {
             #if compiler(>=6.2)
             if #available(macOS 26, *) {
-                // 玻璃只作用于背景，标题和图标始终沿用当前窗口的前景色。
-                content.background {
-                    Color.clear.glassEffect(.regular.interactive(), in: shape)
-                        .background(.background.opacity(0.36), in: shape)
-                        .overlay(shape.strokeBorder(.primary.opacity(0.075)))
-                }
+                // 分组玻璃只保留修饰视图的前景。将图标和文字一起交给系统合成。
+                content.glassEffect(.regular.interactive(), in: shape)
             } else {
                 content.background(.regularMaterial, in: shape)
             }

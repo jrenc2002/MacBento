@@ -1,6 +1,7 @@
 # MacBentoTests/
 > L2 | 父级: [Tests](../CLAUDE.md)
 
+- ToolSurfaceTests.swift 只截取本进程的离屏窗口。核对系统合成后首页与截录屏按钮标题的可读性。
 - TilingStepTests.swift 用内存窗口验证三种步长、四向微移、贴边缩放、越界保护、原位复核和连续还原。
 - WindowSnapBindingTests.swift 以合成跨屏手势验证八区映射、关闭、预设替换与删除、拖动期间变更和异常存档保护。
 - WindowSnapTests.swift 用合成指针和窗口核对边角、跨屏、修饰键、误触、拖动取消与原位还原。
