@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 读取首选模式、HiDPI、尺寸单位和整数百分比范围。
- * [OUTPUT]: VirtualSize 按首选模式换算物理尺寸，VirtualScaleRange 提供有界的同比例档位。
+ * [INPUT]: 读取首选模式、HiDPI、尺寸单位和百分比边界。
+ * [OUTPUT]: VirtualSize 按首选模式换算物理尺寸，VirtualScaleRange 按百分比或最简比例倍数生成有界档位。
  * [POS]: 编辑预览与系统连接使用同一份结果。物理尺寸不随附加模式变化。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -43,51 +43,77 @@ enum VirtualSize: Codable, Equatable {
     }
 }
 
-// MARK: - 在迭代前计算数量。升序输入，按分辨率从大到小预览和提交。
+// MARK: - 百分比从起点累加。比例倍数以零为锚点，修改边界时保留重叠区间的档位。
 
 struct VirtualScaleRange: Codable, Equatable {
+    enum Unit: String, Codable { case percent, multiple }
+
     var start: UInt32 = 50
     var end: UInt32 = 150
     var step: UInt32 = 10
+    var unit: Unit?
     static let limit: UInt64 = 64
 
-    var problem: String? {
-        guard start > 0, start <= end, step > 0 else {
-            return "起点和步长须为正整数，终点不能小于起点。"
-        }
-        guard UInt64((end - start) / step) + 1 <= Self.limit else {
-            return "最多生成 \(Self.limit) 档。请增大步长或缩小范围。"
-        }
-        return nil
+    enum Issue: String, Error {
+        case bounds = "起点和步长须为正整数，终点不能小于起点。"
+        case empty = "范围内没有对应的比例倍数。请扩大范围或减小步长。"
+        case count = "最多生成 64 档。请增大步长或缩小范围。"
     }
 
-    var fractions: [(UInt64, UInt64)] {
-        guard problem == nil else { return [] }
-        let count = (end - start) / step
-        return (0...count).reversed().map { index in (UInt64(start + index * step), 100) }
+    func values(for divisor: UInt32) -> Result<[UInt64], Issue> {
+        guard start > 0, start <= end, step > 0, divisor > 0 else { return .failure(.bounds) }
+        let base = UInt64(divisor)
+        let increment = UInt64(step)
+        if unit == .multiple {
+            // ceil(a / b) 写成 (a - 1) / b + 1，两个 32 位因子的乘积不会溢出。
+            let span = 100 * increment
+            let first = (base * UInt64(start) - 1) / span + 1
+            let last = base * UInt64(end) / span
+            guard last >= first else { return .failure(.empty) }
+            guard last - first < Self.limit else { return .failure(.count) }
+            return .success((first...last).reversed().map { $0 * increment })
+        }
+        let count = UInt64((end - start) / step)
+        guard count < Self.limit else { return .failure(.count) }
+        return .success((0...count).reversed().map { index in
+            (base * (UInt64(start) + index * increment) + 50) / 100
+        })
+    }
+
+    func problem(for primary: VirtualMode) -> String? {
+        if case .failure(let issue) = values(for: primary.divisor) { return issue.rawValue }
+        return nil
     }
 }
 
 // MARK: - 用最简宽高比的整数倍保持比例，横屏和竖屏共用同一条计算路径。
 
 extension VirtualMode {
+    var divisor: UInt32 {
+        var a = width
+        var b = height
+        while b != 0 { (a, b) = (b, a % b) }
+        return a
+    }
+
     var scaled: [VirtualMode] { scaled(in: nil) }
 
     func scaled(in range: VirtualScaleRange?) -> [VirtualMode] {
         guard width > 0, height > 0 else { return [] }
-        var steps = width
-        var remainder = height
-        while remainder != 0 {
-            (steps, remainder) = (remainder, steps % remainder)
+        let steps = divisor
+        let multiples: [UInt64]
+        if let range {
+            guard case .success(let values) = range.values(for: steps) else { return [] }
+            multiples = values
+        } else {
+            let fractions: [(UInt64, UInt64)] = [
+                (9, 10), (5, 6), (4, 5), (3, 4), (2, 3), (5, 8), (1, 2), (3, 8), (1, 3), (1, 4)
+            ]
+            multiples = fractions.map { (UInt64(steps) * $0 + $1 / 2) / $1 }
         }
-        let fractions: [(UInt64, UInt64)] = range?.fractions ?? [
-            (9, 10), (5, 6), (4, 5), (3, 4), (2, 3), (5, 8), (1, 2), (3, 8), (1, 3), (1, 4)
-        ]
         var result: [VirtualMode] = []
         var seen: Set<UInt64> = [UInt64(steps)]
-        for (numerator, denominator) in fractions {
-            // 两个因子最多各占 32 位。先扩展为 64 位，再做四舍五入和尺寸换算。
-            let step = (UInt64(steps) * numerator + denominator / 2) / denominator
+        for step in multiples {
             guard seen.insert(step).inserted,
                   let w = UInt32(exactly: UInt64(width / steps) * step),
                   let h = UInt32(exactly: UInt64(height / steps) * step),

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 将模拟桌面、内存配置与模拟连接传给 VirtualStore。
- * [OUTPUT]: 验证首选模式反馈、物理尺寸、模式生成、方向切换、旧配置恢复、实体屏关联与手动覆盖。
+ * [OUTPUT]: 验证首选模式反馈、物理尺寸、百分比档位上限、方向切换、旧配置恢复、实体屏关联与手动覆盖。
  * [POS]: 在无显示器的测试环境中验证配置生命周期，不触发系统屏幕变更。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -230,7 +230,7 @@ final class VirtualTests: XCTestCase {
             XCTAssertNotNil(profile.problem)
             XCTAssertTrue(profile.automaticModes.isEmpty)
         }
-        XCTAssertEqual(VirtualScaleRange(start: 1, end: 64, step: 1).fractions.count, 64)
+        XCTAssertEqual(try? VirtualScaleRange(start: 1, end: 64, step: 1).values(for: 100).get().count, 64)
         let extreme = VirtualScaleRange(start: .max, end: .max, step: .max)
         let huge = VirtualMode(width: .max, height: .max, refreshRate: 60)
         XCTAssertTrue(huge.scaled(in: extreme).isEmpty)

@@ -643,6 +643,12 @@ Type `125% HiDPI` in Overview → Browse Modes to match magnification rounded to
 - Set a virtual display's diagonal in inches or its pixel density. Generate up to 64 percentage steps relative to its preferred mode. On connection the app checks the initial mode and tries to correct it once on the newly created virtual display. macOS may report dimensions at whole-number pixel densities.
 - Adjust video filters per output under Picture in Picture. Disabling filters retains their settings. Resetting them preserves cropping and the 3D LUT.
 
+**虚拟屏档位 / Virtual screen steps**
+
+编辑已断开的虚拟显示器，在“其他模式”里选“比例倍数”。起点和终点是首选尺寸的百分比。以 1920 × 1080 为例，步长设为 1 倍时，每档相差 16 × 9 像素。设置 80% 到 120% 可生成 49 个尺寸，含首选尺寸。范围内最多请求 64 档。自定模式优先。旧配置沿用百分比取整。保存后重新连接，系统决定可用档位。[比例与间隔](https://betterdisplay.pro/guide/faq/virtual-streaming/resolution-steps/)
+
+Edit a disconnected virtual screen. Under Other Modes, choose 比例倍数 (Ratio multiples). Bounds are percentages of the preferred size. A multiplier of 1 at 1920 × 1080 spaces sizes by 16 × 9 pixels. An 80% to 120% range gives 49 sizes including the preferred one. Up to 64 steps can be requested. Custom modes take priority. Older configurations retain percentage rounding. Reconnect after saving. macOS determines which modes are available. [Ratio and spacing](https://betterdisplay.pro/guide/faq/virtual-streaming/resolution-steps/)
+
 **画中画预设 / Picture-in-picture presets**
 
 选择正在播放的输出。填写名称并点“保存当前画面设置”。在其他播放窗口选择并套用预设，可复用裁剪、缩放、对齐、旋转、翻转和视频滤镜。窗口位置、鼠标穿透、基础调色与三维色表保持原样。替换和删除需要确认。最多 32 条，每个名称最多 40 字。预设不记录窗口标题、来源、图像或文件路径。

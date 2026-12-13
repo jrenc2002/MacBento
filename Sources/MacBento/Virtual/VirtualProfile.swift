@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取虚拟屏模式、VirtualSize、VirtualScaleRange 和关联规则。
- * [OUTPUT]: VirtualProfile 校验物理尺寸并合并有效模式。VirtualLink 计算连接条件。
+ * [OUTPUT]: VirtualProfile 按首选比例校验范围和物理尺寸，合并有效模式。VirtualLink 计算连接条件。
  * [POS]: 纯数据层。未关联的配置保留原有启动偏好，不受其他屏幕影响。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -67,7 +67,7 @@ struct VirtualProfile: Identifiable, Codable, Equatable {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "请输入名称。" }
         if let reason = primary.problem(hiDPI: hiDPI) { return reason }
         if physicalSize == nil { return "请检查尺寸或像素密度。物理宽高须在 1 至 65535 毫米之间。" }
-        if includeScaledModes, let reason = scaleRange?.problem { return reason }
+        if includeScaledModes, let reason = scaleRange?.problem(for: primary) { return reason }
         var seen: Set<VirtualMode> = [primary]
         for (index, mode) in customModes.enumerated() {
             if let reason = mode.problem(hiDPI: hiDPI) { return "自定模式 \(index + 1) 的\(reason)" }

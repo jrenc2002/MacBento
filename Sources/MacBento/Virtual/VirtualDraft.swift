@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 以 VirtualProfile 构造可编辑的模式、物理尺寸和百分比文本。
+ * [INPUT]: 以 VirtualProfile 构造可编辑的模式、物理尺寸和两种间隔的文本。
  * [OUTPUT]: VirtualDraft 保留未完成输入，生成预览配置并统一切换方向。
  * [POS]: 供 VirtualEditor 使用。旋转时交换输入原文，不丢弃暂时无效的数字。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -40,7 +40,8 @@ struct VirtualDraft {
     var additions: [VirtualModeDraft]
     private(set) var unit: Unit
     var amount: String
-    var useRange: Bool
+    var spacing: VirtualScaleRange.Unit?
+    var multiple: String
     var start, end, step: String
 
     init(_ profile: VirtualProfile) {
@@ -52,11 +53,12 @@ struct VirtualDraft {
         case .inches(let inches): (unit, amount) = (.inches, String(inches))
         case .pixelsPerInch(let ppi): (unit, amount) = (.ppi, String(ppi))
         }
-        useRange = profile.scaleRange != nil
+        spacing = profile.scaleRange.map { $0.unit ?? .percent }
         let range = profile.scaleRange ?? VirtualScaleRange()
         start = String(range.start)
         end = String(range.end)
-        step = String(range.step)
+        step = spacing == .multiple ? "10" : String(range.step)
+        multiple = spacing == .multiple ? String(range.step) : "2"
     }
 
     var preview: VirtualProfile {
@@ -73,10 +75,12 @@ struct VirtualDraft {
         case .inches: result.size = .inches(value)
         case .ppi: result.size = .pixelsPerInch(value)
         }
-        result.scaleRange = useRange ? VirtualScaleRange(
-            start: UInt32(start) ?? 0, end: UInt32(end) ?? 0, step: UInt32(step) ?? 0
-        ) : nil
-        if !result.includeScaledModes, result.scaleRange?.problem != nil { result.scaleRange = nil }
+        result.scaleRange = spacing.map { unit in
+            VirtualScaleRange(start: UInt32(start) ?? 0, end: UInt32(end) ?? 0,
+                              step: UInt32(unit == .multiple ? multiple : step) ?? 0,
+                              unit: unit == .multiple ? .multiple : nil)
+        }
+        if !result.includeScaledModes, result.scaleRange?.problem(for: result.primary) != nil { result.scaleRange = nil }
         return result
     }
 

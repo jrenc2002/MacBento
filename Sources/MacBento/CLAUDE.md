@@ -23,7 +23,7 @@
 
 - [Color/](Color/CLAUDE.md) 按屏调光、制作 ICC，保存并撤销单屏色彩预设，独立调节系统夜览与原彩显示。色彩收藏支持按位或循环试用，独立窗口确认。按需测量 HDR 余量。内建 XDR 屏可确认后限时试用整屏色表增益。
 
-- [Virtual/](Virtual/CLAUDE.md) 按实体屏在线条件连接虚拟屏，保留手动控制。
+- [Virtual/](Virtual/CLAUDE.md) 按最简比例倍数或百分比生成虚拟屏档位。按实体屏在线条件连接，保留手动控制。
 
 - [Diagnostics/](Diagnostics/CLAUDE.md) 对照两份 EDID，解码音频和色彩。按实体屏型号生成缩放配置。区分草稿和已安装尺寸，分开执行核验、导出与授权写入。
 

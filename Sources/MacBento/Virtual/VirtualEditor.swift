@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 通过 VirtualDraft 编辑显示模式和物理尺寸，读取 VirtualStore 的在线实体屏。
- * [OUTPUT]: VirtualEditor 预览缩放序列并提交显示参数、关联条件和手动连接意图。
+ * [OUTPUT]: VirtualEditor 分别按百分比和最简比例倍数预览缩放序列并提交显示参数、关联条件和手动连接意图。
  * [POS]: 首选模式的方向切换作用于全部模式。附加模式可单独旋转。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -127,11 +127,13 @@ struct VirtualEditor: View {
     }
 
     @ViewBuilder private var scaleControls: some View {
-        Picker("缩放档位", selection: $draft.useRange) {
-            Text("常用").tag(false)
-            Text("自定范围").tag(true)
+        Picker("缩放档位", selection: $draft.spacing) {
+            Text("常用").tag(nil as VirtualScaleRange.Unit?)
+            Text("百分比").tag(VirtualScaleRange.Unit.percent as VirtualScaleRange.Unit?)
+            Text("比例倍数").tag(VirtualScaleRange.Unit.multiple as VirtualScaleRange.Unit?)
         }
-        if draft.useRange {
+        .pickerStyle(.segmented)
+        if let spacing = draft.spacing {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("起点")
@@ -141,9 +143,20 @@ struct VirtualEditor: View {
                     percentInput("终点", $draft.end)
                     Spacer()
                     Text("步长")
-                    percentInput("步长", $draft.step)
+                    if spacing == .multiple {
+                        TextField("倍数", text: $draft.multiple).labelsHidden().frame(width: 64)
+                        Text("倍").foregroundStyle(.secondary)
+                    } else {
+                        percentInput("步长", $draft.step)
+                    }
                 }
-                Text("按首选尺寸的百分比生成，最多 \(VirtualScaleRange.limit) 档。略过重复和超出尺寸范围的模式。")
+                let mode = draft.primary.mode
+                if spacing == .multiple, mode.width > 0, mode.height > 0 {
+                    let unit = mode.divisor
+                    Text("每倍增加 \(mode.width / unit) × \(mode.height / unit) 像素。起点和终点按首选尺寸的百分比计算。")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Text("最多生成 \(VirtualScaleRange.limit) 档。略过重复和超出尺寸范围的模式。")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
