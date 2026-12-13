@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.20.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.21.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -20,6 +20,14 @@ Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reu
 显示器工具以 [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) 为功能对照。MacBento 独立开发，尚未覆盖全部功能。
 
 The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
+
+| 进程详情 / Process details | 画面保护 / Picture protection |
+|---|---|
+| ![示例进程的线程和父子关系 / Sample threads and process family](Packaging/ProcessDetail.png) | ![按屏保护旋转和 HDR / Protect rotation and HDR per display](Packaging/PictureProtection.png) |
+
+| 拖动分屏 / Drag to tile | 单位换算 / Unit conversion |
+|---|---|
+| ![按住 Shift 拖至边角 / Shift-drag to an edge or corner](Packaging/WindowSnap.png) | ![27 英寸换算成厘米 / Convert 27 inches to centimeters](Packaging/UnitConversion.png) |
 
 | 图片取色 / Image palette | 电视电源 / TV power |
 |---|---|
@@ -367,6 +375,8 @@ In Advanced, check the panel’s potential headroom. Above 1×, click 检测 3 �
 The reference at 1× is SDR white. This ratio alone cannot determine luminance in nits. The test leaves backlight settings untouched and reads no desktop content. The passive query `--cli read main edrHeadroom potentialEDRHeadroom` draws no highlight.
 
 **内建 XDR 亮度试用 / Built-in XDR brightness trial**
+
+![模拟界面，未连接 XDR 测试屏 / Sample interface without a physical XDR test panel](Packaging/XDRTrial.png)
 
 在已识别的 Apple 芯片内建 XDR 屏上，打开“高级”，选择 1.05 至 1.50 倍并确认试用。需要开盖、独立桌面、原厂色彩配置、默认调色和 100% 软件亮度。低电量警告、低电量模式或温度过高时停用。
 
