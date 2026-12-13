@@ -1,81 +1,10 @@
 /**
  * [INPUT]: Workspace 按屏幕身份提供完整模式和收藏。ModeInspection 提供渲染位深和标志。ScalingAudit 按需核对已安装尺寸。ModeTrial 负责试用及超时恢复。
- * [OUTPUT]: ModeBrowser 提供原生表格与收藏操作。ModeFilter 合并多种宽高比、刷新率和位深，再与放大率、配置和收藏求交。
+ * [OUTPUT]: ModeBrowser 提供原生表格与收藏操作。ModeSelectors 和 ModeFilter 共用多选条件，ModeSummary 展示选中行。
  * [POS]: 概览页的精确模式入口。筛选和选中行只改变本地状态，用户点试用后才请求切换。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
-
-struct ModeFilter: Equatable {
-    enum Density: String, CaseIterable {
-        case all = "全部", high = "HiDPI", low = "LoDPI"
-    }
-
-    var query = ""
-    var density = Density.all
-    var aspects: Set<String> = []
-    var rates: Set<Int> = []
-    var depths: Set<Int> = []
-    var favoritesOnly = false
-
-    var configured: Set<DisplayMode>?
-
-    func results(in modes: [DisplayMode], favorites: Set<String>, nativeWidth: Int? = nil,
-                 inspections: [DisplayMode: ModeInspection] = [:]) -> [DisplayMode] {
-        if self == ModeFilter() { return modes }
-        let terms = query.isEmpty ? [] : query.lowercased()
-            .replacingOccurrences(of: "％", with: "%")
-            .replacingOccurrences(of: #"(?<=[0-9])\s*[x×*]\s*(?=[0-9])"#, with: "x", options: .regularExpression)
-            .split(whereSeparator: \.isWhitespace)
-        let words = terms.filter { !$0.hasSuffix("%") }
-        var magnification: (percent: Double, precision: Double)?
-        for term in terms where term.hasSuffix("%") {
-            let digits = term.dropLast().replacingOccurrences(of: ",", with: ".")
-            guard magnification == nil, !digits.isEmpty, digits.allSatisfy({ $0.isNumber || $0 == "." }),
-                  let value = Double(digits), value.isFinite, value > 0 else { return [] }
-            let decimals = digits.firstIndex(of: ".").map { digits.distance(from: $0, to: digits.endIndex) - 1 } ?? 0
-            guard decimals <= 1 else { return [] }
-            magnification = (value, decimals == 0 ? 1 : 10)
-        }
-        return modes.filter { mode in
-            if let configured, !configured.contains(mode) { return false }
-            if let request = magnification {
-                guard let nativeWidth, nativeWidth > 0, mode.width > 0 else { return false }
-                let actual = Double(nativeWidth) * 100 / Double(mode.width)
-                guard (actual * request.precision).rounded() == (request.percent * request.precision).rounded()
-                else { return false }
-            }
-            if favoritesOnly && !favorites.contains(mode.id) { return false }
-            if density != .all && (density == .high) != mode.hiDPI { return false }
-            if !rates.isEmpty && !rates.contains(mode.milliHz) { return false }
-            if !aspects.isEmpty && !aspects.contains(Self.ratio(mode)) { return false }
-            if !depths.isEmpty {
-                guard let depth = inspections[mode]?.depth, depths.contains(depth) else { return false }
-            }
-            guard !words.isEmpty else { return true }
-            let dimensions = "\(mode.width)x\(mode.height) \(mode.pixelWidth)x\(mode.pixelHeight)"
-            let rate = mode.rate.replacingOccurrences(of: " ", with: "").lowercased()
-            let fields = [dimensions, rate, Self.ratio(mode), mode.hiDPI ? "hidpi" : "lodpi"]
-            return words.allSatisfy { term in fields.contains { $0.contains(term) } }
-        }
-    }
-
-    static func ratio(_ mode: DisplayMode) -> String {
-        let w = mode.width, h = mode.height
-        guard w > 0, h > 0 else { return "未知" }
-        // 部分缩放模式会舍入一行或一列，例如 1366 × 768 和 1710 × 1068。
-        let landscape = w >= h
-        let long = Double(max(w, h)), short = Double(min(w, h))
-        for (x, y) in [(16, 9), (16, 10), (4, 3), (3, 2), (21, 9), (32, 9)] {
-            if abs(short - long * Double(y) / Double(x)) < 1 {
-                return landscape ? "\(x):\(y)" : "\(y):\(x)"
-            }
-        }
-        var a = w, b = h
-        while b != 0 { (a, b) = (b, a % b) }
-        return "\(w / a):\(h / a)"
-    }
-}
 
 @MainActor
 struct ModeBrowser: View {

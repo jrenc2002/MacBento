@@ -1,6 +1,7 @@
 # Displays/
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
+- ModeFilter.swift 按尺寸、放大率与多选项筛选。精确刷新率只在本次查询内共享格式化文本。无条件时返回原列表。
 - ModeInspection.swift 进入[显示模式](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/display-mode/)时读 [IOKit 标志](https://developer.apple.com/documentation/coregraphics/cgdisplaymode/ioflags)和旧版像素编码。只解释明确的 RGB 格式。同一档位报告冲突时取共有标志，位数不一致则保留未知。
 - DisplayMode.swift 保留逻辑和渲染尺寸。格式化刷新率并合并重复项，缩放步进同时核对两档取整误差，保留宽高比与密度类别。
 - ScaleLimits.swift 按 UUID 保存桌面宽高上下限。只筛选已有档位，保留范围外的当前模式。关闭时保留边界，清空后移除偏好。

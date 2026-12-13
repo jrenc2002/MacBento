@@ -77,6 +77,24 @@ final class ModeInspectionTests: XCTestCase {
         XCTAssertTrue(filter.results(in: modes, favorites: []).isEmpty)
     }
 
+    func testSearchPreservesMatchesAcrossRepeatedAndAutomaticRates() {
+        let compact = mode(1280, 720, 59_940)
+        let wide = mode(1440, 900, 59_940)
+        let flexible = mode(1440, 900, 0)
+        let modes = [wide, flexible, compact]
+        let hz = compact.rate.lowercased().replacingOccurrences(of: " ", with: "")
+        let cases = [
+            (hz, [wide, compact]), ("16:9 " + hz, [compact]), ("自动", [flexible]),
+            ("2560 * 1440  HiDPI", [compact]), ("1280X720", [compact]),
+            ("1440\tx 900 16:10", [wide, flexible]), ("1440x900", [wide, flexible]),
+            ("200％ 16:9", [compact]), ("1920×1080", [])
+        ]
+        for (text, expected) in cases {
+            XCTAssertEqual(ModeFilter(query: text).results(in: modes, favorites: [], nativeWidth: 2560),
+                           expected, text)
+        }
+    }
+
     func testInspectionChecksIdentityBeforeAndAfterReading() {
         let original = mode(1920, 1080, 60_000)
         let panel = DisplayInfo(id: 5, uuid: "same", name: "test", builtIn: false, primary: true,

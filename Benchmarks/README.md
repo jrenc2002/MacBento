@@ -85,6 +85,34 @@ Supply two JSON-capable MacBento builds to time identical structured requests. A
 MACBENTO_APP=dist/0.26.0/MacBento.app MACBENTO_BASELINE=dist/0.25.0/MacBento.app swift Benchmarks/resolution.swift --json
 ```
 
+## 显示模式搜索 / Display mode search
+
+只编入正式筛选器与依赖。以 64 个桌面尺寸、两种密度和五档刷新率生成 640 个模式。预热一次后，按空查询、桌面尺寸、密度、比例与刷新率组合、放大率与密度组合、无匹配的顺序执行 100 轮。每次核对返回模式和顺序。内存只统计测量进程。测量不包含设备枚举、表格绘制和真实按键。
+
+The probe uses 64 sizes, two densities and five refresh rates for 640 modes. After one warm-up it repeats six queries 100 times. They cover empty input, dimensions, density, aspect plus refresh rate, magnification plus density, and a miss. Each query verifies values and order. The probe measures its own footprint and excludes display enumeration, table rendering and keystrokes.
+
+```sh
+tmp=$(mktemp -d)
+a=Sources/MacBento
+swiftc -O -whole-module-optimization -parse-as-library \
+  "$a"/Displays/{DisplayMode,DisplayCatalog,ScalePresentation,ScaleLimits,ModeInspection,ModeFilter}.swift \
+  "$a/Activity/ProcessMeter.swift" Benchmarks/modes.swift -o "$tmp/after"
+git archive 82d7ccc Sources/MacBento/{Activity,Displays,Interface} | tar -xf - -C "$tmp"
+a="$tmp/Sources/MacBento"
+{ echo 'import Foundation'; sed -n '/^struct ModeFilter: /,/^}/p' "$a/Interface/ModeBrowser.swift"; } > "$tmp/filter.swift"
+swiftc -O -whole-module-optimization -parse-as-library \
+  "$a"/Displays/{DisplayMode,DisplayCatalog,ScalePresentation,ScaleLimits}.swift \
+  "$tmp/filter.swift" "$a/Activity/ProcessMeter.swift" Benchmarks/modes.swift -o "$tmp/before"
+for k in before after after before before after; do echo "$k"; "$tmp/$k"; done
+```
+
+2026-12-13 · Apple M4 · macOS 27.0 · 每组 600 次 / 600 queries per run
+
+| 筛选器 / Filter | 三组单次均值 / Mean ms per query | 三组结束时的记账内存 / Final footprint (MiB) |
+|---|---:|---:|
+| 0.26.0 | 0.898 / 0.796 / 0.805 | 3.407 / 3.313 / 3.313 |
+| 0.27.0 | 0.472 / 0.477 / 0.478 | 3.251 / 3.251 / 3.251 |
+
 ## 搜索框解析 / Search field parsing
 
 ```sh
