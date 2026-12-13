@@ -10,6 +10,10 @@
 - README.md 汇集按工具分类的双语界面预览，仅引用同目录示例图。
 - GroupRoutes.png 用三块示例屏幕展示硬件亮度的来源、接收与主屏限制。
 - TimeConversion.png 展示同一时间的本地时间、UTC、Unix 秒和毫秒。
+- GroupDelta.png 展示主屏向工作屏同步硬件亮度变化量。
+- SnapAreas.png 用写作区和关闭上边示范分屏区域配置。
+- TextCodecs.png 展示本机 JSON 格式化与复制前预览。
+- ModeFilters.png 展示刷新率和比例多选，并区分渲染位深与外接屏信号。
 - ProcessLinks.png 使用模拟进程展示父子跳转和逐层返回。
 - VirtualCopy.png 展示虚拟屏副本、独立的连接选项与仅保存入口。
 - StreamSetup.png 展示原屏重开、帧率、尺寸与指针选择。

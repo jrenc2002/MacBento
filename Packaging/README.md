@@ -4,6 +4,14 @@
 
 以下预览使用示例数据。These views use sample data.
 
+| 自定分屏区域 / Snap areas | 文本编解码 / Text codecs |
+|---|---|
+| ![把左边设为写作区 / Map the left edge to a writing layout](SnapAreas.png) | ![在本机排版 JSON / Format JSON locally](TextCodecs.png) |
+
+| 同步变化量 / Relative sync | 模式筛选 / Mode filters |
+|---|---|
+| ![主屏发起硬件亮度同步 / Follow backlight changes from the main screen](GroupDelta.png) | ![多选比例、刷新率和渲染位深 / Filter by multiple ratios, rates and rendering depths](ModeFilters.png) |
+
 | 进程跳转 / Process navigation | 虚拟屏复制 / Duplicate virtual displays |
 |---|---|
 | ![父子进程跳转 / Inspect parent and child processes](ProcessLinks.png) | ![副本默认仅保存 / Save a copy without connecting](VirtualCopy.png) |

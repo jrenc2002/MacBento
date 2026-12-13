@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.26.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.27.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -21,6 +21,14 @@ Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reu
 
 The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
 
+| 自定分屏区域 / Snap areas | 文本编解码 / Text codecs |
+|---|---|
+| ![把左边设为写作区 / Map the left edge to a writing layout](Packaging/SnapAreas.png) | ![在本机排版 JSON / Format JSON locally](Packaging/TextCodecs.png) |
+
+| 同步变化量 / Relative sync | 模式筛选 / Mode filters |
+|---|---|
+| ![主屏发起硬件亮度同步 / Follow backlight changes from the main screen](Packaging/GroupDelta.png) | ![多选比例、刷新率和渲染位深 / Filter by multiple ratios, rates and rendering depths](Packaging/ModeFilters.png) |
+
 | 进程跳转 / Process navigation | 虚拟屏复制 / Duplicate virtual displays |
 |---|---|
 | ![父子进程跳转 / Inspect parent and child processes](Packaging/ProcessLinks.png) | ![副本默认仅保存 / Save a copy without connecting](Packaging/VirtualCopy.png) |
@@ -28,22 +36,6 @@ The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterD
 | 画中画方案 / Picture-in-picture setups | 屏盖选项 / Lid options |
 |---|---|
 | ![重开原屏 / Reopen on the original screen](Packaging/StreamSetup.png) | ![模拟合盖开启且未勾选睡眠 / Simulated lid closure with sleep unchecked](Packaging/LidOptions.png) |
-
-| 屏幕检测 / Monitor test | 录屏画质 / Recording quality |
-|---|---|
-| ![检测几何、坏点和灰阶 / Check geometry, pixels and gray levels](Packaging/DisplayPatterns.png) | ![单次录制选项 / Per-recording options](Packaging/RecordingQuality.png) |
-
-| 分项同步 / Per-control sync | 时间戳换算 / Timestamp conversion |
-|---|---|
-| ![选择来源和接收屏幕 / Select sources and receivers](Packaging/GroupRoutes.png) | ![本地时间、UTC 和 Unix 时间戳 / Local time, UTC and Unix timestamps](Packaging/TimeConversion.png) |
-
-| 截图标注 / Screenshot markup | 电池趋势 / Battery trends |
-|---|---|
-| ![标记缩放档位 / Highlight a scaling step](Packaging/Annotation.png) | ![电量与电池端估算功率 / Charge and estimated battery power](Packaging/BatteryTrend.png) |
-
-| 匹配比例 / Match aspect ratio | 画中画暂停 / Pause an output |
-|---|---|
-| ![选择比例和长边 / Choose a ratio and long edge](Packaging/VirtualMatch.png) | ![同一来源独立播放和暂停 / Independent playback for a shared source](Packaging/StreamPause.png) |
 
 [查看全部原生界面 / Browse the gallery](Packaging/README.md)
 
