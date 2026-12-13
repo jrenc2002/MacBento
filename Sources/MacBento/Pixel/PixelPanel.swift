@@ -1,13 +1,13 @@
 /**
- * [INPUT]: 用户主动提交文本、点击取色或选中最近颜色。NSColorSampler 返回颜色或取消。
- * [OUTPUT]: PixelPanel 显示 sRGB 色块与三种可复制文本。展开后对照前景和背景的文字对比度。
- * [POS]: Pixel 的系统边界。三个入口共用选色逻辑。PixelPalette 保留会话记录，PixelContrast 只在本页生效。
+ * [INPUT]: 用户主动提交文本或选中最近颜色。NSColorSampler 和 ImagePaletteSection 分别提供屏幕与图片颜色。
+ * [OUTPUT]: PixelPanel 与图片取色共用八位 sRGB 色块。提供三种可复制文本与前景和背景的文字对比度。
+ * [POS]: Pixel 的系统边界。四个入口共用选色逻辑。只有 PixelPalette 保留最近颜色，离页清空图片。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 import SwiftUI
 
-private extension PixelColor {
+extension PixelColor {
     var paint: Color {
         Color(.sRGB, red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
     }
@@ -16,6 +16,7 @@ private extension PixelColor {
 @MainActor
 struct PixelPanel: View {
     @ObservedObject private var palette = PixelPalette.shared
+    @StateObject private var image = ImagePaletteSession()
     @State private var checking = false
     @State private var contrast = PixelContrast(recent: PixelPalette.shared.colors)
     @State private var input = ""
@@ -50,6 +51,7 @@ struct PixelPanel: View {
                     Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
             }
+            ImagePaletteSection(session: image, select: select)
             Section {
                 DisclosureGroup("文字对比度 · WCAG 2.2", isExpanded: $checking) {
                     if checking { contrastCheck }
@@ -105,6 +107,7 @@ struct PixelPanel: View {
             }
         }
         .formStyle(.grouped)
+        .onDisappear { image.clear() }
     }
 
     private func swatch(_ color: PixelColor) -> some View {
@@ -114,7 +117,7 @@ struct PixelPanel: View {
             .accessibilityHidden(true)
     }
 
-    // MARK: - 两个位置共享取色、手填和最近颜色。交换只改变预览，不改动取色记录。
+    // MARK: - 两个位置共享屏幕与图片取色、手填和最近颜色。交换只改变预览，不改动取色记录。
     private var contrastCheck: some View {
         let ratio = contrast.ratio
         let displayed = (ratio * 100).rounded(.down) / 100

@@ -164,6 +164,10 @@ Hidden battery and volume controls make no device requests. Hardware and enabled
 
 Click 框选屏幕… in Text Recognition or QR Code reading. Allow Screen Recording on first use. Drag on one screen and release to scan, or press Esc to cancel. The single frame stays in memory and leaves the clipboard untouched. Finish any active capture or recording first.
 
+在“屏幕取色”选择本地图片。点击预览固定 9 × 9 放大网格。点击邻格可继续逐像素取色。下方最多显示五种主色。取色使用首帧 sRGB 预览，长边不超过 2048 像素，总计不超过 200 万像素。忽略全透明像素。半透明颜色显示近似原色与不透明度。移除图片或离页时释放预览。
+
+In Color Picker, select a local image. Click the preview to anchor a 9 × 9 magnifier and select neighboring pixels. The palette offers up to five dominant colors. Sampling uses the first-frame sRGB preview, limited to 2048 pixels per side and two million pixels total. Transparent pixels are skipped. Partially transparent pixels show approximate RGB and opacity. Removing the image or leaving the page releases the preview.
+
 在“屏幕取色”展开“文字对比度”。选择前景或背景，手填颜色、点击取色或选用最近颜色。交换两色可预览不同组合。普通和大文本的 AA、AAA 判定使用未经舍入的原始比值。仅比较不透明的 sRGB 色值。
 
 Expand 文字对比度 (Text Contrast) in the color picker. Choose foreground or background, then type, sample or reuse a color. Swap the pair to preview both combinations. The [WCAG 2.2 check](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) compares opaque sRGB colors and uses the unrounded ratio for AA and AAA at both text sizes.
