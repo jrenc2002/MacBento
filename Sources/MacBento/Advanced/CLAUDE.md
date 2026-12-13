@@ -10,7 +10,7 @@
 - AdvancedProtection.swift 与模式保护共用按屏记录。[画面保护](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/configuration-protection/)先恢复旋转，再恢复 HDR。确认后只恢复刚撤下的项目。能力缺失时仍可停用。
 - DisplayTrial.swift 协调自动化、画面保护、XDR、传输色彩与手动试用互斥。按类型占用和释放，沿用恢复通知。自动试用前撤下单项，原编号或 UUID 失效时停止还原。复用显示器睡眠请求。核实手动重连和试用结果。仅自动恢复本次运行断开的显示器。
 - AdvancedPanel.swift 用原生表单呈现能力和错误。传输色彩与候选格式复用同一轮信号读数。分别接入画面保护、模拟合盖与按屏防休眠。仅为理论余量高于标准白色的屏幕显示 EDRProbe。已识别的独立内建 XDR 屏另有色表试用。摄像头区域开关复用模式试用。离线后保留独立确认窗。
-- CameraArea.swift 核对原生尺寸、摄像头两侧区域及安全模式。只接受同宽、同密度、同刷新率的唯一配对。
+- CameraArea.swift 为虚拟屏提供已知面板在摄像头下方的像素高度。核对实体屏原生尺寸、摄像头两侧区域及安全模式。只接受同宽、同密度、同刷新率的唯一配对。
 - DisplaySignal.swift 从系统指定的 IOKit 路径读取当前时序。过滤虚拟与不安全的颜色组合。可辨识项另供传输色彩复核。
 - SignalMode.swift 按索引读取 SkyLight 选中行。归一两种范围及采样编号。只允许同一传输曲线下可还原的交集，读回两次再允许保留。
 - SignalTarget.swift 仅在 macOS 27 的 Apple 芯片上解析四项接口。复用直连驱动与独立桌面核验。应用级配置提交前重查时序、原值和候选。

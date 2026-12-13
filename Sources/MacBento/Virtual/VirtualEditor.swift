@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 通过 VirtualDraft 编辑显示模式和物理尺寸，读取 VirtualStore 的在线实体屏。
+ * [INPUT]: 通过 VirtualDraft 编辑显示模式和物理尺寸，读取 VirtualStore 的在线实体屏与 Workspace 的原生比例。
  * [OUTPUT]: VirtualEditor 分别按百分比和最简比例倍数预览缩放序列并提交显示参数、关联条件和手动连接意图。
  * [POS]: 首选模式的方向切换作用于全部模式。附加模式可单独旋转。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,7 +8,10 @@ import SwiftUI
 
 struct VirtualEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var workspace: Workspace
+    @ObservedObject private var store = VirtualStore.shared
     @State private var draft: VirtualDraft
+    @State private var matching = false
     private let creating: Bool
     private let save: (VirtualProfile, Bool) -> Void
 
@@ -35,6 +38,15 @@ struct VirtualEditor: View {
             Form {
                 Section(creating ? "添加虚拟显示器" : "编辑虚拟显示器") {
                     TextField("名称", text: $draft.profile.name)
+                    if creating {
+                        DisclosureGroup("匹配实体屏或自定宽高比", isExpanded: $matching) {
+                            if matching {
+                                VirtualMatchControls(draft: $draft, choices: VirtualMatch.options(
+                                    workspace.screens, physical: store.physicalScreens
+                                ))
+                            }
+                        }
+                    }
                     modeRow("首选模式", $draft.primary, primary: true)
                     Toggle("高分辨率缩放（HiDPI）", isOn: $draft.profile.hiDPI)
                     sizeControls(value)

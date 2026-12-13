@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 的摄像头两侧区域、CoreGraphics 的安全模式与原生标志，以及 DisplayInfo 快照。
- * [OUTPUT]: CameraArea 提供同宽、同刷新率、同像素密度的完整高度与摄像头下方模式。
+ * [OUTPUT]: CameraArea 给虚拟屏提供已知面板的下方高度。实体屏要求同宽、同刷新率、同像素密度的完整高度与摄像头下方模式。
  * [POS]: Advanced 的只读模式匹配。写入与超时恢复复用 Displays 的 ModeTrial。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,9 +14,14 @@ struct CameraArea: Equatable {
     // 只接受苹果已公布的内建屏原生尺寸，不能通过某个缩放选项推断硬件。
     private static let panelHeights = [2560: 1664, 2880: 1864, 3024: 1964, 3456: 2234]
 
+    static func belowCameraHeight(width: Int, height: Int) -> Int? {
+        guard panelHeights[width] == height else { return nil }
+        return width * 10 / 16
+    }
+
     init?(display: DisplayInfo, native: DisplayMode, safeModes: [DisplayMode], cameraAreasVisible: Bool) {
         let current = display.current
-        guard display.builtIn, Self.panelHeights[native.pixelWidth] == native.pixelHeight,
+        guard display.builtIn, Self.belowCameraHeight(width: native.pixelWidth, height: native.pixelHeight) != nil,
               current.width > 0, current.height > 0,
               current.pixelWidth == current.width || current.pixelWidth == current.width * 2 else { return nil }
         let density = current.pixelWidth / current.width

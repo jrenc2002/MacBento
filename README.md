@@ -643,6 +643,12 @@ Type `125% HiDPI` in Overview → Browse Modes to match magnification rounded to
 - Set a virtual display's diagonal in inches or its pixel density. Generate up to 64 percentage steps relative to its preferred mode. On connection the app checks the initial mode and tries to correct it once on the newly created virtual display. macOS may report dimensions at whole-number pixel densities.
 - Adjust video filters per output under Picture in Picture. Disabling filters retains their settings. Resetting them preserves cropping and the 3D LUT.
 
+**创建虚拟屏 / Create a virtual screen**
+
+打开“虚拟显示器 → 添加 → 匹配实体屏或自定宽高比”。选择原生尺寸明确的实体屏。部分 MacBook 可单独选摄像头下方的 16∶10 区域。也可输入比例和期望长边，例如 16∶9 和 1920 会得到 1920 × 1080。套用只改草稿。勾选关联并保存规则后，目标屏在线时会自动连接。[匹配与关联](https://betterdisplay.pro/guide/interface-reference/settings/displays/overview/create-virtual-screen/)
+
+Open Virtual Displays → Add and expand 匹配实体屏或自定宽高比 (Match display or custom ratio). Choose a physical display with a verified native size. Supported MacBooks also offer the 16∶10 area below the camera. Or enter a ratio and desired long edge. For example, 16∶9 and 1920 give 1920 × 1080. Applying changes the draft only. Opt into linking and save the rule to connect automatically when that display is online. [Matching and association](https://betterdisplay.pro/guide/interface-reference/settings/displays/overview/create-virtual-screen/)
+
 **虚拟屏档位 / Virtual screen steps**
 
 编辑已断开的虚拟显示器，在“其他模式”里选“比例倍数”。起点和终点是首选尺寸的百分比。以 1920 × 1080 为例，步长设为 1 倍时，每档相差 16 × 9 像素。设置 80% 到 120% 可生成 49 个尺寸，含首选尺寸。范围内最多请求 64 档。自定模式优先。旧配置沿用百分比取整。保存后重新连接，系统决定可用档位。[比例与间隔](https://betterdisplay.pro/guide/faq/virtual-streaming/resolution-steps/)

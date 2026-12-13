@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取首选模式、HiDPI、尺寸单位和百分比边界。
- * [OUTPUT]: VirtualSize 按首选模式换算物理尺寸，VirtualScaleRange 按百分比或最简比例倍数生成有界档位。
+ * [OUTPUT]: VirtualMode 提供共用比例约分，VirtualSize 按首选模式换算物理尺寸，VirtualScaleRange 按百分比或最简比例倍数生成有界档位。
  * [POS]: 编辑预览与系统连接使用同一份结果。物理尺寸不随附加模式变化。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -89,7 +89,9 @@ struct VirtualScaleRange: Codable, Equatable {
 // MARK: - 用最简宽高比的整数倍保持比例，横屏和竖屏共用同一条计算路径。
 
 extension VirtualMode {
-    var divisor: UInt32 {
+    var divisor: UInt32 { Self.divisor(width, height) }
+
+    static func divisor(_ width: UInt32, _ height: UInt32) -> UInt32 {
         var a = width
         var b = height
         while b != 0 { (a, b) = (b, a % b) }
