@@ -1,18 +1,31 @@
 /**
  * [INPUT]: Darwin 提供进程编号、短名称和资源计数。后台采样器决定何时读取。
- * [OUTPUT]: ProcessMeter.sample 返回可读进程的名称、CPU 百分比、记账内存和磁盘每秒读写字节数。
- * [POS]: Activity 的只读进程边界。每轮每个编号只读一次，共用 CPU 与磁盘基线，批量退出后缩小计数表，不读取路径或文件内容。
+ * [OUTPUT]: ProcessMeter.sample 返回可读进程的启动时刻、名称、CPU 百分比、记账内存和磁盘每秒读写字节数。
+ * [POS]: Activity 的只读进程边界。排行每轮每个编号只读一次，详情可按需复核启动时刻，共用 CPU 与磁盘基线，批量退出后缩小计数表，不读取路径或文件内容。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Darwin
 
 struct ProcessReading: Identifiable, Sendable {
-    let id: Int32
+    // 编号放入可选百分比后的对齐空隙。增加启动时刻后，数组每行仍占相同字节数。
     let name: String
     let cpu: Double?
+    let id: Int32
     let footprint: UInt64
+    let started: UInt64
     var readPerSecond: Double?
     var writtenPerSecond: Double?
+
+    init(id: Int32, name: String, cpu: Double?, footprint: UInt64, readPerSecond: Double? = nil,
+         writtenPerSecond: Double? = nil, started: UInt64 = 0) {
+        self.id = id
+        self.name = name
+        self.cpu = cpu
+        self.footprint = footprint
+        self.readPerSecond = readPerSecond
+        self.writtenPerSecond = writtenPerSecond
+        self.started = started
+    }
 }
 
 struct ProcessMeter {
@@ -54,6 +67,16 @@ struct ProcessMeter {
         return Double(base.numer) / Double(base.denom) / 1e9
     }()
 
+    static func usage(_ pid: pid_t) -> rusage_info_v2? {
+        var usage = rusage_info_v2()
+        let status = withUnsafeMutablePointer(to: &usage) {
+            proc_pid_rusage(pid, RUSAGE_INFO_V2,
+                            UnsafeMutableRawPointer($0).assumingMemoryBound(to: rusage_info_t?.self))
+        }
+        guard status == 0, usage.ri_proc_exit_abstime == 0 else { return nil }
+        return usage
+    }
+
     mutating func sample() -> [ProcessReading] {
         let estimate = proc_listallpids(nil, 0)
         guard estimate > 0 else {
@@ -65,12 +88,7 @@ struct ProcessMeter {
         let count = ids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
         var buffer = [UInt8](repeating: 0, count: 2 * Int(MAXCOMLEN) + 1)
         return sample(ids.prefix(max(0, Int(count)))) { pid in
-            var usage = rusage_info_v2()
-            let status = withUnsafeMutablePointer(to: &usage) {
-                proc_pid_rusage(pid, RUSAGE_INFO_V2,
-                                UnsafeMutableRawPointer($0).assumingMemoryBound(to: rusage_info_t?.self))
-            }
-            guard status == 0, usage.ri_proc_exit_abstime == 0 else { return nil }
+            guard let usage = Self.usage(pid) else { return nil }
             let counters = Counters(started: usage.ri_proc_start_abstime, sampled: mach_absolute_time(),
                                     user: usage.ri_user_time, system: usage.ri_system_time,
                                     readBytes: usage.ri_diskio_bytesread, writtenBytes: usage.ri_diskio_byteswritten)
@@ -103,7 +121,7 @@ struct ProcessMeter {
             let old = previous.updateValue(counters, forKey: id)
             let disk = counters.diskRates(since: old, secondsPerTick: secondsPerTick)
             rows.append(ProcessReading(id: id, name: name, cpu: counters.percent(since: old), footprint: footprint,
-                                       readPerSecond: disk.read, writtenPerSecond: disk.written))
+                                       readPerSecond: disk.read, writtenPerSecond: disk.written, started: counters.started))
         }
         return rows
     }

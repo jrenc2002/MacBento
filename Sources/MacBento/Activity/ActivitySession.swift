@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 窗口可见性与刷新间隔决定读数时机。后台采样器串行读取整机和进程计数。
- * [OUTPUT]: ActivitySession 发布当次快照和有限的整机趋势。ActivityFrame 按 CPU、内存或磁盘读写排序。
+ * [OUTPUT]: ActivitySession 发布当次快照和有限的整机趋势。ActivityFrame 标记每轮采样时刻，按 CPU、内存或磁盘读写排序。
  * [POS]: 活动监控页独占的会话。应用启动、菜单和工具搜索均不创建采样器。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,7 @@ import Foundation
 struct ActivityFrame: Sendable {
     let system: SystemReading
     let processes: [ProcessReading]
+    let sampledAt = ContinuousClock.now
 
     enum Order: String, CaseIterable {
         case cpu = "CPU", memory = "内存", read = "读出", write = "写入"

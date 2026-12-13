@@ -1,6 +1,6 @@
 /**
- * [INPUT]: WindowVisibility 报告可见性。ActivitySession 在页面内提供资源读数和有限历史。
- * [OUTPUT]: ActivityPanel 显示整机概览与暂停开关。ActivityProcessTable 按 CPU、内存或磁盘读写速率排列进程。
+ * [INPUT]: WindowVisibility 报告可见性。ActivitySession 提供快照和有限历史。ProcessIdentity 将详情锁定到同一进程。
+ * [OUTPUT]: ActivityPanel 显示整机概览与暂停开关。ActivityProcessTable 按 CPU、内存或磁盘读写排序。点按进程进入详情，返回后保留筛选。
  * [POS]: 活动监控的唯一入口。离开详情页即停止采样并丢弃读数。进程行按需绘制，不加载图标。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,7 +30,7 @@ struct ActivityPanel: View {
             if let frame = session.frame {
                 ActivitySummary(system: frame.system, cpu: session.cpuHistory, memory: session.memoryHistory)
                     .padding(.horizontal, 20)
-                ActivityProcessTable(frame: frame, order: $order, query: $query)
+                ActivityProcessTable(frame: frame, order: $order, query: $query, paused: session.paused)
             } else {
                 Spacer()
                 if session.paused { Text("已暂停采样").foregroundStyle(.secondary) }
@@ -48,10 +48,28 @@ struct ActivityProcessTable: View {
     let frame: ActivityFrame
     @Binding var order: ActivityFrame.Order
     @Binding var query: String
+    var paused = false
+    @State private var selected: ProcessIdentity?
 
     var body: some View {
+        if let selected {
+            if let row = selected.resolve(in: frame.processes) {
+                ActivityDetailPage(row: row, frame: frame, paused: paused) { self.selected = nil }
+            } else {
+                ContentUnavailableView {
+                    Label("进程已退出或无法读取", systemImage: "questionmark.circle")
+                } actions: {
+                    Button("返回进程列表") { self.selected = nil }
+                }
+            }
+        } else {
+            listing
+        }
+    }
+
+    private var listing: some View {
         let rows = frame.ranked(by: order, query: query)
-        VStack(spacing: 10) {
+        return VStack(spacing: 10) {
             HStack(spacing: 8) {
                 Text("进程").font(.headline)
                 Text("\(rows.count)").monospacedDigit().foregroundStyle(.secondary)
@@ -68,8 +86,14 @@ struct ActivityProcessTable: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
-                        ProcessLine(row: row).frame(height: 42)
-                            .overlay(alignment: .bottom) { Divider().opacity(0.5) }
+                        Button {
+                            selected = ProcessIdentity(row)
+                        } label: {
+                            ProcessLine(row: row).frame(height: 42).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("查看线程、运行时长和父子进程")
+                        .overlay(alignment: .bottom) { Divider().opacity(0.5) }
                     }
                     if rows.isEmpty {
                         Text(query.isEmpty ? "没有可读进程" : "没有匹配的进程")
@@ -78,7 +102,7 @@ struct ActivityProcessTable: View {
                 }
             }
             .id(order.rawValue + query)
-            Text("进程 CPU 以一个核心为 100%。整机内存为估算值。首轮速率和缺测显示为横线。\n磁盘读写按内核记入各进程的字节数计算，未按磁盘卷拆分。")
+            Text("点击进程查看详情。进程 CPU 以一个核心为 100%。整机内存为估算值。首轮速率和缺测显示为横线。\n磁盘读写按内核记入各进程的字节数计算，未按磁盘卷拆分。")
                 .font(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         }
@@ -94,7 +118,11 @@ private struct ProcessLine: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let row {
                     Text(row.name).font(.body).truncationMode(.middle).help(row.name)
-                    Text("PID \(String(row.id))").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        Text("PID \(String(row.id))")
+                        Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("名称与编号")
                 }

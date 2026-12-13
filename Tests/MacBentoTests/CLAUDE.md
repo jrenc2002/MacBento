@@ -21,6 +21,7 @@
 - InputPresetTests.swift 验证十进制和十六进制编号、手动与声明列表、分组和隐藏、按屏保存、冲突及过期确认。
 - PowerTests.swift 验证内建电池筛选、容量换算、充放电估时与缺测显示。
 - DiskActivityTests.swift 用合成计数验证每进程只读一次、时基换算、编号复用、溢出与缺测排序、暂停恢复和隐藏清空。
+- ActivityDetailTests.swift 核对单行内存步长、详情按需读取、启动时刻、缺测和子进程上限。
 - ProcessMeterTests.swift 验证多核百分比、进程编号复用、重复编号读取失败、批量退出后的容量与存活进程的连续读数。
 - SystemMeterTests.swift 验证 CPU 回绕、内存页口径、多网卡速率、接口筛选和重置。
 - ActivitySessionTests.swift 用内存采样器验证按需启动、暂停、隐藏释放、历史长度与进程排序。
