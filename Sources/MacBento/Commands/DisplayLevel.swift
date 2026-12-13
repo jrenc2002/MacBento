@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 接收命令行 min、max、value 和 offset，以及硬件通道的归一化读数。
  * [OUTPUT]: DisplayLevel 转换脚本量程和设备比例，区分绝对值、增量与查询边界。
- * [POS]: 单屏连续控制共用此规则。离散设置和 MCP 的百分数格式不受影响。
+ * [POS]: 单屏连续控制共用此规则。角度只允许使用偏移标记，不能改量程。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -24,6 +24,7 @@ struct DisplayLevel: Equatable {
     private var maximum: Double { upper.bound ?? 1 }
     private var span: Double { maximum - minimum }
     var valid: Bool { span.isFinite && span > 0 }
+    var allowsAngle: Bool { lower == .omitted && upper == .omitted && !includeValue }
     var isDefault: Bool { self == Self() }
 
     mutating func accept(_ key: String, value: String?, writing: Bool) -> Bool {

@@ -257,6 +257,16 @@ Select exactly one active desktop. Resolution uses logical dimensions. Set any o
 
 The command requires a unique exact match. It returns `{"confirmed":true}` only after the system reports the requested mode. A mismatch triggers an identity check, a rollback attempt if needed and a second read. A replacement display receives no further writes. The CLI has no timed confirmation dialog. Readback verifies the system report and cannot verify the visible image.
 
+## HDR 与旋转 / HDR and rotation
+
+`set -UUID=… -hdr=on` 或 `-hdr=off` 仅用于支持开关 HDR 的显示器。`set -UUID=… -rotation=90` 可选择 0、90、180 或 270 度。加上 `-offset` 可增加或减少 90、180 或 270 度。角度不接受 `-min` 或 `-max`。一次只改一项，目标须清醒且不在镜像组。
+
+Use `set -UUID=… -hdr=on` or `-hdr=off` on a display with a writable HDR switch. Set 0, 90, 180 or 270 degrees with `set -UUID=… -rotation=90`. Add `-offset` to apply a positive or negative 90, 180 or 270 degree turn. Angles reject `-min` and `-max`. Change one setting at a time on an awake, unmirrored display.
+
+切换立即生效。已是目标值时只复核读数。实际写入后连续两次读到目标值才返回 `{"confirmed":true}`。超时或取消时，仅在身份和读数仍可确认且没有其他改值时尝试恢复原值。换屏或读数冲突时停止。请在系统设置中核实画面。
+
+Changes take effect immediately. A matching value needs no write. After a write, two consecutive matches are required for `{"confirmed":true}`. A timeout or cancellation triggers a restoration attempt only when the original screen and a known value can be verified. Screen replacement or a conflicting reading stops further writes. Check the picture in System Settings.
+
 ## 硬件写入 / Hardware writes
 
 写入前须选中唯一屏幕。一次只写一个值。

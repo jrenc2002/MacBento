@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式的属性。另行分派缩放、合盖、色彩与 MCP。
- * [OUTPUT]: 帮助区分系统名称和产品名。主屏模式查询共用一份快照。导出保留原始 XML。错误只送到标准错误。
+ * [OUTPUT]: 帮助列出 HDR、角度和读回规则。区分系统名称和产品名。主屏模式查询共用一份快照。导出保留原始 XML。错误只送到标准错误。
  * [POS]: 无窗口入口。带额外条件的主屏请求仍交给桌面枚举。MCP 只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -116,6 +116,7 @@ enum DisplayCommand {
       get [TARGET] -osEDID | -i2cEDID | -EDIDReport | -ddc -vcp=0x10
       get -identifiers                            设备身份，含离线内建屏 / Identities including an offline panel
       get -displayWithMouse -name -connected
+      set TARGET -hdr=on|off | -rotation=0|90|180|270 | -offset -rotation=-90
       set TARGET -brightness=0.8 | -volume=25% | -mute=on
       TARGET = -displayWithMainStatus | -displayID=ID | -UUID=UUID | -name=NAME
              | -nameLike=TEXT | -displayWithMouse | -vendor=ID | -model=ID | -serial=ID
@@ -132,8 +133,8 @@ enum DisplayCommand {
     Use a decimal DDC input code. Changing inputs can interrupt the picture.
     显示模式可单独或组合设置。未指定项保持当前值。只接受固定刷新率。
     Combine mode options or set one. Omitted values stay unchanged. Fixed rates only.
-    显示模式写入后自动核对。硬件指令请重新读取确认。
-    Mode changes check readback. Verify hardware controls with a separate read.
+    模式、HDR 和旋转写入后自动核对。其他硬件指令请重新读取确认。
+    Modes, HDR and rotation check readback. Read other hardware controls separately.
     """
 
     static func readMainMode(_ metrics: [DisplayProperty.ModeMetric], current: () -> DisplayMode?) throws -> String {

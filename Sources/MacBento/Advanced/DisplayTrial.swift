@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 AdvancedDisplayAPI 的实时读写、AppKit 的屏幕变化通知和独立确认窗。
- * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。手动控制与合盖共用同一条睡眠请求。
+ * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。自动化切换与手动试用互斥。手动控制与合盖共用同一条睡眠请求。
  * [POS]: Advanced 的事务协调者。仅记住本应用断开的设备。外部已断开的内建屏只响应手动重连。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,17 @@ final class DisplayTrial: ObservableObject {
         center.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.checkRemainingDisplays() }.store(in: &observers)
+    }
+
+    func automate(_ change: DisplayAdjustment, on screen: DisplayInfo) async throws -> AdvancedSetting {
+        guard !busy, ColorController.current?.trialID == nil,
+              (NSApp?.delegate as? DisplayDelegate)?.hasDisplayPreview != true else { throw DisplayAdjustment.Issue.busy }
+        guard ModeRecovery.canApply(screen, among: DisplayCatalog.screens(includeModes: false)) else {
+            throw DisplayAdjustment.Issue.changed
+        }
+        busy = true
+        defer { busy = false }
+        return try await AdjustmentIO.system(screen).apply(change, state: API.snapshot(screen.id))
     }
 
     func begin(_ value: AdvancedSetting, for id: CGDirectDisplayID) {

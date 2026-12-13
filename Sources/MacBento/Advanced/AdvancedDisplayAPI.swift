@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 DisplayCatalog 身份和 LidReading 盖子位置。通过 CoreGraphics、CoreDisplay、MonitorPanel 和 SkyLight 查询及配置。
- * [OUTPUT]: 提供虚拟设备判定、内屏产品名、系统 EDID、设备路径、按编号定位桌面、能力快照、配置读写和内建屏恢复。
+ * [OUTPUT]: 提供虚拟设备判定、内屏产品名、系统 EDID、设备路径、按编号定位桌面、能力快照、配置读写和内建屏恢复。自动化写入须匹配原编号与 UUID。
  * [POS]: Advanced 的系统边界。DisplayTrial 只保留设备身份与设置值，不持有易过期的系统对象。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -259,6 +259,16 @@ enum AdvancedDisplayAPI {
         case .hdr: return readHDR(id).map(AdvancedSetting.hdr)
         case .reference: return MonitorPanelAccess(id)?.activePreset.map(AdvancedSetting.reference)
         }
+    }
+
+    // 自动化期间不追随重连后的新编号。获取系统对象后再核对一次身份。
+    static func applyExact(_ value: AdvancedSetting, to target: DisplayEndpoint) throws {
+        let id = target.id
+        guard let panel = MonitorPanelAccess(id), DisplayCatalog.isOnline(id), DisplayCatalog.identity(id) == target.uuid,
+              CGDisplayIsActive(id) == 1, CGDisplayIsAsleep(id) == 0, CGDisplayIsInMirrorSet(id) == 0 else {
+            throw DisplayAdjustment.Issue.changed
+        }
+        try panel.set(value)
     }
 
     static func apply(_ value: AdvancedSetting, to target: DisplayEndpoint) throws {

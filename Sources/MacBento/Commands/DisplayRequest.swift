@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 通过 AdvancedDisplayAPI 读取设备类别和系统 EDID。用 EDIDRecord 校验产品名。只有内屏缺少 EDID 时查询系统产品名。
- * [OUTPUT]: DisplayRequest 取条件交集。产品名筛选只用于查询。写入仍要求唯一桌面。输入源切换把 UUID 交给硬件队列。
+ * [OUTPUT]: DisplayRequest 取条件交集。产品名筛选只用于查询。写入仍要求唯一桌面。HDR 与旋转须读回确认。输入源切换把 UUID 交给硬件队列。
  * [POS]: 按需采集镜像、坐标与识别数据。前后核对设备身份，防止复用编号时选错屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -120,6 +120,7 @@ enum DisplayTarget: Equatable {
 
 enum DisplayWrite: Equatable {
     case mode(ModeCommand)
+    case adjustment(DisplayAdjustment)
     case level(DDCFeature, Double), offset(DDCFeature, Double)
     case mute(Bool), autoBrightness(Bool)
     case input(UInt16)
@@ -135,8 +136,15 @@ enum DisplayWrite: Equatable {
             self = scale.offset ? .offset(feature, ratio) : .level(feature, ratio)
             return
         }
+        if key == "rotation", scale.allowsAngle, let angle = Int32(text),
+           DisplayAdjustment.valid(angle, offset: scale.offset) {
+            self = .adjustment(.rotation(angle, offset: scale.offset))
+            return
+        }
         guard scale.isDefault else { return nil }
         switch key {
+        case "hdr" where text == "on" || text == "off":
+            self = .adjustment(.hdr(text == "on"))
         case "mute", "autobrightness":
             guard text == "on" || text == "off" else { return nil }
             self = key == "mute" ? .mute(text == "on") : .autoBrightness(text == "on")
@@ -147,10 +155,11 @@ enum DisplayWrite: Equatable {
         }
     }
 
-    func submit(to screen: DisplayInfo) async throws {
+    @MainActor func submit(to screen: DisplayInfo) async throws {
         guard DisplayCatalog.identity(screen.id) == screen.uuid else { throw HardwareError.noDevice }
         switch self {
         case .mode(let mode): try mode.apply(to: screen)
+        case .adjustment(let change): _ = try await DisplayTrial.shared.automate(change, on: screen)
         case .autoBrightness(let value): try await DisplayHardware.setAutoBrightness(value, for: screen.id)
         case .mute(let value): try await DisplayHardware.setMuted(value, for: screen.id)
         case .input(let code): try await DisplayHardware.selectInput(code, for: screen.id, expectedUUID: screen.uuid)
@@ -284,8 +293,10 @@ struct DisplayRequest: Equatable {
         if let write {
             let screens = try target.select(desktops, requireUnique: true)
             try await write.submit(to: screens[0])
-            if case .mode = write { return #"{"confirmed":true}"# }
-            return #"{"submitted":true}"#
+            switch write {
+            case .mode, .adjustment: return #"{"confirmed":true}"#
+            default: return #"{"submitted":true}"#
+            }
         }
         let panel = target.needsPanel ? AdvancedDisplayAPI.missingBuiltIn(among: desktops) : nil
         return try await read(desktops: desktops, panel: panel)

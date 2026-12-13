@@ -509,7 +509,7 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(DisplayRequest(["set", "-displayID=3", "-mute=off"])?.write, .mute(false))
         XCTAssertEqual(DisplayRequest(["set", "-displayWithMainStatus", "-changeInputSource=15"])?.write, .input(15))
         for option in ["-brightness=80", "-volume=101%", "-hardwareContrast=-1%", "-volume=nan", "-mute=true",
-                       "-input=0", "-hdr=on", "-connected=off", "-ddc=16"] {
+                       "-input=0", "-hdr=true", "-connected=off", "-ddc=16"] {
             XCTAssertNil(CommandAction(["set", "-displayID=2", option]))
         }
         XCTAssertNil(CommandAction(["set", "-brightness=0.8"]))

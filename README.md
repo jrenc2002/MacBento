@@ -633,6 +633,10 @@ For an online internal panel, `get -builtIn=on -connected -asleep` returns `on,o
 
 [命令参数与示例 / Command reference and examples](Sources/MacBento/Commands/README.md)
 
+`set -UUID=… -hdr=on`、`set -UUID=… -rotation=90` 和 `set -UUID=… -offset -rotation=-90` 分别开启 HDR、设定角度和相对旋转。仅限受支持的独立屏。每次写入后连续复核两次。
+
+Use these commands to enable HDR, set an absolute angle or turn relative to the current angle. Each requires a supported independent display. MacBento checks two consecutive readings after each write.
+
 `set -UUID=… -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz` 立即切换指定屏幕。可省略任意一项以保留当前值。命令行不显示试用窗口。读回不符时尝试恢复原模式。
 
 This command immediately switches the specified display. Omit individual mode options to keep their current values. The CLI has no preview window. It attempts to restore the previous mode if verification fails.
