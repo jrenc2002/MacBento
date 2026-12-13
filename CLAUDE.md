@@ -5,7 +5,7 @@ Swift 5.9 + SwiftUI + AppKit + App Intents + Core Graphics + Metal + CryptoKit +
 .trae/ - 为 TRAE 指定开发流程和中英双语提交格式。见[规则清单](.trae/CLAUDE.md)。
 Sources/ - 原生工具、本机图片转换、窗口分屏与设备控制。单独编译虚拟屏桥接和实时音频。
 Tests/ - 独立验证工具行为、窗口几何、显示模式、配置和硬件协议。
-Packaging/ - 绘制 MacBento 图标，提取苹果快捷指令动作，组装并验证 macOS 程序包。直发版另查正式签名、录音权限与公证票据。
+Packaging/ - 绘制 MacBento 图标，提取苹果快捷指令动作，组装并验证 macOS 程序包。直发版从同一份通用 ZIP 制作拖放安装的 DMG。检查签名、录音权限与公证票据。
 Benchmarks/ - 对比主进程资源、分辨率查询与本地会话的主屏模式读取时间。单独测量显示模式搜索、搜索框解析、活动监控开关、模拟进程列表与进程详情、图片取色、图片导出与离线双声道渲染。
 </directory>
 <config>

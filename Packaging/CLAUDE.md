@@ -1,6 +1,8 @@
 # Packaging/
 > L2 | 父级: [项目地图](../CLAUDE.md)
 
+- dmg.py 从附有公证票据的通用 ZIP 生成 DMG。按应用签名选择证书。--staple 附票后只读挂载，核对应用和安装链接，再生成 SHA-256。
+- InstallerBackground.swift 用 AppKit 绘制两种分辨率的双语安装指引。访达按 dmg.py 的坐标排列应用和“应用程序”链接。
 - DeveloperID.entitlements 仅为完整版强化运行时声明麦克风输入。系统授权与本次录制选择仍由录屏入口核对。
 - check-distribution.sh 校验通用包的每个切片、Developer ID 签名、时间戳、强化运行时和完整权限清单。--stapled 另查公证票据及系统策略。
 - check-sdk.sh 用 vtool 逐架构核对最低部署版本和本机 SDK。供打包和同一工具链复验使用。

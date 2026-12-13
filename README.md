@@ -65,9 +65,9 @@ open dist/MacBento.app
 
 Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. Output goes to `dist/universal/`. Packaging strips debug information and local symbols from the distribution copy only. The original build products remain intact.
 
-发布者可设置 `DEVELOPER_ID_APPLICATION` 指定钥匙串中 Developer ID Application 签名身份，再运行通用构建。构建脚本不会上传文件。苹果公证后，在应用上附加票据，重新压缩并更新摘要。解压后运行 `bash Packaging/check-distribution.sh /path/to/MacBento.app --stapled`。
+发布时设置 `DEVELOPER_ID_APPLICATION`，用钥匙串里的 Developer ID Application 证书签名通用包。苹果公证后给应用附票，重建 ZIP 并更新 SHA-256。用 Python 3.11+ 在虚拟环境中安装 `dmgbuild==2.0.0`。运行 `python Packaging/dmg.py dist/universal`，从该 ZIP 制作签名 DMG。单独公证 DMG 后，运行 `python Packaging/dmg.py dist/universal --staple`。脚本会附票、挂载核对应用和安装链接，并生成 SHA-256。将 DMG、ZIP 和各自的校验文件一起上传到 GitHub。
 
-For distribution, set `DEVELOPER_ID_APPLICATION` to a Developer ID Application identity in your keychain before building the universal app. The script uploads nothing. After notarization, staple the app, recreate the ZIP and refresh its checksum. Run the verification command above on the extracted app.
+For distribution, set `DEVELOPER_ID_APPLICATION` to a Developer ID Application identity in your keychain before building the universal app. Notarize and staple the app, rebuild the ZIP and update its SHA-256. Install `dmgbuild==2.0.0` in a Python 3.11+ virtual environment. Run `python Packaging/dmg.py dist/universal` to sign a DMG from that ZIP. Notarize the DMG separately, then run `python Packaging/dmg.py dist/universal --staple` to staple it, check the mounted app and Applications link, and generate its checksum. Upload both formats and both checksums to the GitHub release.
 
 打包时从当前 Xcode 读取 macOS SDK，并单独保留 macOS 14.0 的最低要求。同一工具链可用 `bash Packaging/check-sdk.sh dist/universal/MacBento.app` 复查通用包的每种架构。
 
