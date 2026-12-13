@@ -1,7 +1,7 @@
 /**
  * [INPUT]: CaptureController 提供任务和目的地。CaptureDisplay 枚举桌面。PinnedCaptures 提供最近截图与浮窗数量。
- * [OUTPUT]: CapturePanel 将最近截图交给标注和置顶。CaptureDisplayPicker 共选整屏目标。RecordingAudioOptions 分开选择本次系统声音与麦克风，离页取消待确认的授权。
- * [POS]: 打开页面或勾选选项均不请求权限。菜单、快捷键和系统工具栏独立于本页的单次录音选择。
+ * [OUTPUT]: CapturePanel 将最近截图交给标注和置顶。CaptureDisplayPicker 共选整屏目标。RecordingQualityOptions 与 RecordingAudioOptions 分开选择本次画质与音源。
+ * [POS]: 打开页面或勾选选项均不请求权限。菜单、快捷键和系统工具栏独立于本页的单次画质与音源选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -10,6 +10,7 @@ import SwiftUI
 struct CapturePanel: View {
     @ObservedObject private var capture = CaptureController.shared
     @ObservedObject private var pins = PinnedCaptures.shared
+    @State private var quality = RecordingQuality()
     @State private var microphone = false
     @State private var systemAudio = false
     @State private var displays = [CaptureDisplay]()
@@ -80,6 +81,10 @@ struct CapturePanel: View {
                         action(.recordArea, symbol: "rectangle.dashed")
                     }
                     .groupToolGlass()
+                    if CapturePlan.supportsStreamRecording {
+                        RecordingQualityOptions(quality: $quality)
+                            .disabled(capture.action != nil)
+                    }
                     RecordingAudioOptions(showClicks: $capture.options.showClicks,
                                           microphone: $microphone, systemAudio: $systemAudio)
                         .disabled(capture.action != nil)
@@ -117,22 +122,23 @@ struct CapturePanel: View {
             displays = CaptureDisplay.current()
         }
         .onChange(of: capture.action) {
-            if capture.action != nil { clearAudio() }
+            if capture.action != nil { clearRecordingOptions() }
         }
         .onDisappear {
-            clearAudio()
+            clearRecordingOptions()
             capture.cancelPendingAuthorization()
         }
     }
 
-    private func clearAudio() {
+    private func clearRecordingOptions() {
+        quality = .init()
         microphone = false
         systemAudio = false
     }
 
     private func start(_ action: CaptureAction) {
-        let origin = CapturePlan.Origin.panel(microphone: microphone, systemAudio: systemAudio)
-        clearAudio()
+        let origin = CapturePlan.Origin.panel(microphone: microphone, systemAudio: systemAudio, quality: quality)
+        clearRecordingOptions()
         capture.run(action, from: origin, display: selected)
     }
 
@@ -210,6 +216,43 @@ struct CapturePanel: View {
     }
 }
 
+struct RecordingQualityOptions: View {
+    @Binding var quality: RecordingQuality
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) { pickers }.fixedSize()
+                VStack(alignment: .leading, spacing: 8) { pickers }
+            }
+            .pickerStyle(.menu)
+            Text(hint).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var hint: String {
+        if quality == .init() { return "仅本次生效。选择较低的帧率或画面尺寸，可减少录制开销。" }
+        let size = quality.resolution
+        let rate = "仅本次生效。最高每秒 \(quality.frameRate.limit) 帧。"
+        guard size != .automatic else { return rate + "保留默认画面上限。" }
+        return rate + "等比适应 \(size.longEdge) × \(size.rawValue)，竖屏交换宽高，小画面不放大。"
+    }
+
+    @ViewBuilder private var pickers: some View {
+        Picker("帧率上限", selection: $quality.frameRate) {
+            ForEach(RecordingQuality.FrameRate.allCases, id: \.self) { rate in
+                Text(verbatim: rate == .automatic ? "默认" : "\(rate.rawValue) 帧/秒").tag(rate)
+            }
+        }
+        Picker("画面上限", selection: $quality.resolution) {
+            ForEach(RecordingQuality.Resolution.allCases, id: \.self) { size in
+                Text(verbatim: size == .automatic ? "默认" : "\(size.rawValue)p").tag(size)
+            }
+        }
+    }
+}
+
 struct RecordingAudioOptions: View {
     @Binding var showClicks: Bool
     @Binding var microphone: Bool
@@ -226,7 +269,7 @@ struct RecordingAudioOptions: View {
             if systemAudio {
                 Label("选区只限制画面。系统声音含其他应用的播放声和通知声。", systemImage: "speaker.wave.2")
                     .foregroundStyle(.secondary)
-            } else if !CapturePlan.supportsSystemAudio {
+            } else if !CapturePlan.supportsStreamRecording {
                 Text(SystemRecordingPlan.Issue.unsupported.rawValue).foregroundStyle(.secondary)
             }
         }
@@ -236,7 +279,7 @@ struct RecordingAudioOptions: View {
 
     @ViewBuilder private var toggles: some View {
         Toggle("显示鼠标点击", isOn: $showClicks)
-        if CapturePlan.supportsSystemAudio {
+        if CapturePlan.supportsStreamRecording {
             Toggle("仅本次录入系统声音", isOn: $systemAudio)
         }
         Toggle("仅本次录入麦克风", isOn: $microphone)

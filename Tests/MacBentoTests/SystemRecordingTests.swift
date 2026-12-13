@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 合成双屏坐标、系统声音与麦克风选项、授权闭包以及乱序的录屏事件。
+ * [INPUT]: 合成双屏坐标、默认录屏画质、系统声音与麦克风选项、流录制授权闭包以及乱序的录屏事件。
  * [OUTPUT]: 验证单次录制边界、画面裁剪、音频身份、手动与限时停止、系统中断、迟到回调和音轨告警。
  * [POS]: 仅构造内存配置和纯事件。不启动录屏，不枚举屏幕，不申请权限，不读写媒体。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -49,12 +49,12 @@ final class SystemRecordingTests: XCTestCase {
         var prompts = 0
         let request = { prompts += 1; return false }
         let quick = CapturePlan(.recordScreen, delay: 0, clipboard: false)
-        XCTAssertNoThrow(try quick.authorizeSystemAudio(available: false, request: request))
-        XCTAssertThrowsError(try plan(.recordScreen).authorizeSystemAudio(available: false, request: request))
+        XCTAssertNoThrow(try quick.authorizeStreamRecording(available: false, request: request))
+        XCTAssertThrowsError(try plan(.recordScreen).authorizeStreamRecording(available: false, request: request))
         XCTAssertEqual(prompts, 0)
-        XCTAssertThrowsError(try plan(.recordScreen).authorizeSystemAudio(available: true, request: request))
+        XCTAssertThrowsError(try plan(.recordScreen).authorizeStreamRecording(available: true, request: request))
         XCTAssertEqual(prompts, 1)
-        XCTAssertNoThrow(try plan(.recordArea).authorizeSystemAudio(available: true) { true })
+        XCTAssertNoThrow(try plan(.recordArea).authorizeStreamRecording(available: true) { true })
     }
 
     func testSecondaryDisplaySelectionIsBoundToOriginalIdentity() throws {

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: CaptureOptions 提供持久偏好。面板单独传递本次麦克风、系统声音和显示器选择。
- * [OUTPUT]: CapturePlan 核对整屏目标并生成文件名与参数。只有面板直接录屏能请求音频。
- * [POS]: 截屏和录屏共用的决策层。录入系统声音时只走 ScreenCaptureKit，禁止退回无声命令。
+ * [INPUT]: CaptureOptions 提供持久偏好。面板单独传递本次音源、录屏画质和显示器选择。
+ * [OUTPUT]: CapturePlan 核对整屏目标并生成文件名与参数。仅面板直接录屏可指定音源、帧率或画面上限。
+ * [POS]: 截屏和录屏共用的决策层。录入系统声音或自定画质时只走 ScreenCaptureKit，禁止退回系统命令。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -80,7 +80,7 @@ struct CaptureOptions: Equatable {
 struct CapturePlan {
     enum Origin: Equatable {
         case quick
-        case panel(microphone: Bool, systemAudio: Bool = false)
+        case panel(microphone: Bool, systemAudio: Bool = false, quality: RecordingQuality = .init())
     }
 
     static let delays = [0, 3, 5, 10]
@@ -90,6 +90,8 @@ struct CapturePlan {
     let hideShades: Bool
     let usesMicrophone: Bool
     let usesSystemAudio: Bool
+    let quality: RecordingQuality
+    var usesStreamRecording: Bool { usesSystemAudio || quality != .init() }
     let display: CaptureDisplay?
     let options: CaptureOptions
 
@@ -98,10 +100,12 @@ struct CapturePlan {
         self.action = action
         self.display = action.wholeScreen ? display : nil
         self.options = options
-        if case let .panel(microphone, systemAudio) = origin, action.recording {
+        if case let .panel(microphone, systemAudio, quality) = origin, action.recording {
+            self.quality = quality
             usesMicrophone = microphone
             usesSystemAudio = systemAudio
         } else {
+            quality = .init()
             usesMicrophone = false
             usesSystemAudio = false
         }
@@ -145,7 +149,7 @@ struct CapturePlan {
     }
 
     func arguments(file: URL?, area: CGRect? = nil, displays: [CaptureDisplay] = []) throws -> [String] {
-        guard !usesSystemAudio else { throw CaptureError.unavailable }
+        guard !usesStreamRecording else { throw CaptureError.unavailable }
         if let display, !display.available(in: displays) { throw CaptureError.displayChanged }
         // 系统只保证 -D1 指向主屏。其余桌面按复核后的完整边界采集。
         let secondary = display.flatMap { $0.primary ? nil : Self.rectangle($0.frame) }

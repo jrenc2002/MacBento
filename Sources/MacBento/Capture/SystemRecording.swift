@@ -1,5 +1,5 @@
 /**
- * [INPUT]: SystemRecordingPlan 锁定单屏画面、系统声音与可选麦克风。ScreenCaptureKit 写 MOV 并分别报告流和文件事件。
+ * [INPUT]: SystemRecordingPlan 锁定单屏画面、画质上限与两项可选音源。ScreenCaptureKit 写 MOV 并分别报告流和文件事件。
  * [OUTPUT]: SystemRecording 在系统确认录制后开始计时。停止后等文件封装，再向 CaptureController 交付结果。
  * [POS]: 单次录屏的设备边界。只有正在采集时持有流、输出和一个定时任务，不接收或缓存媒体样本。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

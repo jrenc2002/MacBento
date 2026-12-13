@@ -282,11 +282,11 @@ The launcher scans application directories only when opened or refreshed. Only f
 
 在 macOS 15 及以上，可勾选“仅本次录入系统声音”，也可另选麦克风。整屏或框选都使用[系统录屏接口](https://developer.apple.com/videos/play/wwdc2024/10088/?time=521)。选区只限制画面。其他应用和通知的声音都会进入录制范围。每次录制都要重新勾选。录制时菜单栏标明音源。退出时等待系统封装文件。最终能读到音轨不代表两种音源都录到了声音。
 
-含系统声音的影片使用 MOV，每秒最多 30 帧。画布每边最多 4096 像素，合计不超过 1000 万像素。超过时按比例缩小。构建此功能需 Xcode 16 及以上和对应 SDK。macOS 14 保留无声和仅麦克风录制。
+macOS 15 起可为本次录制选择帧率上限（15、24、30、60 帧每秒）和画面上限（720p、1080p、1440p、2160p）。横竖屏与选区都按比例缩小，不放大。自定画质或录入系统声音时使用 MOV，未指定帧率时上限为 30 帧每秒。实际帧率受屏幕内容和硬件限制。画质选择不会打开音源。菜单和快捷键沿用默认画质。画布每边最多 4096 像素，合计不超过 1000 万像素。超过时按比例缩小。构建此功能需 Xcode 16 及以上和对应 SDK。macOS 14 保留无声和仅麦克风录制。
 
 On macOS 15 or later, select 仅本次录入系统声音 (Include system audio once) and optionally enable the microphone. Full-screen and region recordings use [ScreenCaptureKit](https://developer.apple.com/videos/play/wwdc2024/10088/?time=521). A selection limits video only. Audio can include other apps and notifications. Both choices reset after use. The menu bar shows active sources. Quitting waits for file finalization. A detected track cannot confirm that both sources are audible.
 
-System-audio recordings use MOV at up to 30 fps. Larger frames are scaled down to fit 4096 pixels per side and 10 million total pixels. Building this feature requires Xcode 16 or later and its SDK. Silent and microphone-only recording remain available on macOS 14.
+On macOS 15 or later choose a frame rate cap of 15, 24, 30 or 60 fps and a size limit of 720p, 1080p, 1440p or 2160p for one recording. Portrait, landscape and region recordings scale down proportionally without upscaling. Custom quality or system audio uses MOV and defaults to a 30 fps cap. Actual rates depend on the scene and hardware. Quality choices leave audio off unless explicitly enabled. Menu and hotkey recordings retain default quality. Larger frames are scaled down to fit 4096 pixels per side and 10 million total pixels. Building this feature requires Xcode 16 or later and its SDK. Silent and microphone-only recording remain available on macOS 14.
 
 “显示鼠标点击”可以记住选择。录屏默认无声。要录入默认输入，请在录屏页面勾选“仅本次录入麦克风”并点击开始。系统在需要时请求权限。离页、启动或取消后须重新勾选。菜单和快捷键不会启用麦克风。系统工具栏有独立设置。录制结束后检查影片是否包含音轨。缺轨或无法读取时保留文件并提示。音轨存在无法证明录到了人声。
 

@@ -36,7 +36,8 @@
 - RecordingOptionTests.swift 用模拟权限与输入核对单次录音、点击标记、取消、默认输入切换和音轨告警。
 - AnnotationTests.swift 用合成图片核对方向、实心遮盖、标注坐标、撤销重做、文件变更和另存保护。
 - PinnedCaptureTests.swift 用合成图片和离屏窗口核对文件身份、方向、尺寸上限、复制预览、关闭释放与取消。
-- SystemRecordingTests.swift 用模拟双屏和乱序回调核对系统声音、麦克风隔离、选区、倒计时、超时及封装顺序。
+- RecordingQualityTests.swift 验证横竖屏和选区缩放、帧率、默认路径与单次音源隔离。
+- SystemRecordingTests.swift 用模拟双屏和乱序回调核对默认画质、系统声音、麦克风隔离、选区、倒计时、超时及封装顺序。
 - CaptureDisplayTests.swift 验证主副屏选取、负坐标、镜像、倒计时中断、非整屏隔离及菜单默认值。
 - CaptureTests.swift 验证格式、主屏指针、窗口阴影、无声录屏时限与系统工具栏隔离。覆盖调光遮罩恢复、取消、选区和同名保护。
 
