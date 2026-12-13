@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 点击才接收 PinnedCaptures 的最近截图或用户选择的本地文件。AnnotationHistory 提供选区与下一序号，AnnotationFile 负责合成。
- * [OUTPUT]: AnnotationControls 打开单图编辑器。AnnotationWorkspace 支持拖动裁剪、绘制形状和点按标签。输入时将复制与撤销键留给文本框。
+ * [OUTPUT]: AnnotationControls 打开单图编辑器。AnnotationWorkspace 支持拖动裁剪、绘制形状和点按标签。撤销和重做采用图标按钮。输入时将复制与撤销键留给文本框。
  * [POS]: 编辑器只持有一张预览。画布按原图坐标同步缩放底图和标注，选框只供预览。关闭取消待交付的复制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -167,12 +167,16 @@ struct AnnotationWorkspace: View {
                     ForEach(AnnotationMark.Tool.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
-                ColorPicker("颜色", selection: $color, supportsOpacity: false)
-                    .labelsHidden().help("标注颜色").disabled(tool == .crop)
+                if tool != .crop {
+                    ColorPicker("颜色", selection: $color, supportsOpacity: false)
+                        .labelsHidden().help("标注颜色")
+                }
                 Spacer()
                 Button("撤销", systemImage: "arrow.uturn.backward") { history.undo() }
+                    .labelStyle(.iconOnly).help("撤销 ⌘Z")
                     .keyboardShortcut(typing ? nil : KeyboardShortcut("z")).disabled(history.marks.isEmpty)
                 Button("重做", systemImage: "arrow.uturn.forward") { history.redo() }
+                    .labelStyle(.iconOnly).help("重做 ⇧⌘Z")
                     .keyboardShortcut(typing ? nil : KeyboardShortcut("z", modifiers: [.command, .shift]))
                     .disabled(!history.canRedo)
             }

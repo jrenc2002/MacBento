@@ -13,7 +13,7 @@
 - PinnedImage.swift 置顶、标注、取色和批量导出共用本地文件身份与大小核验。预览按方向解码首帧，最多两百万像素。标注只接受单帧，另读方向修正后的原始尺寸。
 - PinnedCaptures.swift 最近截图的只读身份供标注与置顶共用，文件失效时不退回旧图。面板与菜单共用三张浮窗限额。每张可独立缩放和调整透明度。关闭即释放视图，全部关闭还会取消在途请求。
 - Annotation.swift 在原图坐标记录选区、形状和标签。裁剪与遮盖向外取整。底图和标注按同一选区预览，Core Text 依标注时的边界排字。撤销还原选区和下一序号。导出前复核文件身份，复用 ImageExport 合成后一次裁剪，拒绝覆盖原文件。
-- AnnotationEditor.swift 点击才打开标注面板。框选保留区域时显示像素尺寸。拖动绘制箭头、方框和实心遮盖。文字与序号可点按或拖动放置，输入时复制与撤销键留给文本框。关闭清空预览和历史，取消交付。
+- AnnotationEditor.swift 点击才打开标注面板。裁剪时隐藏选色，撤销与重做用带提示的图标。框选保留区域时显示像素尺寸。拖动绘制箭头、方框和实心遮盖。文字与序号可点按或拖动放置，输入时复制与撤销键留给文本框。关闭清空预览和历史，取消交付。
 
 [屏幕识别](https://developer.apple.com/documentation/screencapturekit/scscreenshotmanager)仅在用户点击时请求屏幕录制权限。选区使用[显示器局部点坐标](https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/sourcerect)。交付前复核桌面。
 
