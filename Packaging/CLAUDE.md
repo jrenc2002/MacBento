@@ -15,6 +15,10 @@
 - DisplayBadge.png 展示桌面编号与镜像副屏编号。
 - TVRemote.png 用模拟物理地址展示音量键和电视输入选项。
 - ImageExport.png 展示本机构建提供的图片格式和缩小选项。
+- VolumeTarget.png 展示亮度跟随鼠标、声音匹配同名外屏的独立选择。
+- CaptureDisplay.png 以第二块示例屏幕展示整屏目标和菜单范围。
+- SleepRequests.png 展示三种示例防休眠请求。进程名称、编号与请求均为模拟数据。
+- ColorPresets.png 以两条本地示例展示单屏色彩预设和当前参数。
 - WindowPair.png 以两款示例应用展示排列、交换和成对还原。
 - BatteryAlerts.png 以模拟电池会话展示两项默认关闭的提醒。
 - ScaleLimits.png 展示已展开的滑块与快捷键范围。示例只限定宽度。
