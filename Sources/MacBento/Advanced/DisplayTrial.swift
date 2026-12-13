@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 AdvancedDisplayAPI 的实时读写、AppKit 的屏幕变化通知和独立确认窗。
- * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。画面保护、自动化、XDR、传输色彩与手动试用互斥，确认后更新已选项目。手动控制与合盖共用同一条睡眠请求。
+ * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。画面保护、虚拟屏连接、自动化、XDR、传输色彩与手动试用互斥，确认后更新已选项目。手动控制与合盖共用同一条睡眠请求。
  * [POS]: Advanced 的事务协调者。仅记住本应用断开的设备。外部已断开的内建屏只响应手动重连。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -52,8 +52,8 @@ final class DisplayTrial: ObservableObject {
             .sink { [weak self] _ in self?.checkRemainingDisplays() }.store(in: &observers)
     }
 
-    // XDR 与传输色彩沿用模式保护、布局和模拟合盖的忙碌状态。只允许占用方释放。
-    enum Reservation { case xdr, signal }
+    // 虚拟屏、XDR 与传输色彩沿用模式保护、布局和模拟合盖的忙碌状态。只允许占用方释放。
+    enum Reservation { case xdr, signal, virtual }
     private var reservation: Reservation?
 
     func reserve(_ purpose: Reservation) -> Bool {

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: VirtualBridge 持有新连接。CoreGraphics 提供在线状态、序列号和实际模式。
- * [OUTPUT]: VirtualConnection 在连接时对齐一次首选模式。超时或身份不符时回报原因。
+ * [OUTPUT]: VirtualProfile 共享设备匹配与首选模式。VirtualConnection 在连接时对齐一次首选模式。超时或身份不符时回报原因。
  * [POS]: 只在本次创建的虚拟屏上启用首选模式。断开后不保留连接，不干预以后的用户切换。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,13 +13,24 @@ protocol VirtualConnection: AnyObject {
     @MainActor func start(_ profile: VirtualProfile, failure: @escaping @MainActor (String) -> Void)
 }
 
+extension VirtualProfile {
+    var preferredDisplayMode: DisplayMode {
+        let w = Int(width), h = Int(height)
+        return DisplayMode(width: w, height: h, pixelWidth: w * Int(scale),
+                           pixelHeight: h * Int(scale), milliHz: Int((refreshRate * 1000).rounded()))
+    }
+
+    func matchesDevice(_ displayID: UInt32) -> Bool {
+        CGDisplayIsBuiltin(displayID) == 0 && CGDisplayVendorNumber(displayID) == 0x3C44 &&
+        CGDisplayModelNumber(displayID) == 1 && CGDisplaySerialNumber(displayID) == id
+    }
+}
+
 extension MBTVirtualConnection: VirtualConnection {
     @MainActor
     func start(_ profile: VirtualProfile, failure: @escaping @MainActor (String) -> Void) {
         let id = displayID
-        let width = Int(profile.width), height = Int(profile.height), scale = Int(profile.scale)
-        let preferred = DisplayMode(width: width, height: height, pixelWidth: width * scale,
-                                    pixelHeight: height * scale, milliHz: Int((profile.refreshRate * 1000).rounded()))
+        let preferred = profile.preferredDisplayMode
         // macOS 按像素密度选择初始桌面。模式列表的首项不一定是当前桌面。
         Task { @MainActor [weak self] in
             var submitted = false
@@ -27,9 +38,7 @@ extension MBTVirtualConnection: VirtualConnection {
             while ContinuousClock.now < deadline {
                 guard self != nil else { return }
                 if DisplayCatalog.isOnline(id), let mode = CGDisplayCopyDisplayMode(id) {
-                    guard CGDisplayIsBuiltin(id) == 0, CGDisplayIsInMirrorSet(id) == 0,
-                          CGDisplayVendorNumber(id) == 0x3C44, CGDisplayModelNumber(id) == 1,
-                          CGDisplaySerialNumber(id) == profile.id else {
+                    guard profile.matchesDevice(id), CGDisplayIsInMirrorSet(id) == 0 else {
                         failure("虚拟屏身份或镜像状态已改变，未切换首选模式。")
                         return
                     }

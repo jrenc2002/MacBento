@@ -126,25 +126,27 @@ Expand 文字对比度 (Text Contrast) in the color picker. Choose foreground or
 
 - 读取 Mac 铰链角度、合盖状态和电池电量。角度优先于电源标志。读数缺失时，动作返回错误。
 - 获取或设置指定显示器的硬件亮度。设置范围为 0 至 100，返回实际读回的百分比。不会同步显示器组或调整软件亮度。
+- 先在“虚拟显示器”保存配置，再搜索“获取虚拟屏连接状态”或“设置虚拟屏连接”。开关可接收上次读数。新建时核对首选模式。断开前请退出镜像，并保留一块已唤醒的独立实体屏。重复连接保留现有模式和关联规则。
 - 获取或切换显示模式。先保存当前模式，再选择一块屏幕的目标尺寸和刷新率。最后把保存的模式传回“切换显示模式”即可还原。设置立即生效，核验失败时尝试恢复。没有 15 秒倒计时。
 - 获取或设置 HDR 和显示器旋转角度。先保存当前开关或角度，稍后可把它传回设置动作。设置立即生效。系统不支持该功能时，动作会报告错误。
 - 获取或设置软件亮度。100% 移除遮罩，0% 保留一成画面。此数值来自 MacBento 当前会话，不代表硬件背光。
 - 获取或设置调色开关。关闭时暂停曲线，保留软件亮度。先在“色彩”页保存预设，再在快捷指令中搜索“应用屏幕色彩预设”。同名替换会使用新参数。改名后请重新选择。应用不改变暂停状态。后续可用“撤销屏幕色彩预设”还原上次参数。
 - 设置系统夜览或原彩显示。所有写入动作均要求系统验证身份。
 
-显示器列表只列当前可识别的独立桌面。系统标识重复或已断开时，不会改用同名显示器。已直接测试动作和打包清单，系统应用内的搜索和定时触发仍需实测。
+虚拟屏连接动作可选择离线配置。其余显示器列表只列当前可识别的独立桌面。系统标识重复或已断开时，不会改用同名显示器。已直接测试动作和打包清单，系统应用内的搜索和定时触发仍需实测。
 
 Open 快捷键与启动 (Shortcuts and Launch) and choose 打开快捷指令 (Open Shortcuts). Create a shortcut and search for `MacBento` in the action library. Shortcuts controls order and timing, so MacBento needs no additional timer.
 
 - Read hinge angle, lid state or battery percentage. The angle takes priority over the power flag. Missing data returns an error.
 - Get or set hardware brightness on one display. The setter accepts 0 to 100 and returns the verified percentage. Software dimming and group sync stay unchanged.
+- Save a profile in Virtual Displays, then search for 获取虚拟屏连接状态 (Get Virtual Display Connection) or 设置虚拟屏连接 (Set Virtual Display Connection). Pass the saved status back to the setter to restore it. New connections verify the preferred mode. Stop mirroring and keep an independent physical display awake before disconnecting. Repeated connections preserve the current mode and linking rules.
 - Get or switch a display mode. Save the current mode, select a screen size and refresh rate, then pass the saved mode back to Switch Display Mode to restore it. Changes take effect immediately without a 15-second countdown. Failed verification triggers a restoration attempt.
 - Get or set HDR and display rotation. Save the current switch value or angle and pass it back to the setter later. Changes take effect immediately. Unsupported controls return an error.
 - Get or set software brightness. At 100% the overlay is removed. At 0% a tenth of the image remains visible. This is the MacBento session value, independent of the backlight.
 - Read or change whether color adjustments are enabled. Pausing the curves preserves software brightness. Save a preset in Color, then search for 应用屏幕色彩预设 in Shortcuts. Replacing the same name updates its settings. Reselect after renaming. Applying preserves suspension. Use 撤销屏幕色彩预设 to restore the prior settings.
 - Set Night Shift or True Tone. All write actions require system authentication.
 
-Only uniquely identified current desktops are listed. A disconnected or ambiguous display never falls back to one with the same name. Tests cover direct action invocation and bundle metadata. Discovery and scheduled execution inside Shortcuts remain unverified.
+Connection actions include saved offline virtual displays. Other display lists include only uniquely identified current desktops. A disconnected or ambiguous display never falls back to one with the same name. Tests cover direct action invocation and bundle metadata. Discovery and scheduled execution inside Shortcuts remain unverified.
 
 在“所有工具”搜索“屏幕识别”可找到文字和二维码。搜索“色板”进入图片取色。搜索“电视电源”或“传输色彩”会列出外接屏。搜索“放大率”找显示器。搜索“系统声音”找录屏。搜索“截图标注”“画中画 暂停”“匹配实体屏”“电池趋势”可直达对应页面。“画面保护”“拖动分屏”“进程详情”和“单位换算”分别指向对应页面。输入“HDR 快捷指令”可找到自动化入口。搜索本身不会申请权限或检测硬件。
 
