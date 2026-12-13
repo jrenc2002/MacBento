@@ -1,8 +1,8 @@
 #!/usr/bin/env swift
 /**
  * [INPUT]: MACBENTO_APP 指定被测版，MACBENTO_BASELINE 可指定旧版作对照。默认与 BetterDisplay 比较单屏查询。
- * [OUTPUT]: 读取主屏逻辑分辨率，报告进程启动至退出的中位数、P95 和范围。
- * [POS]: 用 --main-display 明确选主屏。两个程序路径相同、输出不符、命令失败或桌面变化时拒绝比较。
+ * [OUTPUT]: 读取主屏逻辑分辨率，报告进程启动至退出的中位数、P95 和范围。--json 比较同一版的结构化和文本结果。
+ * [POS]: 用 --main-display 明确选主屏。跨应用时要求路径不同。输出不符、命令失败或桌面变化时拒绝比较。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -38,7 +38,24 @@ struct Desktop: Equatable {
     }
 }
 
-func request(_ path: String, arguments: [String], expected: String) throws -> Double {
+// JSON 的解码核验放在计时结束后，同一请求必须包含主屏身份与正确的尺寸。
+struct StructuredReply: Decodable {
+    struct Result: Decodable {
+        struct Target: Decodable { let displayID: UInt32 }
+        let target: Target
+        let status, feature, value: String
+    }
+    let schemaVersion: Int
+    let results: [Result]
+
+    func matches(_ desktop: Desktop) -> Bool {
+        guard schemaVersion == 1, results.count == 1, let result = results.first else { return false }
+        return result.target.displayID == desktop.main && result.feature == "resolution" &&
+            result.value == desktop.resolution && result.status == "succeeded"
+    }
+}
+
+func request(_ path: String, arguments: [String], desktop: Desktop) throws -> Double {
     let task = Process()
     task.executableURL = URL(fileURLWithPath: path)
     task.arguments = arguments
@@ -52,23 +69,32 @@ func request(_ path: String, arguments: [String], expected: String) throws -> Do
     done.wait()
     let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
     guard task.terminationStatus == 0 else { throw ProbeError.commandFailed }
-    guard String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == expected
-    else { throw ProbeError.differentResult }
+    if arguments.first == "json" {
+        guard let response = try? JSONDecoder().decode(StructuredReply.self, from: bytes),
+              response.matches(desktop) else { throw ProbeError.differentResult }
+    } else if String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) != desktop.resolution {
+        throw ProbeError.differentResult
+    }
     return elapsed
 }
 
 func run() throws {
     let options = Array(CommandLine.arguments.dropFirst())
-    guard commands[0] != commands[1], options.isEmpty || options == ["--main-display"] else {
+    let structured = options == ["--json"]
+    guard structured ? baseline == nil : (commands[0] != commands[1] && (options.isEmpty || options == ["--main-display"])) else {
         throw ProbeError.invalidArguments
     }
     let desktop = try Desktop()
     guard desktop.count == 1 || !options.isEmpty else { throw ProbeError.requiresSingleDisplay }
     let query = options.isEmpty ? ["get", "-resolution"] : ["get", "-displayWithMainStatus", "-resolution"]
+    let json = ["json", #"-request={"commands":["get"],"parameters":{"displayWithMainStatus":null,"resolution":null}}"#]
+    let paths = structured ? [commands[0], commands[0]] : commands
+    let requests = structured ? [json, query] : [query, query]
+    let titles = structured ? ["MacBento JSON", "MacBento text"] : names
     var samples = [[Double](), [Double]()]
     for round in 0..<22 {
         for index in [round % 2, 1 - round % 2] {
-            let elapsed = try request(commands[index], arguments: query, expected: desktop.resolution)
+            let elapsed = try request(paths[index], arguments: requests[index], desktop: desktop)
             if round >= 2 { samples[index].append(elapsed) }
         }
     }
@@ -77,7 +103,7 @@ func run() throws {
     print("分辨率 / Resolution  \(desktop.resolution) · 20 runs each (ms)")
     for index in commands.indices {
         let values = samples[index].sorted()
-        print(names[index])
+        print(titles[index])
         print(String(format: "中位数 / Median %.2f   P95 %.2f   范围 / Range %.2f–%.2f",
                      (values[9] + values[10]) / 2, values[18], values[0], values[19]))
     }
