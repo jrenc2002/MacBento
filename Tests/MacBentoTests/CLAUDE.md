@@ -24,6 +24,7 @@
 - ActivitySessionTests.swift 用内存采样器验证按需启动、暂停、隐藏释放、历史长度与进程排序。
 - QRCodeTests.swift 用内存图片验证整格黑白像素、白边、容量、中文与网址往返、多码识别和取消。
 - PlainTextTests.swift 用假剪贴板验证纯文本粘贴与复制。覆盖组合字符、混合换行、长文、过期结果与取消。
+- ScreenTextTests.swift 用合成桌面和内存二维码验证坐标、采集上限、取消、互斥、权限和换屏拦截。
 - TextScanTests.swift 使用内存合成图验证方向、下采样、中英文识别、无效输入及取消。
 - RecordingOptionTests.swift 用模拟权限与输入核对单次录音、点击标记、取消、默认输入切换和音轨告警。
 - PinnedCaptureTests.swift 用合成图片和离屏窗口核对文件身份、方向、尺寸上限、复制预览、关闭释放与取消。

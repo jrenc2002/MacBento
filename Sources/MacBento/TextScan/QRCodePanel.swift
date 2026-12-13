@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 用户输入文字或用 ScanImagePicker 选择图片。TextScanner 交付二维码图片或多条文字。
+ * [INPUT]: 用户输入文字或用 ScanImagePicker 选择图片或框选屏幕。TextScanner 交付二维码图片或多条文字。
  * [OUTPUT]: QRCodePanel 展示整倍数预览。用户可导出 PNG、复制图片或逐条复制纯文本。
  * [POS]: TextScan 的二维码页面。只响应用户操作，不打开识别出的链接，离开后清空输入和结果。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -128,8 +128,8 @@ struct QRCodePanel: View {
                 }
             }
             if results.isEmpty {
-                ContentUnavailableView("选择图片或粘贴截图", systemImage: "qrcode.viewfinder",
-                                       description: Text("可以同时识别多个二维码。网址只显示为文字。"))
+                ContentUnavailableView("框选屏幕、选择或粘贴图片", systemImage: "qrcode.viewfinder",
+                                       description: Text("可识别多个二维码。框选图像不保存。网址只显示为文字。"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 HStack {

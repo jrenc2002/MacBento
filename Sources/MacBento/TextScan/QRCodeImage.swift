@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Core Image 接收 UTF-8 字节。TextScanner 向 Vision 提供方向校正后的图片首帧。
+ * [INPUT]: Core Image 接收 UTF-8 字节。TextScanner 向 Vision 提供方向校正后的图片首帧或选区单帧。
  * [OUTPUT]: QRCodeImage 提供同一幅黑白图的预览和 PNG。TextScanner 返回图片内所有可读二维码的纯文本。
  * [POS]: TextScan 的二维码编解码层。生成与识别按需执行，不引用相机、剪贴板或文件选择器。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

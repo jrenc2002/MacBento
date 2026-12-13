@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 本地文件地址或用户主动粘贴的图片字节。Image I/O 提供方向和尺寸。
+ * [INPUT]: 本地文件地址、用户主动粘贴的图片字节或 ScreenRegion 的单帧。Image I/O 提供方向和尺寸。
  * [OUTPUT]: TextScanner 在后台识别中英文。文字和二维码共用 Vision 的请求执行与取消。
  * [POS]: TextScan 的识别边界。串行解码首帧，向调用方返回结果，不缓存图片或文字。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -20,6 +20,7 @@ enum TextScanError: String, LocalizedError {
 enum TextScanSource: Sendable {
     case file(URL)
     case bytes(Data)
+    case screen(CGImage)
 
     // MARK: - 直接从图片源下采样。宽屏保留细节，方形图的解码预算限在约一千万像素。
     func decodedImage() throws -> CGImage {
@@ -28,6 +29,11 @@ enum TextScanSource: Sendable {
         defer { scopedURL?.stopAccessingSecurityScopedResource() }
         let image: CGImageSource?
         switch self {
+        case .screen(let frame):
+            guard frame.width > 0, frame.height > 0,
+                  max(frame.width, frame.height) <= ScreenRegion.maxSide,
+                  frame.width * frame.height <= ScreenRegion.maxPixels else { throw TextScanError.tooLarge }
+            return frame
         case .file(let url):
             guard url.isFileURL, (url.host ?? "").isEmpty else { throw TextScanError.invalidImage }
             if url.startAccessingSecurityScopedResource() { scopedURL = url }
@@ -42,8 +48,8 @@ enum TextScanSource: Sendable {
               width > 0, height > 0 else { throw TextScanError.invalidImage }
         let pixels = Double(width) * Double(height)
         guard pixels <= 100_000_000 else { throw TextScanError.tooLarge }
-        let scale = min(1, sqrt(10_000_000 / pixels))
-        let limit = min(4096, Int(Double(max(width, height)) * scale))
+        let scale = min(1, sqrt(Double(ScreenRegion.maxPixels) / pixels))
+        let limit = min(ScreenRegion.maxSide, Int(Double(max(width, height)) * scale))
         let settings: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

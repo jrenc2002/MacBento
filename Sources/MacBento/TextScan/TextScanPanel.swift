@@ -1,5 +1,5 @@
 /**
- * [INPUT]: ScanImagePicker 提供图片来源，TextScanner 返回中英文识别结果。
+ * [INPUT]: ScanImagePicker 提供本地图片或选区单帧，TextScanner 返回中英文识别结果。
  * [OUTPUT]: TextScanPanel 显示可编辑的文字。复制、清空和取消均由用户触发。
  * [POS]: TextScan 的交互边界。离开页面时取消请求并清空，失败时保留上次文字。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -25,13 +25,15 @@ struct TextScanPanel: View {
                     Text("中文与英文 · 本机识别").foregroundStyle(.secondary)
                 }
                 Spacer()
-                if task == nil {
-                    ScanImagePicker(error: $error, start: start)
-                } else {
+                if task != nil {
                     ProgressView().controlSize(.small)
                     Text("正在识别…").foregroundStyle(.secondary)
                     Button("取消") { cancel() }
                 }
+            }
+            if task == nil {
+                ScanImagePicker(error: $error, start: start)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle")
@@ -50,8 +52,8 @@ struct TextScanPanel: View {
                 .padding(14)
                 Divider()
                 if !hasResult && task == nil {
-                    ContentUnavailableView("选择图片或粘贴截图", systemImage: "photo.on.rectangle",
-                                           description: Text("识别后可以在这里修改文字。"))
+                    ContentUnavailableView("框选屏幕、选择或粘贴图片", systemImage: "photo.on.rectangle",
+                                           description: Text("在单块屏幕上拖动框选。松开后识别，按 Esc 取消。"))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     TextEditor(text: $text)
@@ -63,7 +65,7 @@ struct TextScanPanel: View {
             }
             .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.1)))
-            Label("只读取所选图片的第一帧。离开页面后清空文字。", systemImage: "lock")
+            Label("仅读取一帧。框选图像不保存。离开页面后清空文字。", systemImage: "lock")
                 .font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: AppKit 提供屏幕位置和鼠标拖动事件。CapturePlan 裁剪选区并统一坐标。
- * [OUTPUT]: RecordingSelection 交付一个录制矩形。Esc、右键或桌面变化取消选择。
+ * [OUTPUT]: RecordingSelection 为录屏和单帧识别交付一个矩形。Esc、右键或桌面变化取消选择。
  * [POS]: 系统录屏命令不能同时使用交互截屏。该选框仅绘制透明遮罩，不读取桌面图像。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,7 +11,7 @@ final class RecordingSelection: NSObject {
     private var panels: [NSPanel] = []
     private var continuation: CheckedContinuation<CGRect?, Never>?
 
-    func choose() async -> CGRect? {
+    func choose(hint: String = "拖出录制区域 · 松开后开始 · Esc 取消") async -> CGRect? {
         let screens = NSScreen.screens
         guard let primaryTop = screens.first?.frame.maxY else { return nil }
         return await withCheckedContinuation { result in
@@ -30,6 +30,7 @@ final class RecordingSelection: NSObject {
                 panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
                 panel.setFrame(screen.frame, display: false)
                 let view = RegionView(frame: CGRect(origin: .zero, size: screen.frame.size))
+                view.hint = hint
                 view.primaryTop = primaryTop
                 view.finish = { [weak self] in self?.finish($0) }
                 panel.contentView = view
@@ -62,7 +63,7 @@ private final class RegionView: NSView {
     var primaryTop: CGFloat = 0
     private var anchor: CGPoint?
     private var area: CGRect?
-    private var hint = "拖出录制区域 · 松开后开始 · Esc 取消"
+    var hint = ""
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }

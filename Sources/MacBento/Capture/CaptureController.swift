@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 面板传入整屏目标和单次麦克风选择。RecordingMicrophone 核实权限与输入。ColorController 临时隐藏调光遮罩。
- * [OUTPUT]: CaptureController 只允许一次任务。整屏目标失效即中断。保存成功的截图仅登记文件身份，麦克风录制另查音轨。
+ * [INPUT]: ScreenRegionIO 读取框选单帧。面板传入整屏目标和单次麦克风选择。RecordingMicrophone 核实权限与输入。ColorController 临时隐藏调光遮罩。
+ * [OUTPUT]: CaptureController 让框选识别、截屏与录屏互斥。整屏目标失效即中断。保存成功的截图仅登记文件身份，麦克风录制另查音轨。
  * [POS]: 仅主动发起的面板录制会等待授权。结束或取消时释放临时菜单并恢复窗口。音轨缺失仍保留影片。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -49,6 +49,7 @@ final class CaptureController: NSObject, ObservableObject {
             if origin == .quick, action == next { stop() }
             return
         }
+        guard picker == nil else { return }
         saved = nil
         do {
             target = try CaptureDisplay.target(next, from: origin, selected: display,
@@ -93,9 +94,49 @@ final class CaptureController: NSObject, ObservableObject {
     }
 
     // MARK: - 只隐藏原本可见且未最小化的主窗口。用户切到别的应用后不抢焦点。
+    private func hideWindow() throws -> () -> Void {
+        guard let window = Self.controlWindow, window.isVisible, !window.isMiniaturized else { return {} }
+        guard window.attachedSheet == nil, !window.styleMask.contains(.fullScreen) else {
+            throw CaptureError.fullScreen
+        }
+        let wasKey = window.isKeyWindow
+        window.orderOut(nil)
+        return {
+            guard window === Self.controlWindow, !window.isVisible else { return }
+            if wasKey && NSApp.isActive { window.makeKeyAndOrderFront(nil) }
+            else { window.orderBack(nil) }
+        }
+    }
+
+    // MARK: - 识别页拥有异步任务。持有选框直到交付单帧，不借用截屏的保存选项。
+    func scanRegion(using io: ScreenRegionIO) async throws -> CGImage {
+        try Task.checkCancellation()
+        guard action == nil, picker == nil else { throw ScreenRegion.Issue.busy }
+        let selection = RecordingSelection()
+        picker = selection
+        defer { picker = nil }
+        guard io.authorize() else { throw ScreenRegion.Issue.permission }
+        try Task.checkCancellation()
+        let restore = try hideWindow()
+        defer { restore() }
+        let initial = io.displays()
+        let area = await withTaskCancellationHandler {
+            await io.choose(selection)
+        } onCancel: {
+            Task { @MainActor in selection.cancel() }
+        }
+        try Task.checkCancellation()
+        guard let area else { throw CancellationError() }
+        let region = try ScreenRegion(area: area, displays: initial)
+        guard region.display.available(in: io.displays()) else { throw ScreenRegion.Issue.changed }
+        let image = try await io.read(region)
+        try Task.checkCancellation()
+        guard region.display.available(in: io.displays()) else { throw ScreenRegion.Issue.changed }
+        return image
+    }
+
     private func perform(_ plan: CapturePlan) async {
-        var hidden: NSWindow?
-        var wasKey = false
+        var restore: (() -> Void)?
         defer {
             removeStatus()
             if target != nil {
@@ -115,10 +156,7 @@ final class CaptureController: NSObject, ObservableObject {
             authorizing = false
             action = nil
             task = nil
-            if let hidden, hidden === Self.controlWindow, !hidden.isVisible {
-                if wasKey && NSApp.isActive { hidden.makeKeyAndOrderFront(nil) }
-                else { hidden.orderBack(nil) }
-            }
+            restore?()
         }
         do {
             try Task.checkCancellation()
@@ -126,14 +164,7 @@ final class CaptureController: NSObject, ObservableObject {
             try Task.checkCancellation()
             authorizing = false
             message = nil
-            if let window = Self.controlWindow, window.isVisible, !window.isMiniaturized {
-                guard window.attachedSheet == nil, !window.styleMask.contains(.fullScreen) else {
-                    throw CaptureError.fullScreen
-                }
-                hidden = window
-                wasKey = window.isKeyWindow
-                window.orderOut(nil)
-            }
+            restore = try hideWindow()
             var area: CGRect?
             if plan.action == .recordArea {
                 let selection = RecordingSelection()

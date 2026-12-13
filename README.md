@@ -125,10 +125,10 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 | 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
 | 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU、内存或磁盘读写速率排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU, memory, disk reads or disk writes. |
 | 截屏与录屏 / Capture | 截取指定屏幕、窗口或选区。可录制指定屏幕或选区，在页面单次启用麦克风。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture a chosen display, a window or a selection. Record a chosen display or a region with optional microphone input. Click Stop in the menu bar or repeat the same shortcut. |
-| 二维码 / QR codes | 在本机把文字或网址生成二维码，复制图片或导出 PNG。选图或粘贴图片可识别多个二维码。只显示文字，不自动打开链接。离页即清空。 | Create QR codes locally from text or a URL. Copy the image or export PNG. Choose or paste an image to read multiple codes as text. Links stay closed. Leaving clears the page. |
+| 二维码 / QR codes | 在本机把文字或网址生成二维码，复制图片或导出 PNG。框选屏幕、选图或粘贴图片可识别多个二维码。只显示文字，不自动打开链接。离页即清空。 | Create QR codes locally from text or a URL. Copy the image or export PNG. Select a screen region, choose a file or paste an image to read multiple codes as text. Links stay closed. Leaving clears the page. |
 | 纯文本工具 / Plain text | 手动输入或粘贴，清除格式、去除行首尾空格、删除空行、逐行去重、合并断行或转换大小写。核对字数和预览后复制。离开时清空。 | Type or paste text. Strip formatting, trim lines, remove blank or duplicate lines, join wrapped text or change case. Review counts and preview before copying. Leaving clears the text. |
 | 图片转换 / Image export | 多选本机图片，批量缩小、压缩或转换格式。 | Resize, compress or convert local images in batches. |
-| 图片转文字 / Text recognition | 选图或点击粘贴图片。在本机识别中英文，支持编辑和复制。离开页面后清空。 | Choose or explicitly paste an image. Recognize, edit and copy Chinese and English text locally. Results clear when leaving the page. |
+| 图片转文字 / Text recognition | 框选屏幕、选图或粘贴图片。在本机识别中英文，支持编辑和复制。离开页面后清空。 | Select a screen region, choose a file or paste an image. Recognize, edit and copy Chinese and English text locally. Results clear when leaving the page. |
 | 所有工具 / All tools | 按名称或用途搜索。只有一个结果时按回车打开。右键菜单栏图标可返回首页。 | Search by name or use. Press Return to open a single match. Right-click the menu bar icon to return home. |
 | 菜单栏 / Menu bar | 点击图标调节亮度、音量和缩放。右键打开工具。可选仅在菜单栏启动。 | Click for brightness, volume and scaling. Right-click for tools. Menu-bar-only startup is optional. |
 | 内建显示屏 / Built-in display | 开盖后选择已断开的内建屏，点击“重新连接”。镜像时可从这里进入排列设置。 | With the lid open, select the disconnected built-in panel and choose 重新连接 (Reconnect). Mirrored panels link to Layout. |
@@ -159,6 +159,10 @@ Right-click the icon and choose 自定菜单栏… (Customize Menu Bar). Pick a 
 Hidden battery and volume controls make no device requests. Hardware and enabled combined brightness share one backlight reading. Hiding both skips it. The right-click menu keeps its own battery entry.
 
 **文字对比度 / Text contrast**
+
+在“图片转文字”或“二维码 → 识别”点击“框选屏幕…”。首次使用时允许屏幕录制。在同一屏幕上拖动，松开后识别。按 Esc 取消。只读取选区一帧，不保存图片，也不写剪贴板。截屏或录屏期间无法框选。
+
+Click 框选屏幕… in Text Recognition or QR Code reading. Allow Screen Recording on first use. Drag on one screen and release to scan, or press Esc to cancel. The single frame stays in memory and leaves the clipboard untouched. Finish any active capture or recording first.
 
 在“屏幕取色”展开“文字对比度”。选择前景或背景，手填颜色、点击取色或选用最近颜色。交换两色可预览不同组合。普通和大文本的 AA、AAA 判定使用未经舍入的原始比值。仅比较不透明的 sRGB 色值。
 
