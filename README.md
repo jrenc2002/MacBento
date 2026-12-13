@@ -759,9 +759,9 @@ MACBENTO_TEST_AWAKE_LID=1 swift test --filter AdvancedTests.testClosedLidLeavesO
 MACBENTO_TEST_SLEEPING_LID=1 swift test --filter AdvancedTests.testClosedLidWithoutExternalDesktop
 ```
 
-默认测试不切换屏幕。下列命令短暂增加一个 27 英寸虚拟桌面。它用快捷指令共用的连接逻辑核对离线、连接、重复连接和断开。它核对设备类型、像素密度和首选模式。按 16∶9 验证 1024 至 1280 宽的 17 档。验证 200% 至 205% 六档后，按 203% 查找、切换并还原 HiDPI 模式。最后断开虚拟屏。测试同时检查整屏目标在改尺寸和断开后失效。只生成录屏参数，不采集画面。桌面排列会短暂变化。
+默认测试不切换屏幕。下列命令短暂增加一个 27 英寸虚拟桌面。它用快捷指令共用的连接逻辑核对离线、连接、重复连接和断开。它核对设备类型、像素密度和首选模式。按 16∶9 验证 1024 至 1280 宽的 17 档。验证 200% 至 205% 六档后，按 203% 查找、切换并还原 HiDPI 模式。用 JSON 命令切换并读回模式，逐项核对屏幕编号与 UUID。最后断开虚拟屏。测试同时检查整屏目标在改尺寸和断开后失效。只生成录屏参数，不采集画面。桌面排列会短暂变化。
 
-The default tests leave display modes alone. The command below briefly adds a 27-inch virtual desktop. It exercises the Shortcuts connection logic from offline through repeated connection and disconnection. It checks device type, pixel density, the preferred mode, 17 exact 16∶9 steps from 1024 to 1280 pixels wide and six magnification levels from 200% to 205%. It looks up 203%, switches modes, restores the initial mode and disconnects the virtual screen. It also checks that changing the dimensions or disconnecting the display invalidates a prior capture target. It builds recording arguments without capturing any content. Desktop layout changes briefly.
+The default tests leave display modes alone. The command below briefly adds a 27-inch virtual desktop. It exercises the Shortcuts connection logic from offline through repeated connection and disconnection. It checks device type, pixel density, the preferred mode, 17 exact 16∶9 steps from 1024 to 1280 pixels wide and six magnification levels from 200% to 205%. It looks up 203%, switches modes, restores the initial mode and checks display IDs and UUIDs on a JSON mode change and readback before disconnecting. It also checks that changing the dimensions or disconnecting the display invalidates a prior capture target. It builds recording arguments without capturing any content. Desktop layout changes briefly.
 
 ```sh
 MACBENTO_TEST_VIRTUAL=1 swift test --filter LiveVirtualTests

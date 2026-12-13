@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 仅在显式启用时用 VirtualAutomation 驱动独立 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。
- * [OUTPUT]: 核对快捷指令连接状态、屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
+ * [INPUT]: 仅在显式启用时用 VirtualAutomation 驱动独立 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。JSONCommand 在已核验虚拟屏上设置并读回模式。
+ * [OUTPUT]: 核对快捷指令连接状态、屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、文本与 JSON 命令、快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。仅生成采集参数，不启动录制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -193,6 +193,32 @@ final class LiveVirtualTests: XCTestCase {
             XCTAssertEqual(result, #"{"confirmed":true}"#)
             try await waitFor("命令行读回") { live()?.current == mode }
             print("CLI verified", mode.id)
+        }
+        // 只对测试创建的虚拟屏执行一次写入及一次读回。模式变化后仍须指向同一屏幕。
+        for mode in [next, desktop.current] {
+            let size = "\(mode.width)x\(mode.height)"
+            let request = """
+            {"commands":["set","get"],"parameters":{"type":"VirtualScreen","displayID":"\(id)",
+             "UUID":"\(desktop.uuid)","resolution":"\(size)","hiDPI":"on","refreshRate":"60Hz"}}
+            """
+            let reply = await JSONCommand.respond(["json", "-request=" + request])
+            XCTAssertTrue(reply.success)
+            let data = try XCTUnwrap(JSONSerialization.jsonObject(with: reply.data) as? [String: Any])
+            let items = try XCTUnwrap(data["results"] as? [[String: Any]])
+            XCTAssertEqual(items.count, 6)
+            for item in items {
+                let target = try XCTUnwrap(item["target"] as? [String: Any])
+                XCTAssertEqual(target["UUID"] as? String, desktop.uuid)
+                XCTAssertEqual(target["displayID"] as? UInt32, id)
+            }
+            let reads = items.filter { $0["operation"] as? String == "get" }
+            XCTAssertEqual(reads.compactMap { $0["feature"] as? String }, ["resolution", "hiDPI", "refreshRate"])
+            XCTAssertEqual(reads.first?["value"] as? String, size)
+            XCTAssertTrue(items.filter { $0["operation"] as? String == "set" }.allSatisfy {
+                $0["writeState"] as? String == "confirmed"
+            })
+            try await waitFor("JSON 命令读回") { live()?.current == mode }
+            print("JSON verified", mode.id)
         }
         // 直接执行快捷指令动作，使用同一台已核验虚拟屏的模式选项。
         let query = ModeEntityQuery()
