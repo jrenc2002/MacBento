@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 用户主动提交文本或选中最近颜色。NSColorSampler 和 ImagePaletteSection 分别提供屏幕与图片颜色。
- * [OUTPUT]: PixelPanel 与图片取色共用八位 sRGB 色块。提供三种可复制文本与前景和背景的文字对比度。
- * [POS]: Pixel 的系统边界。四个入口共用选色逻辑。只有 PixelPalette 保留最近颜色，离页清空图片。
+ * [INPUT]: 手填色值、最近使用和常用颜色共用选色入口。NSColorSampler 和 ImagePaletteSection 提供屏幕与图片颜色。
+ * [OUTPUT]: PixelPanel 展示 sRGB 色块、可复制的色值与代码和文字对比度。ColorSwatchSection 接收当前色。
+ * [POS]: Pixel 的系统边界。仅点按复制才写剪贴板。清除最近记录不删除常用色，离页清空图片。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -11,10 +11,18 @@ extension PixelColor {
     var paint: Color {
         Color(.sRGB, red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
     }
+
+    var swatch: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        return shape.fill(paint)
+            .overlay(shape.strokeBorder(.primary.opacity(0.13)))
+            .accessibilityHidden(true)
+    }
 }
 
 @MainActor
 struct PixelPanel: View {
+    let swatchStore: ColorSwatchStore
     @ObservedObject private var palette = PixelPalette.shared
     @StateObject private var image = ImagePaletteSession()
     @State private var checking = false
@@ -23,6 +31,11 @@ struct PixelPanel: View {
     @State private var sampling = false
     @State private var error: String?
     @State private var copied: String?
+    @State private var format = PixelColor.CodeFormat.css
+
+    init(swatchStore: ColorSwatchStore = .init()) {
+        self.swatchStore = swatchStore
+    }
 
     var body: some View {
         Form {
@@ -60,7 +73,7 @@ struct PixelPanel: View {
             Section("sRGB · 每个通道 8 位") {
                 if let color = palette.colors.first {
                     HStack(spacing: 20) {
-                        swatch(color).frame(width: 104, height: 104)
+                        color.swatch.frame(width: 104, height: 104)
                         VStack(spacing: 7) {
                             valueRow("HEX", color.hex)
                             Divider()
@@ -69,19 +82,31 @@ struct PixelPanel: View {
                             valueRow("HSL", color.hsl)
                         }
                     }.padding(.vertical, 6)
+                    HStack(spacing: 10) {
+                        Picker("代码格式", selection: $format) {
+                            ForEach(PixelColor.CodeFormat.allCases, id: \.self) { item in
+                                Text(item.rawValue).tag(item)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 104)
+                        .onChange(of: format) { copied = nil }
+                        copyValue(format.rawValue, color.code(format))
+                    }
                 } else {
                     Label("取色或输入色值后，可在这里复制结果。", systemImage: "paintpalette")
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 116)
                 }
             }
+            ColorSwatchSection(store: swatchStore, current: palette.colors.first, select: select)
             if !palette.colors.isEmpty {
                 Section {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 10)], spacing: 12) {
                         ForEach(palette.colors, id: \.self) { color in
                             Button { select(color) } label: {
                                 VStack(spacing: 5) {
-                                    swatch(color).frame(height: 40)
+                                    color.swatch.frame(height: 40)
                                     Text(color.hex).font(.system(.caption, design: .monospaced))
                                 }.contentShape(Rectangle())
                             }
@@ -110,21 +135,14 @@ struct PixelPanel: View {
         .onDisappear { image.clear() }
     }
 
-    private func swatch(_ color: PixelColor) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        return shape.fill(color.paint)
-            .overlay(shape.strokeBorder(.primary.opacity(0.13)))
-            .accessibilityHidden(true)
-    }
-
-    // MARK: - 两个位置共享屏幕与图片取色、手填和最近颜色。交换只改变预览，不改动取色记录。
+    // MARK: - 所有选色入口共用前景与背景。交换只改变预览，不改动取色记录。
     private var contrastCheck: some View {
         let ratio = contrast.ratio
         let displayed = (ratio * 100).rounded(.down) / 100
         return VStack(alignment: .leading, spacing: 12) {
             Text(palette.colors.isEmpty
                  ? "当前为黑白示例。先选前景或背景，再取色或输入色值。"
-                 : "先选前景或背景，再取色、输入色值或点选最近颜色。")
+                 : "先选前景或背景，再取色、输入色值或点选色块。")
                 .foregroundStyle(.secondary)
             HStack {
                 Picker("写入位置", selection: $contrast.target) {
@@ -184,7 +202,14 @@ struct PixelPanel: View {
     private func valueRow(_ label: String, _ text: String) -> some View {
         HStack(spacing: 10) {
             Text(label).foregroundStyle(.secondary).frame(width: 36, alignment: .leading)
+            copyValue(label, text)
+        }
+    }
+
+    private func copyValue(_ label: String, _ text: String) -> some View {
+        HStack(spacing: 10) {
             Text(text).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button {
                 let pasteboard = NSPasteboard.general

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 手填的 HEX 或 RGB 文本，以及已转换到 sRGB 空间的三个浮点分量。
- * [OUTPUT]: PixelColor 生成八位色值与可复制的 HEX、RGB 和 HSL。PixelPalette 按最近使用顺序去重。
+ * [OUTPUT]: PixelColor 用同一组八位分量生成 HEX、RGB、HSL、CSS、SwiftUI、AppKit 和 0–1 RGB。PixelPalette 按最近使用顺序去重。
  * [POS]: Pixel 的换算和会话记录。不接触屏幕、剪贴板或磁盘。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,6 +56,30 @@ struct PixelColor: Hashable {
 
     var hex: String { String(format: "#%02X%02X%02X", red, green, blue) }
     var rgb: String { "rgb(\(red), \(green), \(blue))" }
+
+    // MARK: - 代码使用明确的 sRGB 色域。六位小数可无损还原每个八位通道。
+    enum CodeFormat: String, CaseIterable {
+        case css = "CSS"
+        case swiftUI = "SwiftUI"
+        case appKit = "AppKit"
+        case unitRGB = "0–1 RGB"
+    }
+
+    func code(_ format: CodeFormat) -> String {
+        func unit(_ value: UInt8) -> String {
+            (Double(value) / 255).formatted(.number.locale(Locale(identifier: "en_US_POSIX"))
+                .precision(.fractionLength(0...6)))
+        }
+        var r: String { unit(red) }
+        var g: String { unit(green) }
+        var b: String { unit(blue) }
+        switch format {
+        case .swiftUI: return "Color(.sRGB, red: \(r), green: \(g), blue: \(b))"
+        case .appKit: return "NSColor(srgbRed: \(r), green: \(g), blue: \(b), alpha: 1)"
+        case .unitRGB: return "\(r), \(g), \(b)"
+        case .css: return "color: \(hex);"
+        }
+    }
 
     // MARK: - 保留两位小数。复制的 CSS 在不同系统区域下都使用小数点。
     var hsl: String {

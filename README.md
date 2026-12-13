@@ -77,7 +77,7 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 |---|---|---|
 | 快速分屏 / Quick tiling | 右键菜单栏图标，选择分屏位置。支持半屏、四角、三等分、三分之二、居中、铺满、跨屏和还原。 | Right-click the menu bar icon to tile a window. Choose halves, corners, thirds, two thirds, center, maximize, move between displays or restore. |
 | 快速启动 / App launcher | 按名称、拼音或首字母搜索本机应用。按方向键选择，回车启动。可收藏或在访达中定位。 | Find local apps by name, pinyin or initials. Use the arrow keys and Return, add favorites or reveal apps in Finder. |
-| 屏幕取色 / Color picker | 点击取色或手填色值。复制 HEX、RGB 或 HSL。最近 12 个颜色仅保留到退出应用。 | Sample a pixel or enter a color. Copy HEX, RGB or HSL. The last 12 colors stay in memory until the app quits. |
+| 屏幕取色 / Color picker | 取色或手填色值。复制 HEX、RGB、HSL、CSS、SwiftUI、AppKit 或 0–1 RGB。最近 12 色仅保留到退出。可在本机命名保存 32 个常用颜色。 | Sample or type a color. Copy HEX, RGB, HSL, CSS, SwiftUI, AppKit or unit RGB. The last 12 colors clear on quit. Save up to 32 named colors locally. |
 | 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
 | 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU、内存或磁盘读写速率排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU, memory, disk reads or disk writes. |
 | 截屏与录屏 / Capture | 截取指定屏幕、窗口或选区。可录制指定屏幕或选区，页面可单次勾选麦克风和系统声音。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture a chosen display, a window or a selection. Record a chosen display or a region with optional microphone input and system audio. Click Stop in the menu bar or repeat the same shortcut. |
