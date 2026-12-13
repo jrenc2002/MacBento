@@ -1,16 +1,44 @@
 /**
- * [INPUT]: Workspace 给出当前屏、分组和模式试用器。硬件操作复用 DisplayHardware 的串行队列。
- * [OUTPUT]: 单屏操作先写来源屏，再同步在线目标。全屏快捷键按屏独立写入，避免重复调整组员。
+ * [INPUT]: Workspace 给出屏幕快照、主屏和分组。硬件操作复用 DisplayHardware 的串行队列。
+ * [OUTPUT]: GroupDisplays 保留直接调节，排除无法唯一识别的同步成员。全屏快捷键按屏独立写入，避免重复调整组员。
  * [POS]: 限于本应用界面和亮度快捷键。脚本、系统与其他应用的写入不会触发连锁操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 
+struct GroupDisplays {
+    private let screens: [DisplayInfo]
+    let online: Set<String>
+    let primary: String?
+
+    init(_ screens: [DisplayInfo]) {
+        self.screens = screens
+        let byUUID = Dictionary(grouping: screens, by: \.uuid)
+        let byID = Dictionary(grouping: screens, by: \.id)
+        online = Set(screens.filter {
+            !$0.uuid.isEmpty && byUUID[$0.uuid]?.count == 1 && byID[$0.id]?.count == 1
+        }.map(\.uuid))
+        let marked = screens.filter(\.primary)
+        primary = marked.count == 1 && online.contains(marked[0].uuid) ? marked[0].uuid : nil
+    }
+
+    func label(_ name: String, uuid: String) -> String {
+        let title = name + " · " + uuid.suffix(6)
+        if online.contains(uuid) { return title + (uuid == primary ? "（主屏）" : "") }
+        return title + (screens.contains { $0.uuid == uuid } ? "（标识冲突）" : "（离线）")
+    }
+
+    func members(for id: CGDirectDisplayID, control: DisplayGroup.Control, groups: [DisplayGroup]) -> [DisplayInfo] {
+        let selected = screens.filter { $0.id == id }
+        guard selected.count == 1, let source = selected.first else { return [] }
+        let targets = DisplayGroup.targets(groups, from: source.uuid, control: control, online: online, primary: primary)
+        return [source] + screens.filter { $0.id != id && targets.contains($0.uuid) }
+    }
+}
+
 extension Workspace {
     func members(for id: CGDirectDisplayID, control: DisplayGroup.Control) -> [DisplayInfo] {
-        guard let source = screens.first(where: { $0.id == id }) else { return [] }
-        let targets = DisplayGroup.targets(groups, from: source.uuid, control: control, online: Set(screens.map(\.uuid)))
-        return [source] + screens.filter { $0.id != id && targets.contains($0.uuid) }
+        GroupDisplays(screens).members(for: id, control: control, groups: groups)
     }
 
     func dim(_ display: DisplayInfo, to value: Double) {

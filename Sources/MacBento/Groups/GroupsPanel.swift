@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供当前设备和已保存的组。编辑器只修改草稿。
- * [OUTPUT]: GroupsPanel 管理组的来源、在线条件及同步范围，也可在单屏试用相近的界面尺寸。
+ * [OUTPUT]: GroupsPanel 显示组状态与尺寸试用。GroupRouteEditor 在组默认来源之上配置各项名单和主屏条件。
  * [POS]: 分组设置不立即写入硬件，只有调节控件或明确试用时才改显示值。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,6 +13,7 @@ struct GroupsPanel: View {
     @State private var deleting: DisplayGroup?
 
     var body: some View {
+        let displays = GroupDisplays(workspace.screens)
         Form {
             Section {
                 HStack {
@@ -27,8 +28,8 @@ struct GroupsPanel: View {
                         HStack {
                             Toggle(group.name, isOn: $group.enabled).toggleStyle(.switch)
                             Spacer()
-                            let online = Set(workspace.screens.map(\.uuid))
-                            Text(group.enabled ? (group.active(online: online) ? "同步中" : "等待连接") : "已停用")
+                            let active = group.active(online: displays.online, primary: displays.primary)
+                            Text(group.enabled ? (active ? "同步中" : "等待条件满足") : "已停用")
                                 .foregroundStyle(.secondary)
                             Button("编辑…") { draft = group }
                             Button("删除", systemImage: "trash", role: .destructive) { deleting = group }
@@ -40,7 +41,7 @@ struct GroupsPanel: View {
                     }.padding(.vertical, 3)
                 }
             } footer: {
-                Text("在概览、菜单栏、色彩或硬件页调节时，同组显示器跟随变化。硬件按百分比同步。")
+                Text("在概览、菜单栏、色彩或硬件页调节时，所选接收屏幕跟随变化。硬件按百分比同步。")
             }
             Section {
                 if let reference = workspace.screens.first(where: { $0.id == referenceID }) ?? workspace.screens.first {
@@ -86,36 +87,36 @@ private struct GroupEditor: View {
     }
 
     var body: some View {
+        let displays = GroupDisplays(workspace.screens)
         VStack(spacing: 0) {
             Form {
                 TextField("组名称", text: $draft.name)
                 Section("成员") {
                     ForEach(available.keys.sorted(), id: \.self) { id in
                         let name = available[id] ?? id
-                        let online = workspace.screens.contains { $0.uuid == id }
-                        Toggle(name + " · " + id.suffix(6) + (online ? "" : "（离线）"), isOn: Binding(
+                        Toggle(displays.label(name, uuid: id), isOn: Binding(
                             get: { draft.members[id] != nil },
-                            set: { included in
-                                draft.members[id] = included ? name : nil
-                                if !included && draft.source == id { draft.source = nil }
-                            }))
+                            set: { draft.setMember(id, name: $0 ? name : nil) }))
+                            .disabled(draft.members[id] == nil && !displays.online.contains(id))
                     }
                 }
                 Section("同步条件") {
-                    Picker("调节来源", selection: $draft.source) {
+                    Picker("默认来源", selection: $draft.source) {
                         Text("任意成员").tag(String?.none)
                         ForEach(draft.members.keys.sorted(), id: \.self) { id in
-                            Text((available[id] ?? id) + " · " + id.suffix(6)).tag(Optional(id))
+                            Text(displays.label(available[id] ?? id, uuid: id)).tag(Optional(id))
                         }
                     }
                     Toggle("仅所有成员都在线时同步", isOn: $draft.requireAll)
                 }
-                Section("同步项目") {
+                Section {
                     ForEach(DisplayGroup.Control.allCases, id: \.self) { control in
-                        Toggle(control.title, isOn: Binding(get: { draft.controls.contains(control) }, set: {
-                            if $0 { draft.controls.insert(control) } else { draft.controls.remove(control) }
-                        }))
+                        GroupRouteEditor(draft: $draft, control: control, displays: displays)
                     }
+                } header: {
+                    Text("同步项目")
+                } footer: {
+                    Text("默认由指定来源同步到其他成员。自定名单只同步勾选的屏幕，新增成员需另行勾选。")
                 }
             }.formStyle(.grouped)
             HStack {
@@ -133,5 +134,64 @@ private struct GroupEditor: View {
                           draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.padding()
         }.frame(width: 470, height: 555)
+    }
+}
+
+struct GroupRouteEditor: View {
+    @Binding var draft: DisplayGroup
+    let control: DisplayGroup.Control
+    let displays: GroupDisplays
+
+    private var custom: Binding<Bool> {
+        Binding(get: { draft[route: control] != nil }, set: {
+            draft[route: control] = $0 ? draft.defaultRoute : nil
+        })
+    }
+
+    private var rule: Binding<DisplayGroup.Route> {
+        Binding(get: { draft[route: control] ?? draft.defaultRoute }, set: { draft[route: control] = $0 })
+    }
+
+    private func includes<T>(_ item: T, in values: Binding<Set<T>>) -> Binding<Bool> {
+        Binding(get: { values.wrappedValue.contains(item) }, set: {
+            if $0 { values.wrappedValue.insert(item) } else { values.wrappedValue.remove(item) }
+        })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Toggle(control.title, isOn: includes(control, in: $draft.controls))
+                Spacer()
+                if draft.controls.contains(control) {
+                    Toggle("自定名单", isOn: custom)
+                }
+            }
+            if draft.controls.contains(control), let selection = draft[route: control] {
+                Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
+                    GridRow {
+                        Text("成员").frame(maxWidth: .infinity, alignment: .leading)
+                        Text("来源").gridColumnAlignment(.center)
+                        Text("接收").gridColumnAlignment(.center)
+                    }.font(.caption).foregroundStyle(.secondary)
+                    ForEach(draft.members.keys.sorted(), id: \.self) { id in
+                        let label = displays.label(draft.members[id] ?? id, uuid: id)
+                        GridRow {
+                            Text(label).lineLimit(1).truncationMode(.middle)
+                            Toggle("允许\(label)发起同步", isOn: includes(id, in: rule.sources)).labelsHidden()
+                            Toggle("允许\(label)接收同步", isOn: includes(id, in: rule.receivers)).labelsHidden()
+                        }
+                    }
+                }
+                Toggle("仅允许主屏发起同步", isOn: rule.primaryOnly)
+                if !selection.hasPair {
+                    Text("此项暂停同步。请选择不同的来源屏幕和接收屏幕。")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if selection.primaryOnly, displays.primary.map(selection.sources.contains) != true {
+                    Text("等待所选来源成为主屏。").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .toggleStyle(.checkbox)
     }
 }

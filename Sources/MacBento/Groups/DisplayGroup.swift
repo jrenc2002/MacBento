@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用显示器 UUID、设定的来源与当前在线列表。
- * [OUTPUT]: DisplayGroup 计算每次调节的直接目标。ScaleMatch 按逻辑点密度选择最接近的显示模式。
+ * [INPUT]: 使用组默认来源、各同步项目的可选名单、唯一在线 UUID 和主屏。
+ * [OUTPUT]: DisplayGroup 对每项单独判断来源与接收屏幕。ScaleMatch 按逻辑点密度选择最接近的显示模式。
  * [POS]: 纯值层不访问硬件。组可以重叠，目标不再转发给其他组。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,17 @@ struct DisplayGroup: Codable, Identifiable, Equatable {
         }
     }
 
+    // 自定名单只含明确选择的成员。空名单不会回退到整组。
+    struct Route: Codable, Equatable {
+        var sources: Set<String>
+        var receivers: Set<String>
+        var primaryOnly = false
+
+        var hasPair: Bool {
+            !sources.isEmpty && !receivers.isEmpty && (sources.count > 1 || sources != receivers)
+        }
+    }
+
     let id: UUID
     var name: String
     var members: [String: String]
@@ -27,6 +38,7 @@ struct DisplayGroup: Codable, Identifiable, Equatable {
     var enabled = true
     var requireAll = false
     var controls: Set<Control> = [.dimming]
+    private var routes: [String: Route]?
 
     init(name: String, members: [String: String] = [:]) {
         id = UUID()
@@ -34,20 +46,58 @@ struct DisplayGroup: Codable, Identifiable, Equatable {
         self.members = members
     }
 
-    func active(online: Set<String>) -> Bool {
-        guard enabled, source.map(online.contains) ?? true else { return false }
-        let present = members.keys.filter(online.contains).count
-        return present >= 2 && (!requireAll || present == members.count)
+    subscript(route control: Control) -> Route? {
+        get { routes?[control.rawValue] }
+        set {
+            if routes == nil, newValue != nil { routes = [:] }
+            routes?[control.rawValue] = newValue
+            if routes?.isEmpty == true { routes = nil }
+        }
     }
 
-    static func targets(_ groups: [Self], from uuid: String, control: Control, online: Set<String>) -> Set<String> {
+    var defaultRoute: Route {
+        let all = Set(members.keys)
+        return Route(sources: source.map { [$0] } ?? all, receivers: all)
+    }
+
+    mutating func setMember(_ uuid: String, name: String?) {
+        members[uuid] = name
+        guard name == nil else { return }
+        if source == uuid { source = nil }
+        for control in Control.allCases where self[route: control] != nil {
+            self[route: control]?.sources.remove(uuid)
+            self[route: control]?.receivers.remove(uuid)
+        }
+    }
+
+    private func eligible(_ control: Control, online: Set<String>, primary: String?) -> Route? {
+        guard enabled, controls.contains(control) else { return nil }
+        let present = online.intersection(members.keys)
+        guard present.count >= 2, !requireAll || present.count == members.count else { return nil }
+        var rule = self[route: control] ?? defaultRoute
+        rule.sources.formIntersection(present)
+        rule.receivers.formIntersection(present)
+        if rule.primaryOnly {
+            guard let primary, rule.sources.contains(primary) else { return nil }
+            rule.sources = [primary]
+        }
+        return rule.hasPair ? rule : nil
+    }
+
+    func active(online: Set<String>, primary: String? = nil) -> Bool {
+        controls.contains { eligible($0, online: online, primary: primary) != nil }
+    }
+
+    static func targets(_ groups: [Self], from uuid: String, control: Control,
+                        online: Set<String>, primary: String? = nil) -> Set<String> {
         guard online.contains(uuid) else { return [] }
         var result: Set<String> = [uuid]
-        for group in groups where group.members[uuid] != nil && group.controls.contains(control) {
-            guard group.source == nil || group.source == uuid, group.active(online: online) else { continue }
-            result.formUnion(group.members.keys)
+        for group in groups where group.members[uuid] != nil {
+            guard let rule = group.eligible(control, online: online, primary: primary),
+                  rule.sources.contains(uuid) else { continue }
+            result.formUnion(rule.receivers)
         }
-        return result.intersection(online)
+        return result
     }
 
     static let key = "displayGroups.v1"

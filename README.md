@@ -382,6 +382,16 @@ Enabled custom lists also appear in the left-click menu. The menu uses saved ent
 
 Saving a list sends no switch command. Verify the display and input before confirming. Switching away removes the Mac picture on that input. Some monitors require physical controls to switch back. Hardware writes use standard DDC code `0x60`. Command-line input codes are decimal.
 
+**显示器组分项同步 / Per-control display sync**
+
+选“显示器组”并编辑一个组。在“同步项目”中为硬件亮度、软件亮度、对比度、显示器音量或调色勾选“自定名单”。逐行选择“来源”和“接收”。例如，主屏亮度可同步到两块副屏，音量只同步到其中一块。勾选“仅允许主屏发起同步”后，来源还须是主屏。没有有效配对时，该项暂停。未自定的项目沿用组默认来源。
+
+自定名单不会自动加入新成员。保存不改变当前读数。用本应用的单屏控件调节时，重叠组的同一接收屏只更新一次。没有新增后台轮询。[同步设置参考](https://betterdisplay.pro/guide/interface-reference/settings/groups/group/synchronization/)
+
+In Display Groups, edit a group and enable 自定名单 (Custom list) for hardware brightness, software brightness, contrast, display volume or color. Choose sources and receivers per control. For example, share main display brightness with both secondary screens and volume with only one. Optionally require the source to be the main display. A control pauses without a valid pair. Other controls keep the group defaults.
+
+New members stay outside custom lists until selected. Saving leaves current settings unchanged. When using a single-display control in MacBento, shared receivers update only once across overlapping groups. No background polling is added. [Sync settings reference](https://betterdisplay.pro/guide/interface-reference/settings/groups/group/synchronization/)
+
 **组合亮度 / Combined brightness**
 
 选择显示器，打开“概览”。设备提供背光读数时，可开启“组合亮度”。默认关闭。概览和菜单栏共用这块屏幕的配置。单独调节硬件或软件亮度后，若两个读数无法对应同一位置，组合滑块显示“手动”。移动该滑块即可同步两路亮度。
