@@ -28,6 +28,7 @@
 - ActivityCostTests.swift 用合成进程核对采样器至多 16 字节、每行至多 64 字节、缺测后的快照预留与恢复、读写速率缺测与零、按可读数量缩容和整批替换。
 - ProcessMeterTests.swift 验证多核百分比、进程编号复用、重复编号读取失败、批量退出后的容量与存活进程的连续读数。
 - SystemMeterTests.swift 验证 CPU 回绕、内存页口径、多网卡速率、接口筛选和重置。
+- ActivityNavigationTests.swift 复核同帧父子进程跳转、暂停返回、编号复用和历史上限。
 - ActivitySessionTests.swift 用内存采样器验证按需启动、暂停、隐藏释放、历史长度与进程排序。
 - QRCodeTests.swift 用内存图片验证整格黑白像素、白边、容量、中文与网址往返、多码识别和取消。
 - PlainTextTests.swift 用假剪贴板验证纯文本粘贴与复制。覆盖组合字符、混合换行、长文、过期结果与取消。

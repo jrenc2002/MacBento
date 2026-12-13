@@ -1,29 +1,55 @@
 /**
- * [INPUT]: ActivityProcessTable 交付同一进程在本帧的资源读数。ProcessDetail 按需补齐任务和亲属进程信息。
- * [OUTPUT]: ActivityDetailPage 仅在可见且未暂停时按帧读取。ActivityDetailView 展示读数并提供返回入口。
- * [POS]: 详情与排行共享采样节拍。离页、换帧或暂停时取消在途任务，暂停保留已读快照。
+ * [INPUT]: ActivityProcessTable 提供当前帧和返回记录。ProcessDetail 只为已复核的亲属提供名称。
+ * [OUTPUT]: ActivityDetailRequest 把亲属编号绑定到采样帧。ActivityDetailPage 按进程与帧读取。ActivityDetailView 提供跳转和逐层返回。
+ * [POS]: 详情与排行共享采样节拍。换进程或换帧取消旧任务。暂停时仅在原快照上跳转。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
+
+struct ActivityDetailRequest: Equatable {
+    let process: ProcessIdentity
+    let sampledAt: ContinuousClock.Instant
+
+    init(_ row: ProcessReading, in frame: ActivityFrame) {
+        process = ProcessIdentity(row)
+        sampledAt = frame.sampledAt
+    }
+
+    // 名称来自 ProcessDetail 的启动时刻复核。同一编号在下一帧可能已指向另一个进程。
+    func target(_ id: Int32, detail: ProcessDetail, in frame: ActivityFrame) -> ProcessIdentity? {
+        guard sampledAt == frame.sampledAt, id > 0, id != process.pid, detail.names[id] != nil,
+              let row = frame.processes.first(where: { $0.id == id }), row.started > 0 else { return nil }
+        return ProcessIdentity(row)
+    }
+}
 
 struct ActivityDetailPage: View {
     let row: ProcessReading
     let frame: ActivityFrame
     let paused: Bool
-    let back: () -> Void
-    @State private var detail: ProcessDetail?
-    @State private var loading = true
+    @Binding var navigation: ActivityNavigation
+    @State private var response: (request: ActivityDetailRequest, detail: ProcessDetail?)?
 
     var body: some View {
-        ActivityDetailView(row: row, detail: detail, paused: paused, loading: loading, back: back)
-            .task(id: paused ? nil : frame.sampledAt) {
+        let request = ActivityDetailRequest(row, in: frame)
+        let matches = response?.request == request
+        let current = matches || (!paused && response?.request.process == request.process) ? response : nil
+        ActivityDetailView(row: row, detail: current?.detail, paused: paused, loading: current == nil,
+                           navigation: $navigation, follow: matches ? follow : nil)
+            .task(id: paused ? nil : request) {
                 guard !paused else { return }
                 let next = await ProcessDetail.sample(row, rows: frame.processes)
-                guard !Task.isCancelled else { return }
-                detail = next
-                loading = false
+                guard !Task.isCancelled, navigation.selected == request.process else { return }
+                response = (request, next)
             }
-            .onDisappear { detail = nil }
+            .onDisappear { response = nil }
+    }
+
+    private func follow(_ id: Int32) {
+        guard let response, let detail = response.detail, response.request.process == ProcessIdentity(row),
+              navigation.selected == response.request.process,
+              let destination = response.request.target(id, detail: detail, in: frame) else { return }
+        navigation.visit(destination)
     }
 }
 
@@ -32,16 +58,23 @@ struct ActivityDetailView: View {
     let detail: ProcessDetail?
     let paused: Bool
     let loading: Bool
-    let back: () -> Void
+    @Binding var navigation: ActivityNavigation
+    let follow: ((Int32) -> Void)?
 
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
-                Button(action: back) {
-                    Label("进程列表", systemImage: "chevron.left")
+                Button {
+                    navigation.back()
+                } label: {
+                    Label(navigation.nested ? "返回" : "进程列表", systemImage: "chevron.left")
                         .padding(.horizontal, 12).padding(.vertical, 7).toolSurface(radius: 16)
                 }
                 .buttonStyle(.plain).keyboardShortcut(.cancelAction)
+                if navigation.nested {
+                    Button("进程列表", systemImage: "list.bullet") { navigation.showList() }
+                        .labelStyle(.iconOnly).buttonStyle(.plain).help("返回进程列表")
+                }
                 Text(row.name).font(.headline).lineLimit(1).truncationMode(.middle).help(row.name)
                 Spacer(minLength: 4)
                 Text("PID \(String(row.id))").foregroundStyle(.secondary).monospacedDigit()
@@ -89,17 +122,35 @@ struct ActivityDetailView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .id(row.id)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
     }
 
-    private func relative(_ id: Int32, in detail: ProcessDetail) -> some View {
+    @ViewBuilder private func relative(_ id: Int32, in detail: ProcessDetail) -> some View {
+        if let name = detail.names[id], id > 0 {
+            Button { follow?(id) } label: {
+                relativeLabel(name, id: id, linked: true)
+            }
+            .buttonStyle(.plain).disabled(follow == nil)
+            .accessibilityHint("查看此进程的详情")
+        } else {
+            relativeLabel(detail.names[id] ?? "名称未提供", id: id, linked: false)
+        }
+    }
+
+    private func relativeLabel(_ name: String, id: Int32, linked: Bool) -> some View {
         HStack {
-            Text(detail.names[id] ?? "名称未提供").lineLimit(1).truncationMode(.middle)
+            Text(name).lineLimit(1).truncationMode(.middle)
             Spacer()
             Text("PID \(String(id))").foregroundStyle(.secondary).monospacedDigit()
+            if linked {
+                Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 12)
+        .contentShape(Rectangle())
     }
 
     private func value(_ label: String, _ reading: String) -> some View {

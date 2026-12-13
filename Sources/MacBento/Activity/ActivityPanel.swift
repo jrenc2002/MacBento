@@ -1,7 +1,7 @@
 /**
- * [INPUT]: WindowVisibility 报告可见性。ActivitySession 提供快照和有限历史。ProcessIdentity 将详情锁定到同一进程。
- * [OUTPUT]: ActivityPanel 显示整机概览与暂停开关。ActivityProcessTable 按 CPU、内存或磁盘读写排序。点按进程进入详情，返回后保留筛选。
- * [POS]: 活动监控的唯一入口。离开详情页即停止采样并丢弃读数。进程行按需绘制，不加载图标。
+ * [INPUT]: WindowVisibility 报告可见性。ActivitySession 提供快照和趋势。ActivityDetailPage 交付身份已核验的亲属。
+ * [OUTPUT]: ActivityPanel 提供整机概览与暂停开关。ActivityProcessTable 保留筛选和排序。ActivityNavigation 只记录进程身份。
+ * [POS]: 活动监控的唯一入口。返回时按启动时刻复核进程。页面隐藏即释放快照和返回记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -43,23 +43,43 @@ struct ActivityPanel: View {
     }
 }
 
+// MARK: - 父子进程可来回跳转。只保留最近的编号和启动时刻，不持有旧快照。
+struct ActivityNavigation {
+    static let limit = 32
+    private var path: [ProcessIdentity] = []
+    var selected: ProcessIdentity? { path.last }
+    var nested: Bool { path.count > 1 }
+
+    mutating func visit(_ process: ProcessIdentity) {
+        guard selected != process else { return }
+        if path.count == Self.limit { path.removeFirst() }
+        path.append(process)
+    }
+
+    mutating func back() { _ = path.popLast() }
+    mutating func showList() { path.removeAll() }
+}
+
 // MARK: - 排序、搜索与滚动仅使用当前快照。进程编号与名称共用一列，窄窗口也保留两项磁盘速率。
 struct ActivityProcessTable: View {
     let frame: ActivityFrame
     @Binding var order: ActivityFrame.Order
     @Binding var query: String
     var paused = false
-    @State private var selected: ProcessIdentity?
+    @State private var navigation = ActivityNavigation()
 
     var body: some View {
-        if let selected {
+        if let selected = navigation.selected {
             if let row = selected.resolve(in: frame.processes) {
-                ActivityDetailPage(row: row, frame: frame, paused: paused) { self.selected = nil }
+                ActivityDetailPage(row: row, frame: frame, paused: paused, navigation: $navigation)
             } else {
                 ContentUnavailableView {
                     Label("进程已退出或无法读取", systemImage: "questionmark.circle")
                 } actions: {
-                    Button("返回进程列表") { self.selected = nil }
+                    if navigation.nested {
+                        Button("返回上一个进程") { navigation.back() }.keyboardShortcut(.cancelAction)
+                    }
+                    Button("返回进程列表") { navigation.showList() }
                 }
             }
         } else {
@@ -87,7 +107,7 @@ struct ActivityProcessTable: View {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
                         Button {
-                            selected = ProcessIdentity(row)
+                            navigation.visit(ProcessIdentity(row))
                         } label: {
                             ProcessLine(row: row).frame(height: 42).contentShape(Rectangle())
                         }
