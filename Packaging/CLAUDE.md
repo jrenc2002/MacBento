@@ -7,6 +7,11 @@
 - Info.plist 使用 MacBento 展示名，沿用旧版标识。区分软件音效与系统声音录屏，说明单次麦克风录音和局域网访问用途，明文例外限定在私网。
 - Icon.swift 使用 AppKit 在构建时绘制 MacBento 的三格图标。
 - MacBento.png 为首页提供同一套图标的 256 像素预览。
+- README.md 汇集按工具分类的双语界面预览，仅引用同目录示例图。
+- Annotation.png 用缩放表演示原尺寸标注前的箭头与方框。
+- BatteryTrend.png 用模拟电流展示充放电切换和缺测留空。
+- VirtualMatch.png 展示虚拟屏比例和期望长边换算。
+- StreamPause.png 展示同源的两个示例输出分别播放和暂停。
 - FineScaling.png 用示例 4K 面板展示相邻放大率的桌面尺寸和可用模式。
 - SignalFormat.png 展示模拟外屏的传输色彩和试用时限。
 - SystemAudio.png 展示本次录入系统声音的选项和采集范围。

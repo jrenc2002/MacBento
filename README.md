@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.22.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.23.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -21,87 +21,15 @@ Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reu
 
 The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
 
-| 传输色彩 / Display signal | 录屏音源 / Recording audio |
+| 截图标注 / Screenshot markup | 电池趋势 / Battery trends |
 |---|---|
-| ![外屏格式与试用时限 / External output format and trial duration](Packaging/SignalFormat.png) | ![手动勾选本次录入系统声音 / System audio enabled for one recording](Packaging/SystemAudio.png) |
+| ![标记缩放档位 / Highlight a scaling step](Packaging/Annotation.png) | ![电量与电池端估算功率 / Charge and estimated battery power](Packaging/BatteryTrend.png) |
 
-| 进程详情 / Process details | 画面保护 / Picture protection |
+| 匹配比例 / Match aspect ratio | 画中画暂停 / Pause an output |
 |---|---|
-| ![示例进程的线程和父子关系 / Sample threads and process family](Packaging/ProcessDetail.png) | ![按屏保护旋转和 HDR / Protect rotation and HDR per display](Packaging/PictureProtection.png) |
+| ![选择比例和长边 / Choose a ratio and long edge](Packaging/VirtualMatch.png) | ![同一来源独立播放和暂停 / Independent playback for a shared source](Packaging/StreamPause.png) |
 
-| 拖动分屏 / Drag to tile | 单位换算 / Unit conversion |
-|---|---|
-| ![按住 Shift 拖至边角 / Shift-drag to an edge or corner](Packaging/WindowSnap.png) | ![27 英寸换算成厘米 / Convert 27 inches to centimeters](Packaging/UnitConversion.png) |
-
-| 图片取色 / Image palette | 电视电源 / TV power |
-|---|---|
-| ![图标中的五种主色与像素网格 / Five dominant colors and pixel magnifier](Packaging/ImagePalette.png) | ![手动请求和可选联动 / Manual commands and opt-in automation](Packaging/TVPower.png) |
-
-| 屏幕文字识别 / Screen text | 框选二维码 / Scan QR codes |
-|---|---|
-| ![框选并编辑识别结果 / Select an area and edit recognized text](Packaging/RegionText.png) | ![从选区读取二维码 / Read codes from a selection](Packaging/RegionQR.png) |
-
-| 色彩预设 / Color presets | 音量键目标 / Volume keys |
-|---|---|
-| ![按屏保存软件调光与调色参数 / Per-display dimming and color](Packaging/ColorPresets.png) | ![按输出名称选择外屏 / Match an external display by name](Packaging/VolumeTarget.png) |
-
-| 防休眠请求 / Sleep requests | 整屏目标 / Display capture |
-|---|---|
-| ![示例进程和电源请求 / Sample processes and power requests](Packaging/SleepRequests.png) | ![选择截屏和录屏的整屏目标 / Choose a display for screenshots and recording](Packaging/CaptureDisplay.png) |
-
-| 双窗分屏 / Tile two windows | 电量提醒 / Battery alerts |
-|---|---|
-| ![左右、上下、交换和成对还原 / Pair layouts, swap and restore](Packaging/WindowPair.png) | ![默认关闭的电量提醒 / Optional charge thresholds](Packaging/BatteryAlerts.png) |
-
-| 缩放范围 / Scale limits | 顶排媒体键 / Media keys |
-|---|---|
-| ![按屏设置缩放范围 / Per-display slider limits](Packaging/ScaleLimits.png) | ![顶排亮度和音量键 / Native brightness and volume keys](Packaging/MediaKeys.png) |
-
-| 快速分屏 / Quick tiling | 活动监控 / Activity |
-|---|---|
-| ![快速分屏布局 / Tiling layouts](Packaging/Tiling.png) | ![活动监控示例 / Activity with sample data](Packaging/Activity.png) |
-
-| 界面放大率 / Magnification | 已安装尺寸 / Installed sizes |
-|---|---|
-| ![缩放比例示例 / Scale preview](Packaging/Scale.png) | ![缩放核验示例 / Availability report](Packaging/ScalingAudit.png) |
-
-| 文字对比度 / Text contrast | 截屏与录屏 / Screenshots and recordings |
-|---|---|
-| ![前景和背景对比度 / Foreground and background contrast](Packaging/Contrast.png) | ![录屏选项 / Recording options](Packaging/Recording.png) |
-
-| 菜单布局 / Menu layout | 分屏预设 / Window presets |
-|---|---|
-| ![菜单栏的显示选项 / Menu visibility options](Packaging/MenuLayout.png) | ![保存分屏网格 / Save a tiling grid](Packaging/GridPresets.png) |
-
-<details>
-<summary>展开查看显示器菜单、防休眠和图片置顶 / Preview display controls, idle sleep prevention and pinned images</summary>
-
-| 菜单快捷操作 / Menu shortcuts | 输入源分组 / Input groups |
-|---|---|
-| ![色彩收藏和输入源 / Color favorites and inputs](Packaging/QuickMenu.png) | ![输入源编辑器 / Input editor](Packaging/Inputs.png) |
-
-| 临时防休眠 / Keep awake | 色彩试用 / Color profile preview |
-|---|---|
-| ![按需防休眠 / Optional idle sleep prevention](Packaging/Awake.png) | ![限时保留或恢复 / Keep or revert before timeout](Packaging/ProfilePreview.png) |
-
-![用缩放面板截图演示图片置顶 / Pinning a screenshot of the scale panel](Packaging/Pin.png)
-
-</details>
-
-<details>
-<summary>展开查看屏幕排列、收藏快捷键、电视遥控和图片转换 / Preview arrangement, favorite slots, TV remote and image export</summary>
-
-| 排列与镜像 / Layout | 图片转换 / Image export |
-|---|---|
-| ![示例双屏和网格 / Example dual display layout](Packaging/Arrangement.png) | ![导出选项 / Image formats and dimensions](Packaging/ImageExport.png) |
-
-| 分辨率收藏 / Resolution slots | 电视遥控 / TV remote |
-|---|---|
-| ![五个独立收藏位 / Five slots per display](Packaging/ResolutionSlots.png) | ![示例电视连接 / Sample TV connection](Packaging/TVRemote.png) |
-
-![镜像桌面共用编号提示 / Mirrored desktops share an overlay](Packaging/DisplayBadge.png)
-
-</details>
+[查看全部原生界面 / Browse the gallery](Packaging/README.md)
 
 原生界面预览使用示例数据。活动监控页仅在可见时读取进程列表。
 
