@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 使用组默认来源、各同步项目的可选名单、唯一在线 UUID 和主屏。
- * [OUTPUT]: DisplayGroup 对每项单独判断来源与接收屏幕。ScaleMatch 按逻辑点密度选择最接近的显示模式。
+ * [INPUT]: 使用组默认来源、各同步项目的可选名单与变化量开关、唯一在线 UUID 和主屏。
+ * [OUTPUT]: DisplayGroup 对每项单独判断来源与接收屏幕。重叠时同值优先。ScaleMatch 按逻辑点密度选择最接近的显示模式。
  * [POS]: 纯值层不访问硬件。组可以重叠，目标不再转发给其他组。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,8 @@ import Foundation
 struct DisplayGroup: Codable, Identifiable, Equatable {
     enum Control: String, Codable, CaseIterable {
         case dimming, backlight, contrast, volume, tone
+        var supportsDelta: Bool { self != .tone }
+
         var title: String {
             switch self {
             case .dimming: "软件亮度"
@@ -39,6 +41,7 @@ struct DisplayGroup: Codable, Identifiable, Equatable {
     var requireAll = false
     var controls: Set<Control> = [.dimming]
     private var routes: [String: Route]?
+    private var deltaControls: Set<Control>?
 
     init(name: String, members: [String: String] = [:]) {
         id = UUID()
@@ -52,6 +55,20 @@ struct DisplayGroup: Codable, Identifiable, Equatable {
             if routes == nil, newValue != nil { routes = [:] }
             routes?[control.rawValue] = newValue
             if routes?.isEmpty == true { routes = nil }
+        }
+    }
+
+    // 同步方式与来源名单独立。旧组没有此字段，仍按同值同步。
+    subscript(delta control: Control) -> Bool {
+        get { control.supportsDelta && deltaControls?.contains(control) == true }
+        set {
+            if newValue && control.supportsDelta {
+                if deltaControls == nil { deltaControls = [] }
+                deltaControls?.insert(control)
+            } else {
+                deltaControls?.remove(control)
+                if deltaControls?.isEmpty == true { deltaControls = nil }
+            }
         }
     }
 
@@ -90,12 +107,22 @@ struct DisplayGroup: Codable, Identifiable, Equatable {
 
     static func targets(_ groups: [Self], from uuid: String, control: Control,
                         online: Set<String>, primary: String? = nil) -> Set<String> {
-        guard online.contains(uuid) else { return [] }
-        var result: Set<String> = [uuid]
+        Set(distribution(groups, from: uuid, control: control, online: online, primary: primary).keys)
+    }
+
+    enum Method { case absolute, delta }
+
+    static func distribution(_ groups: [Self], from uuid: String, control: Control,
+                             online: Set<String>, primary: String?) -> [String: Method] {
+        guard online.contains(uuid) else { return [:] }
+        var result: [String: Method] = [uuid: .absolute]
         for group in groups where group.members[uuid] != nil {
             guard let rule = group.eligible(control, online: online, primary: primary),
                   rule.sources.contains(uuid) else { continue }
-            result.formUnion(rule.receivers)
+            let method: Method = group[delta: control] ? .delta : .absolute
+            for receiver in rule.receivers where result[receiver] != .absolute {
+                result[receiver] = method
+            }
         }
         return result
     }

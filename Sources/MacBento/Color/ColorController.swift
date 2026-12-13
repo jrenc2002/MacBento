@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ColorPresetChange 校验单屏预设。ModeRecovery 复核指向的桌面。ProfileQuickChoice 解析收藏。ToneCurve 与 ProfileSelection 读写显示状态。XDRTrial 在调色前交还色表。
- * [OUTPUT]: ColorController.current 供未加载工作区的应用退出时检查。shared 按屏暂停曲线，应用或撤销预设，限时试用 ICC。菜单和按键可试用指定或相邻收藏。截屏时可隐藏调光遮罩。
+ * [OUTPUT]: ColorController.current 供未加载工作区的应用退出时检查。shared 按屏暂停曲线，应用或撤销预设，限时试用 ICC。菜单和按键可试用指定或相邻收藏。截屏时可隐藏调光遮罩。组内同步变化量时按 UUID 读取软件亮度。
  * [POS]: Color 的主线程状态源。独立确认窗和色彩页共用连续时钟与原配置。退出时按 UUID 核对试用并撤回。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -64,6 +64,14 @@ final class ColorController: ObservableObject {
     }
 
     func brightness(for id: CGDirectDisplayID) -> Double { sessions[id]?.brightness ?? 1 }
+    // 同步变化量不能借用编号复用前的遮罩。仅核对本屏会话，不枚举其他桌面。
+    func brightness(for id: CGDirectDisplayID, expectedUUID: String) -> Double? {
+        guard DisplayCatalog.isOnline(id) else { return nil }
+        let current = session(for: id)
+        guard let actual = current.uuid, CFUUIDCreateString(nil, actual) as String == expectedUUID else { return nil }
+        return current.brightness
+    }
+
     func settings(for id: CGDirectDisplayID) -> ToneSettings { sessions[id]?.adjustment.settings ?? ToneSettings() }
     func isSuspended(for id: CGDirectDisplayID) -> Bool { sessions[id]?.adjustment.suspended ?? false }
     func previousProfile(for id: CGDirectDisplayID) -> ProfileSelection? { sessions[id]?.previousProfile }

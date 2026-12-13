@@ -411,9 +411,13 @@ Saving a list sends no switch command. Verify the display and input before confi
 
 选“显示器组”并编辑一个组。在“同步项目”中为硬件亮度、软件亮度、对比度、显示器音量或调色勾选“自定名单”。逐行选择“来源”和“接收”。例如，主屏亮度可同步到两块副屏，音量只同步到其中一块。勾选“仅允许主屏发起同步”后，来源还须是主屏。没有有效配对时，该项暂停。未自定的项目沿用组默认来源。
 
+“同步变化量”可分别用于软件亮度、硬件亮度、对比度和显示器音量。来源从 40% 调至 50% 时，接收屏从 60% 调至 70%，到达量程边界后停止。默认仍同步到相同值。同一接收屏同时命中两种规则时，同值优先。硬件变化量以实际读回为准。
+
 自定名单不会自动加入新成员。保存不改变当前读数。用本应用的单屏控件调节时，重叠组的同一接收屏只更新一次。没有新增后台轮询。[同步设置参考](https://betterdisplay.pro/guide/interface-reference/settings/groups/group/synchronization/)
 
 In Display Groups, edit a group and enable 自定名单 (Custom list) for hardware brightness, software brightness, contrast, display volume or color. Choose sources and receivers per control. For example, share main display brightness with both secondary screens and volume with only one. Optionally require the source to be the main display. A control pauses without a valid pair. Other controls keep the group defaults.
+
+Enable 同步变化量 (Sync changes) independently for software brightness, hardware brightness, contrast or display volume. A 40% to 50% change moves a receiver from 60% to 70%, within its own limits. Matching absolute values remains the default and takes priority for overlapping receivers. Hardware deltas use actual readback.
 
 New members stay outside custom lists until selected. Saving leaves current settings unchanged. When using a single-display control in MacBento, shared receivers update only once across overlapping groups. No background polling is added. [Sync settings reference](https://betterdisplay.pro/guide/interface-reference/settings/groups/group/synchronization/)
 

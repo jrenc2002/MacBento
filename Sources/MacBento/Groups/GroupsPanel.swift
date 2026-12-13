@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供当前设备和已保存的组。编辑器只修改草稿。
- * [OUTPUT]: GroupsPanel 显示组状态与尺寸试用。GroupRouteEditor 在组默认来源之上配置各项名单和主屏条件。
+ * [OUTPUT]: GroupsPanel 显示组状态与尺寸试用。GroupRouteEditor 在组默认来源之上配置各项名单、变化量和主屏条件。
  * [POS]: 分组设置不立即写入硬件，只有调节控件或明确试用时才改显示值。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,7 +41,7 @@ struct GroupsPanel: View {
                     }.padding(.vertical, 3)
                 }
             } footer: {
-                Text("在概览、菜单栏、色彩或硬件页调节时，所选接收屏幕跟随变化。硬件按百分比同步。")
+                Text("在概览、菜单栏、色彩或硬件页调节时，所选接收屏幕跟随变化。硬件按各屏量程换算百分比。")
             }
             Section {
                 if let reference = workspace.screens.first(where: { $0.id == referenceID }) ?? workspace.screens.first {
@@ -165,6 +165,13 @@ struct GroupRouteEditor: View {
                 Spacer()
                 if draft.controls.contains(control) {
                     Toggle("自定名单", isOn: custom)
+                }
+            }
+            if control.supportsDelta, draft.controls.contains(control) {
+                Toggle("同步变化量", isOn: $draft[delta: control])
+                if draft[delta: control] {
+                    Text("来源增加 10 个百分点，接收屏也增加 10 个百分点，直到达到上限。与同值同步重叠时，以同值为准。")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             if draft.controls.contains(control), let selection = draft[route: control] {

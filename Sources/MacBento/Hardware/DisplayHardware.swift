@@ -1,6 +1,6 @@
 /**
- * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection、CECDevice 和设备实际返回的量程。
- * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 按需发送，整机睡眠时限时等待待机指令。输入源、外屏音量、静音与对比度写入前复核身份。
+ * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、BacklightSample、MonitorConnection、CECDevice 和设备实际返回的量程。
+ * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 按需发送，整机睡眠时限时等待待机指令。LevelAdjustment 在同一队列内按原量程同步变化量。输入源、外屏音量、静音与对比度写入前复核身份。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,6 +14,59 @@ struct HardwareSnapshot {
 
     var brightness: Double? {
         appleBrightness ?? controls[.brightness]?.fraction
+    }
+}
+
+// MARK: - 变化量在同一轮硬件队列内读、写、核对。同值同步保留原来的单次读写。
+enum LevelAdjustment: Equatable {
+    case absolute(Double)
+    case measure(Double)
+    case offset(Double)
+
+    func target(from before: Double) throws -> Double {
+        guard (0...1).contains(before) else { throw HardwareError.unsupported }
+        switch self {
+        case let .absolute(value), let .measure(value):
+            guard (0...1).contains(value) else { throw HardwareError.range }
+            return value
+        case let .offset(delta):
+            guard (-1...1).contains(delta) else { throw HardwareError.range }
+            return min(1, max(0, before + delta))
+        }
+    }
+
+    // 队列已核对身份。绝对写入沿用原读写次数，变化量在写入前及读回时再核对身份。
+    func apply(current: () -> Bool, read: () throws -> DDCReading,
+               write: (UInt16) throws -> Void) throws -> Double {
+        let before = try read()
+        guard let level = before.fraction else { throw HardwareError.unsupported }
+        let next = try before.scaled(to: target(from: level))
+        if case .absolute = self { try write(next); return 0 }
+        guard current() else { throw HardwareError.noDevice }
+        guard next != before.current else { return 0 }
+        try write(next)
+        guard current() else { throw HardwareError.noDevice }
+        let after = try read()
+        guard current() else { throw HardwareError.noDevice }
+        guard after.maximum == before.maximum, after.current == next, let value = after.fraction else {
+            throw HardwareError.writeFailed
+        }
+        return value - level
+    }
+
+    func applyApple(_ before: Double, current: () -> Bool, read: () -> Double?,
+                    write: (Double) throws -> Void) throws -> Double {
+        let next = try target(from: before)
+        if case .absolute = self { try write(next); return 0 }
+        guard current() else { throw HardwareError.noDevice }
+        guard next != before else { return 0 }
+        try write(next)
+        guard current() else { throw HardwareError.noDevice }
+        guard let after = read(), BacklightSample(level: after).matches(next) else {
+            throw HardwareError.writeFailed
+        }
+        guard current() else { throw HardwareError.noDevice }
+        return after - before
     }
 }
 
@@ -136,17 +189,27 @@ enum DisplayHardware {
         guard (0...1).contains(value), feature.isContinuous else {
             throw HardwareError.range
         }
-        try await perform {
-            guard DisplayCatalog.isOnline(id) else { throw HardwareError.noDevice }
-            if let expectedUUID, DisplayCatalog.identity(id) != expectedUUID { throw HardwareError.noDevice }
-            if feature == .brightness, AppleBacklight.read(id) != nil {
-                try AppleBacklight.set(value, for: id)
-                return
+        _ = try await adjustLevel(.absolute(value), feature: feature, for: id, expectedUUID: expectedUUID)
+    }
+
+    static func adjustLevel(_ adjustment: LevelAdjustment, feature: DDCFeature, for id: CGDirectDisplayID,
+                            expectedUUID: String?) async throws -> Double {
+        guard feature.isContinuous else { throw HardwareError.unsupported }
+        return try await perform {
+            func current() -> Bool {
+                DisplayCatalog.isOnline(id) && (expectedUUID == nil || DisplayCatalog.identity(id) == expectedUUID)
+            }
+            guard current() else { throw HardwareError.noDevice }
+            if feature == .brightness, let before = AppleBacklight.read(id) {
+                return try adjustment.applyApple(before, current: current, read: {
+                    AppleBacklight.read(id)
+                }, write: { try AppleBacklight.set($0, for: id) })
             }
             guard CGDisplayIsBuiltin(id) == 0 else { throw HardwareError.unavailable }
             let monitor = try MonitorConnection(display: id)
-            let raw = try monitor.read(feature).scaled(to: value)
-            try monitor.write(raw, to: feature)
+            return try adjustment.apply(current: current, read: {
+                try monitor.read(feature)
+            }, write: { try monitor.write($0, to: feature) })
         }
     }
 
