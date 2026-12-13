@@ -1,7 +1,7 @@
 /**
- * [INPUT]: WindowTiler 给出最近两款应用。WindowPairAction 提供双窗布局。WindowGrid 和 WindowPresetStore 提供网格选区。
- * [OUTPUT]: TilingPanel 按应用顺序预览双窗，按次请求分屏。可保存和套用网格选区，替换和删除前确认旧记录。
- * [POS]: 分屏的原生工具页。保存不访问目标窗口。只有写入窗口需要辅助功能权限。
+ * [INPUT]: WindowTiler 给出最近两款应用。WindowSnapSession 提供可选拖动分屏。WindowPairAction 提供双窗布局。WindowGrid 和 WindowPresetStore 提供网格选区。
+ * [OUTPUT]: TilingPanel 单独开启拖动监听，按应用顺序预览双窗。可保存和套用网格选区，替换和删除前确认旧记录。
+ * [POS]: 分屏的原生工具页。保存不访问目标窗口。拖动分屏和窗口调整需要辅助功能权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -44,6 +44,7 @@ struct TilingPanel: View {
                     Label(message, systemImage: tiler.failed ? "exclamationmark.triangle" : "checkmark.circle")
                         .foregroundStyle(tiler.failed ? Color.orange : Color.secondary)
                 }
+                WindowSnapControl(session: .shared, trusted: trusted)
                 let pair = tiler.appPair
                 WindowPairPicker(names: pair?.names, ready: trusted) { action in
                     tiler.applyPair(action, expected: pair)
@@ -81,6 +82,33 @@ struct TilingPanel: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             multiple = NSScreen.screens.count > 1
         }
+    }
+}
+
+// MARK: - 授权只由页面上方的请求按钮触发。已有偏好遇到权限缺失时仍可关闭。
+struct WindowSnapControl: View {
+    @ObservedObject var session: WindowSnapSession
+    let trusted: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: Binding(get: { session.enabled }, set: session.setEnabled)) {
+                Label("拖动分屏", systemImage: "rectangle.split.2x2").font(.headline)
+            }
+            .toggleStyle(.switch)
+            .disabled(!trusted && !session.enabled)
+            Text("按住 ⇧ 再拖动前台窗口。四边对半分，四角分四格。出现预览后先松鼠标。先松 ⇧ 可取消。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let issue = session.issue {
+                Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            } else if session.enabled && trusted {
+                Text("若系统平铺也已开启，请在碰到屏幕边缘前松手。可用“还原窗口”撤回。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14).toolSurface(radius: 16)
+        .onAppear { session.refresh() }
+        .onChange(of: trusted) { session.refresh() }
     }
 }
 

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 快捷键与分屏控制器指定进程。辅助功能提供窗口身份、状态和全局点坐标。
- * [OUTPUT]: focusedFrame 只读焦点矩形。WindowPlacement 支持单窗写入与双窗预检，失败时尝试还原。
+ * [INPUT]: 快捷键、拖动与分屏控制器指定进程。辅助功能提供窗口身份、状态和全局点坐标。
+ * [OUTPUT]: focusedFrame 只读焦点矩形。dragged 用短超时限定焦点窗口。WindowPlacement 支持单窗写入与双窗预检，失败时尝试还原。
  * [POS]: Tiling 的系统边界。只读选屏允许全屏窗口。只有明确请求授权才提示用户。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -125,9 +125,9 @@ struct WindowPlacement {
 @MainActor
 final class WindowAccess {
     enum Purpose {
-        case tiling, displaySelection
+        case tiling, displaySelection, dragging
 
-        // 快捷键只查一次焦点，再批量读取一次窗口属性。每次最多等 20 毫秒。
+        // 拖动与快捷键只查一次焦点，再批量读取一次窗口属性。每次最多等 20 毫秒。
         var timeout: Float { self == .tiling ? 0.25 : 0.02 }
     }
 
@@ -148,6 +148,10 @@ final class WindowAccess {
 
     static func focused(pid: pid_t) throws -> WindowAccess {
         try WindowAccess(window: lookup(pid: pid, for: .tiling))
+    }
+
+    static func dragged(pid: pid_t) throws -> WindowAccess {
+        try WindowAccess(window: lookup(pid: pid, for: .dragging))
     }
 
     static func focusedFrame(pid: pid_t) -> CGRect? {
@@ -201,11 +205,11 @@ final class WindowAccess {
             }
         }
         guard values[0] as? String == kAXWindowRole else { throw WindowAccessError.unsupported }
-        if purpose == .tiling, let subrole = values[1] as? String, subrole != kAXStandardWindowSubrole {
+        if purpose != .displaySelection, let subrole = values[1] as? String, subrole != kAXStandardWindowSubrole {
             throw WindowAccessError.unsupported
         }
         if values[2] as? Bool == true { throw WindowAccessError.minimized }
-        if purpose == .tiling, values[3] as? Bool == true { throw WindowAccessError.fullScreen }
+        if purpose != .displaySelection, values[3] as? Bool == true { throw WindowAccessError.fullScreen }
         var result = CGRect.zero
         guard CFGetTypeID(values[4]) == AXValueGetTypeID(), CFGetTypeID(values[5]) == AXValueGetTypeID(),
               AXValueGetValue(values[4] as! AXValue, .cgPoint, &result.origin),
