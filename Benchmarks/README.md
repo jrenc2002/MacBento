@@ -73,6 +73,21 @@ MACBENTO_APP=dist/0.23.0/MacBento.app MACBENTO_BASELINE=dist/0.22.0/MacBento.app
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
 
+## 搜索框解析 / Search field parsing
+
+```sh
+tmp=$(mktemp -d)
+src=Sources/MacBento/Launcher
+swiftc -O -whole-module-optimization -enable-bare-slash-regex -parse-as-library \
+  Sources/MacBento/Activity/ProcessMeter.swift Benchmarks/launcher.swift \
+  "$src/QuickCalculation.swift" "$src/UnitConversion.swift" "$src/TimeConversion.swift" -o "$tmp/launcher"
+for batch in search calculate time; do "$tmp/launcher" "$batch"; done
+```
+
+每个场景用独立进程。四个输入轮换一万次，每次核对返回值。列依次为场景、次数、平均微秒、前四次和一万次后的系统记账内存增量（KiB）。增量相对首次调用前。普通搜索只检查计算器能否让出搜索词。时间场景只测带时区的日期转时间戳。测试不读应用列表、界面或剪贴板。
+
+Each scenario starts a fresh process. Four inputs rotate over 10,000 calls. Each result is checked. Columns give the scenario, call count, mean microseconds per call and footprint deltas in KiB after four and 10,000 calls, relative to the start. Search measures the calculator declining ordinary input. Time measures dates with explicit offsets converted to timestamps. The app index, UI and clipboard are excluded.
+
 ## 进程列表测量 / Process list benchmark
 
 ```sh

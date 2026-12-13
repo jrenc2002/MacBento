@@ -4,6 +4,7 @@
 - compare.swift 按 MACBENTO_APP 路径选择主进程。同步采样 BetterDisplay 或 MACBENTO_BASELINE 指定的旧版进程，缺失值不计为零。
 - resolution.swift 对照 BetterDisplay 或 MACBENTO_BASELINE 指定的旧版。交替查询单屏或主屏。验证桌面与输出后计算耗时分布。
 - activity.swift 独立编入活动监控采样代码。默认模拟十轮页面显示与隐藏。可传入 1 至 600 轮长测。检查快照清空，仅报告进程数和自身记账内存。
+- launcher.swift 用固定文本验证普通搜索、计算和时间换算。一万次逐条核对，只采样自身记账内存。
 - process.swift 向 ProcessMeter 注入五组模拟读数。校验行数和抽样值，测量采样耗时与自身内存变化。
 - detail.swift 只选本进程和一个管道子进程。一万次读取后反查亲属并拒绝错配的启动时刻。按四个时点报告记账内存。
 - images.swift 用仓库示例图测量单张与二十张导出的时间和进程记账内存。传入 --palette 则改测串行取色，核对预览、中心像素和主色。只写临时目录。
