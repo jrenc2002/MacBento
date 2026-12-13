@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CoreGraphics 提供每块屏幕的三通道校色曲线。
- * [OUTPUT]: ToneAdjustment 区分保留参数与生效参数，ToneCurve 叠加全局与分通道调节。
+ * [OUTPUT]: ToneSettings 向色彩预设和滑块提供同一范围。ToneAdjustment 区分保留参数与生效参数，ToneCurve 叠加全局与分通道调节。
  * [POS]: Color 的曲线运算层。按原始采样先算伽马和明暗区域，再应用对比度与通道增益。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,8 +13,13 @@ struct ToneAdjustment: Equatable {
     var effective: ToneSettings { suspended ? ToneSettings() : settings }
 }
 
-struct ToneSettings: Equatable {
-    struct Channel: Equatable {
+struct ToneSettings: Equatable, Codable {
+    static let offsetRange = -1.0...1.0
+    static let contrastRange = 0.6...1.6
+    static let gammaRange = 0.5...2.0
+    static let gainRange = 0.5...1.5
+
+    struct Channel: Equatable, Codable {
         var gamma = 1.0
         var highlights = 0.0
         var shadows = 0.0
@@ -31,6 +36,16 @@ struct ToneSettings: Equatable {
     var redCurve = Channel()
     var greenCurve = Channel()
     var blueCurve = Channel()
+
+    var isValid: Bool {
+        let overall = Channel(gamma: gamma, highlights: highlights, shadows: shadows)
+        return Self.offsetRange.contains(temperature) && Self.contrastRange.contains(contrast)
+            && [red, green, blue].allSatisfy(Self.gainRange.contains)
+            && [overall, redCurve, greenCurve, blueCurve].allSatisfy {
+                Self.gammaRange.contains($0.gamma) && Self.offsetRange.contains($0.highlights)
+                    && Self.offsetRange.contains($0.shadows)
+            }
+    }
 
     // 相对色温以原始白点为零。只衰减反向通道，避免亮部溢出。
     var gains: (red: Double, green: Double, blue: Double) {

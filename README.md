@@ -288,6 +288,16 @@ The launcher scans application directories only when opened or refreshed. Only f
 
 Show Mouse Clicks persists across recordings. Video is silent by default. To include the default input once, check 仅本次录入麦克风 in the recording panel and start there. macOS requests permission if needed. Leaving, starting or cancelling clears the choice. Menu commands and keyboard shortcuts remain silent. The system toolbar has independent settings. MacBento checks for an audio track and keeps the file with a warning if the track is missing or unreadable. A track alone cannot confirm audible speech.
 
+**单屏色彩预设 / Per-display color presets**
+
+在显示器的“色彩”页输入名称，点“保存当前参数”。每屏最多 32 条。保存软件调光、色温、对比度、三色增益和整体及分通道曲线。可以改名。同名替换和删除需要确认。启动时不自动套用。
+
+点“应用”只改变当前屏幕。可撤销上次应用。手动修改参数、切换暂停状态或更换 ICC 后撤销点失效。应用预设保留调色暂停状态，不改硬件背光、ICC 或其他屏幕。要求这块屏幕处于唤醒状态、有独立桌面、身份唯一，且没有正在试用的色彩配置。
+
+Under Color, name the current settings and click 保存当前参数. Save up to 32 presets per display with software dimming, temperature, contrast, RGB gains and overall and per-channel curves. Rename entries or confirm replacement and deletion. Nothing applies automatically at launch.
+
+Apply affects only this screen. Undo restores the previous settings until you change an adjustment, toggle suspension or switch ICC profiles. Presets preserve suspension and leave hardware brightness, ICC and other displays alone. The target must be awake, uniquely identified and on an independent desktop without a profile trial in progress.
+
 **快速试用色彩收藏 / Quick color profile previews**
 
 在显示器的“色彩”页收藏最多五个已安装的色彩配置文件（ICC）。左键菜单可试用所选屏幕的收藏。“快捷键与启动”可绑定五个槽位，也可设置上一个和下一个。按键以指针所在屏幕为准，循环时跳过失效与重复文件。打开菜单时只读收藏，选择后才枚举系统配置。

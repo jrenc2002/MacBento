@@ -1,6 +1,6 @@
 /**
- * [INPUT]: Workspace 分发组调节。ProfileTrialControls 与独立确认窗共用试用动作。ProfileFavorites 按设备保存已安装配置。
- * [OUTPUT]: ColorPanel(displayID:) 提供分通道明暗曲线、调色暂停、系统色彩、ICC 收藏、试用与制作。
+ * [INPUT]: Workspace 提供屏幕身份和分组调节。ColorPresetSection 只写当页屏幕。ProfileTrialControls 与独立确认窗共用试用动作。ProfileFavorites 按设备保存已安装配置。
+ * [OUTPUT]: ColorPanel(displayID:) 提供命名色彩预设、分通道明暗曲线、调色暂停、系统色彩、ICC 收藏、试用与制作。
  * [POS]: Color 的详情页。当前通道只影响滑块的编辑目标，所有通道参数保存在单屏会话中。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -39,11 +39,11 @@ struct ColorPanel: View {
                     get: { controller.isSuspended(for: displayID) },
                     set: { controller.setSuspended($0, for: displayID) }
                 ))
-                control("色温", symbol: "thermometer.medium", value: binding(\.temperature), range: -1...1) {
+                control("色温", symbol: "thermometer.medium", value: binding(\.temperature), range: ToneSettings.offsetRange) {
                     let amount = Int((abs($0) * 100).rounded())
                     return amount == 0 ? "原色" : ($0 < 0 ? "冷 " : "暖 ") + "\(amount)"
                 }
-                control("对比度", symbol: "circle.lefthalf.filled", value: binding(\.contrast), range: 0.6...1.6)
+                control("对比度", symbol: "circle.lefthalf.filled", value: binding(\.contrast), range: ToneSettings.contrastRange)
             } header: {
                 Text("画面")
             } footer: {
@@ -52,12 +52,17 @@ struct ColorPanel: View {
                      : "软件调光不会改变背光。调至最低时，仍保留一成画面。")
             }
             .disabled(controller.trialID == displayID)
+            if let display = workspace.screens.first(where: { $0.id == displayID }) {
+                ColorPresetSection(displayID: displayID, displayUUID: display.uuid)
+                    .id(display.uuid)
+                    .disabled(controller.trialID == displayID)
+            }
             curveSection
                 .disabled(controller.trialID == displayID)
             Section {
-                control("红色", symbol: "r.circle", value: binding(\.red), range: 0.5...1.5)
-                control("绿色", symbol: "g.circle", value: binding(\.green), range: 0.5...1.5)
-                control("蓝色", symbol: "b.circle", value: binding(\.blue), range: 0.5...1.5)
+                control("红色", symbol: "r.circle", value: binding(\.red), range: ToneSettings.gainRange)
+                control("绿色", symbol: "g.circle", value: binding(\.green), range: ToneSettings.gainRange)
+                control("蓝色", symbol: "b.circle", value: binding(\.blue), range: ToneSettings.gainRange)
                 Button("还原调光和色彩") { controller.reset(displayID) }
             } header: {
                 Text("通道增益")
@@ -129,11 +134,11 @@ struct ColorPanel: View {
                 ForEach(ToneChannel.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
-            control("伽马", symbol: "function", value: binding(keys.gamma), range: 0.5...2) {
+            control("伽马", symbol: "function", value: binding(keys.gamma), range: ToneSettings.gammaRange) {
                 String(format: "%.2f", $0)
             }
-            control("高光", symbol: "sun.max", value: binding(keys.highlights), range: -1...1, format: percent)
-            control("阴影", symbol: "moon", value: binding(keys.shadows), range: -1...1, format: percent)
+            control("高光", symbol: "sun.max", value: binding(keys.highlights), range: ToneSettings.offsetRange, format: percent)
+            control("阴影", symbol: "moon", value: binding(keys.shadows), range: ToneSettings.offsetRange, format: percent)
         } header: {
             Text("明暗曲线")
         } footer: {

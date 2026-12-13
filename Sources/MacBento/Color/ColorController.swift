@@ -1,6 +1,6 @@
 /**
- * [INPUT]: ModeRecovery 复核指向的桌面。ProfileQuickChoice 解析收藏。ToneCurve 与 ProfileSelection 读写显示状态。
- * [OUTPUT]: ColorController.shared 按屏暂停曲线，限时试用 ICC。菜单和按键可试用指定或相邻收藏。截屏时可隐藏调光遮罩。
+ * [INPUT]: ColorPresetChange 校验单屏预设。ModeRecovery 复核指向的桌面。ProfileQuickChoice 解析收藏。ToneCurve 与 ProfileSelection 读写显示状态。
+ * [OUTPUT]: ColorController.shared 按屏暂停曲线，应用或撤销预设，限时试用 ICC。菜单和按键可试用指定或相邻收藏。截屏时可隐藏调光遮罩。
  * [POS]: Color 的主线程状态源。独立确认窗和色彩页共用连续时钟与原配置。退出时按 UUID 核对试用并撤回。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,6 +33,8 @@ final class ColorController: ObservableObject {
         var brightness = 1.0
         var shade: NSPanel?
         var adjustment = ToneAdjustment()
+        var previousColors: ColorPresetValues?
+        var colors: ColorPresetValues { .init(brightness: brightness, tone: adjustment.settings) }
         var original: ToneCurve?
         var previousProfile: ProfileSelection?
     }
@@ -86,22 +88,28 @@ final class ColorController: ObservableObject {
         guard value.isFinite else { return }
         var session = session(for: id)
         let brightness = min(1, max(0, value))
+        let target = brightness == 1 ? nil : screen(for: id)
+        guard brightness == 1 || target != nil else {
+            warnings[id] = "此屏幕没有独立桌面，无法单独调暗。"
+            return
+        }
+        if brightness != session.brightness { session.previousColors = nil }
+        setShade(brightness, on: target, in: &session)
+        sessions[id] = session
+        warnings[id] = nil
+    }
+
+    private func setShade(_ brightness: Double, on screen: NSScreen?, in session: inout Session) {
         if brightness == 1 {
             session.shade?.orderOut(nil)
             session.shade = nil
-        } else {
-            guard let screen = screen(for: id) else {
-                warnings[id] = "此屏幕没有独立桌面，无法单独调暗。"
-                return
-            }
+        } else if let screen {
             let shade = session.shade ?? makeShade(for: screen)
             shade.alphaValue = Self.shadeOpacity(brightness)
             updateVisibility(of: shade)
             session.shade = shade
         }
         session.brightness = brightness
-        sessions[id] = session
-        warnings[id] = nil
     }
 
     @discardableResult
@@ -118,19 +126,60 @@ final class ColorController: ObservableObject {
     private func update(_ adjustment: ToneAdjustment, for id: CGDirectDisplayID) -> Bool {
         var session = session(for: id)
         if adjustment == session.adjustment { return true }
-        // 暂停后允许组内其他屏幕同步参数。继续时重新读取当前配置的原始曲线。
-        if adjustment.effective != session.adjustment.effective {
-            guard let original = session.original ?? ToneCurve.read(id),
-                  original.applying(adjustment.effective).write(id) else {
-                warnings[id] = "系统未能写入此屏幕的校色曲线。软件调光仍可单独使用。"
-                return false
-            }
-            session.original = adjustment.effective == ToneSettings() ? nil : original
+        guard writeTone(adjustment, for: id, in: &session) else {
+            warnings[id] = "系统未能写入此屏幕的校色曲线。软件调光仍可单独使用。"
+            return false
         }
-        session.adjustment = adjustment
+        session.previousColors = nil
         sessions[id] = session
         warnings[id] = nil
         return true
+    }
+
+    private func writeTone(_ adjustment: ToneAdjustment, for id: CGDirectDisplayID, in session: inout Session) -> Bool {
+        // 暂停后允许组内其他屏幕同步参数。继续时重新读取当前配置的原始曲线。
+        if adjustment.effective != session.adjustment.effective {
+            guard let original = session.original ?? ToneCurve.read(id),
+                  original.applying(adjustment.effective).write(id) else { return false }
+            session.original = adjustment.effective == ToneSettings() ? nil : original
+        }
+        session.adjustment = adjustment
+        return true
+    }
+
+    // MARK: - 预设仅写当前独立桌面。先核对身份，再写曲线，最后更新遮罩和撤销点。
+
+    func canUndoPreset(for id: CGDirectDisplayID) -> Bool { sessions[id]?.previousColors != nil }
+
+    private func presetSession(for id: CGDirectDisplayID, uuid: String) throws -> (Session, NSScreen) {
+        let screens = DisplayCatalog.screens(includeModes: false)
+        guard trialID != id, let display = screens.first(where: { $0.id == id && $0.uuid == uuid }),
+              ModeRecovery.canApply(display, among: screens), let target = screen(for: id) else {
+            throw ColorPresetIssue.display
+        }
+        let current = session(for: id)
+        guard let actual = current.uuid, CFUUIDCreateString(nil, actual) as String == uuid else {
+            throw ColorPresetIssue.display
+        }
+        return (current, target)
+    }
+
+    func presetValues(for id: CGDirectDisplayID, uuid: String) throws -> ColorPresetValues {
+        try presetSession(for: id, uuid: uuid).0.colors
+    }
+
+    func changePreset(_ action: ColorPresetChange.Action, for id: CGDirectDisplayID, uuid: String) throws {
+        let (current, target) = try presetSession(for: id, uuid: uuid)
+        var session = current
+        let change = try ColorPresetChange(action, current: session.colors, previous: session.previousColors)
+        try change.commit(suspended: session.adjustment.suspended, writeTone: {
+            writeTone($0, for: id, in: &session)
+        }, setShade: {
+            setShade($0, on: target, in: &session)
+        })
+        session.previousColors = change.undo
+        sessions[id] = session
+        warnings[id] = nil
     }
 
     func select(_ profile: ProfileSelection, for id: CGDirectDisplayID) {
@@ -160,6 +209,7 @@ final class ColorController: ObservableObject {
         }
         var session = session(for: id)
         session.previousProfile = current
+        session.previousColors = nil
         sessions[id] = session
         warnings[id] = nil
     }
@@ -251,7 +301,7 @@ final class ColorController: ObservableObject {
 
     func reset(_ id: CGDirectDisplayID) {
         setBrightness(1, for: id)
-        update(ToneAdjustment(), for: id)
+        if update(ToneAdjustment(), for: id) { sessions[id]?.previousColors = nil }
     }
 
     func restoreAll() {

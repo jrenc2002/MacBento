@@ -60,6 +60,7 @@
 - LayoutGuideTests.swift 核对网格、负坐标、缩放、重叠和参考线。用临时闭包验证识别镜像屏及关闭浮窗。
 - LayoutTests.swift 验证吸附、布局保护、试用和热插拔。
 
+- ColorPresetTests.swift 验证按屏存取、命名、坏档保留、撤销、暂停调色与曲线失败时的亮度。
 - ProfileQuickTests.swift 用内存收藏、临时文件与替换快照验证五槽定位、双向循环、枚举时失效、截止边界和保留外部选择。
 - DisplayChoiceTests.swift 以离屏菜单验证两类选项按屏隔离、空项隐藏、分组和七个色彩动作映射。
 - ColorTests.swift 核对分通道曲线的隔离、单调性和旧输出兼容。覆盖五个收藏位、暂停调色、夜览、ICC 变换和撤回条件。
