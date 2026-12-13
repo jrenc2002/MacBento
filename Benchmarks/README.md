@@ -93,6 +93,12 @@ Set both MacBento paths and use `--mode-list` to compare primary display mode li
 MACBENTO_APP=dist/0.28.0/MacBento.app MACBENTO_BASELINE=dist/0.27.0/MacBento.app swift Benchmarks/resolution.swift --mode-list
 ```
 
+## 主屏快照 / Main mode snapshot
+
+`MACBENTO_APP=dist/0.29.0/MacBento.app swift Benchmarks/snapshot.swift` 对照同一程序的两种读取方式。脚本单列启动会话与首次读取的耗时。之后交替调用 `--cli main-mode` 和 `get_main_mode`，各预热两次，计时 20 次。逐次核对请求编号和完整快照。主屏或输出变化即中止。会话只在脚本运行时存在。
+
+Compare two entry points in one build. The probe reports MCP startup with initialization and the first read separately. It alternates one-shot CLI launches and calls over the open local session, with two warm-ups and 20 timed calls each. It checks request IDs and byte-identical snapshots, stops on a changed display or payload and closes the session on exit.
+
 ## 显示模式搜索 / Display mode search
 
 只编入正式筛选器与依赖。以 64 个桌面尺寸、两种密度和五档刷新率生成 640 个模式。预热一次后，按空查询、桌面尺寸、密度、比例与刷新率组合、放大率与密度组合、无匹配的顺序执行 100 轮。每次核对返回模式和顺序。内存只统计测量进程。测量不包含设备枚举、表格绘制和真实按键。
