@@ -73,9 +73,17 @@ MACBENTO_APP=dist/0.25.0/MacBento.app MACBENTO_BASELINE=dist/0.24.0/MacBento.app
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
 
-用 `MACBENTO_APP=dist/0.25.0/MacBento.app swift Benchmarks/resolution.swift --json` 测量同一版的两种主屏查询。先取消 `MACBENTO_BASELINE`。此模式只启动指定的 MacBento。计时后另行核对 JSON 中的编号、状态、属性和尺寸。
+用 `MACBENTO_APP=dist/0.26.0/MacBento.app swift Benchmarks/resolution.swift --json` 测量同一版的两种主屏查询。先取消 `MACBENTO_BASELINE`。此模式只启动指定的 MacBento。计时后另行核对 JSON 中的编号、状态、属性和尺寸。
 
 Run the command above with `--json` and no `MACBENTO_BASELINE` to compare a JSON request with a text query in the same MacBento build. Only MacBento is invoked. Checks for display ID, status, property and dimensions run after timing.
+
+指定两个支持结构化查询的 MacBento 版本，分别执行相同的 JSON 请求。预热和实测的完整输出都须逐字节相同。核对放在计时结束后。
+
+Supply two JSON-capable MacBento builds to time identical structured requests. After timing, the script checks every reply, including warm-ups, against the first response byte for byte.
+
+```sh
+MACBENTO_APP=dist/0.26.0/MacBento.app MACBENTO_BASELINE=dist/0.25.0/MacBento.app swift Benchmarks/resolution.swift --json
+```
 
 ## 搜索框解析 / Search field parsing
 

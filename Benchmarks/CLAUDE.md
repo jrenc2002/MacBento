@@ -2,7 +2,7 @@
 > L2 | 父级: [项目地图](../CLAUDE.md)
 
 - compare.swift 按 MACBENTO_APP 路径选择主进程。同步采样 BetterDisplay 或 MACBENTO_BASELINE 指定的旧版进程，缺失值不计为零。
-- resolution.swift 对照 BetterDisplay 或 MACBENTO_BASELINE 指定的旧版。交替查询单屏或主屏。--json 在同一 MacBento 内对比文本与结构化查询，复核主屏编号与输出后计算耗时分布。
+- resolution.swift 对照 BetterDisplay 或 MACBENTO_BASELINE 指定的旧版。交替查询单屏或主屏。--json 仅调用 MacBento。默认对照文本与 JSON，指定旧版时逐字节核对两版全部 JSON。
 - activity.swift 独立编入活动监控采样代码。默认模拟十轮页面显示与隐藏。可传入 1 至 600 轮长测。检查快照清空，仅报告进程数和自身记账内存。
 - launcher.swift 用固定文本验证普通搜索、计算和时间换算。一万次逐条核对，只采样自身记账内存。
 - process.swift 向 ProcessMeter 注入五组模拟读数。校验行数和抽样值，测量采样耗时与自身内存变化。

@@ -1,7 +1,7 @@
 #!/usr/bin/env swift
 /**
  * [INPUT]: MACBENTO_APP 指定被测版，MACBENTO_BASELINE 可指定旧版作对照。默认与 BetterDisplay 比较单屏查询。
- * [OUTPUT]: 读取主屏逻辑分辨率，报告进程启动至退出的中位数、P95 和范围。--json 比较同一版的结构化和文本结果。
+ * [OUTPUT]: 读取主屏逻辑分辨率，报告进程启动至退出的中位数、P95 和范围。--json 比较同版文本与 JSON，或对照两版 MacBento 的完整 JSON。
  * [POS]: 用 --main-display 明确选主屏。跨应用时要求路径不同。输出不符、命令失败或桌面变化时拒绝比较。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -55,7 +55,7 @@ struct StructuredReply: Decodable {
     }
 }
 
-func request(_ path: String, arguments: [String], desktop: Desktop) throws -> Double {
+func request(_ path: String, arguments: [String], desktop: Desktop) throws -> (elapsed: Double, bytes: Data) {
     let task = Process()
     task.executableURL = URL(fileURLWithPath: path)
     task.arguments = arguments
@@ -75,30 +75,40 @@ func request(_ path: String, arguments: [String], desktop: Desktop) throws -> Do
     } else if String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) != desktop.resolution {
         throw ProbeError.differentResult
     }
-    return elapsed
+    return (elapsed, bytes)
 }
 
 func run() throws {
     let options = Array(CommandLine.arguments.dropFirst())
     let structured = options == ["--json"]
-    guard structured ? baseline == nil : (commands[0] != commands[1] && (options.isEmpty || options == ["--main-display"])) else {
+    let sameBuild = structured && baseline == nil
+    guard structured || options.isEmpty || options == ["--main-display"],
+          sameBuild || commands[0] != commands[1] else {
         throw ProbeError.invalidArguments
     }
     let desktop = try Desktop()
     guard desktop.count == 1 || !options.isEmpty else { throw ProbeError.requiresSingleDisplay }
     let query = options.isEmpty ? ["get", "-resolution"] : ["get", "-displayWithMainStatus", "-resolution"]
     let json = ["json", #"-request={"commands":["get"],"parameters":{"displayWithMainStatus":null,"resolution":null}}"#]
-    let paths = structured ? [commands[0], commands[0]] : commands
-    let requests = structured ? [json, query] : [query, query]
-    let titles = structured ? ["MacBento JSON", "MacBento text"] : names
+    let paths = sameBuild ? [commands[0], commands[0]] : commands
+    let requests = [structured ? json : query, structured && !sameBuild ? json : query]
+    let titles = sameBuild ? ["MacBento JSON", "MacBento text"] : names
+    var firstReply: Data?
     var samples = [[Double](), [Double]()]
     for round in 0..<22 {
         for index in [round % 2, 1 - round % 2] {
-            let elapsed = try request(paths[index], arguments: requests[index], desktop: desktop)
-            if round >= 2 { samples[index].append(elapsed) }
+            let sample = try request(paths[index], arguments: requests[index], desktop: desktop)
+            // 同版比较只核对各自的返回值。两版对照时，计时后另行核对设备、状态和文本。
+            if structured && !sameBuild {
+                if let firstReply {
+                    guard sample.bytes == firstReply else { throw ProbeError.differentResult }
+                } else { firstReply = sample.bytes }
+            }
+            if round >= 2 { samples[index].append(sample.elapsed) }
         }
     }
     guard try Desktop() == desktop else { throw ProbeError.displayChanged }
+    if structured && !sameBuild { print("两版 JSON 完全一致 / Identical JSON across both builds") }
     print("活动屏幕 / Active displays  \(desktop.count) · \(query.joined(separator: " "))")
     print("分辨率 / Resolution  \(desktop.resolution) · 20 runs each (ms)")
     for index in commands.indices {
