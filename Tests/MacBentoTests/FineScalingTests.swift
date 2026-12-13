@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 合成面板、比例步长、旧草稿和可用模式。所有配置文件都在内存构建。
+ * [INPUT]: 合成面板、比例步长、旧草稿、命令参数和可用模式。所有配置文件都在内存构建。
  * [OUTPUT]: 验证按界面放大率生成的等比例桌面、像素步长、编码、旋转、筛选边界与成本上限。
  * [POS]: Diagnostics 的缩放生成回归。只比较请求与模拟读数，不对主机应用任何配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -64,6 +64,27 @@ final class FineScalingTests: XCTestCase {
         XCTAssertEqual(result.sizes.count, 101)
         XCTAssertTrue(result.sizes.contains(.init(width: 720, height: 1280)!))
         XCTAssertEqual(result.sizes.first?.height, 853)
+    }
+
+    func testCommandMatchesPanelIncludingSinglePixelAndRejectsTwoSteps() throws {
+        let target = ScalingTarget(model: model, native: native, rotated: false, matchingNames: [])
+        func xml(_ json: String) throws -> Data {
+            try ScalingCommand.export(Data(json.utf8), for: target)
+        }
+        let viaPanel = try plan(1).prepare(for: model, native: native)
+        XCTAssertEqual(try xml(#"{"flexible":true,"magnificationStep":1}"#), viaPanel.data)
+        var pixels = try plan(nil)
+        pixels.step = 1
+        pixels.minimum = .init(width: "1920", height: "1080")
+        pixels.maximum = .init(width: "1930", height: "1086")
+        XCTAssertEqual(try xml(#"{"flexible":true,"step":1,"minimum":"1920x1080","maximum":"1930x1086"}"#),
+                       try pixels.prepare(for: model, native: native).data)
+        for json in [
+            #"{"flexible":true,"magnificationStep":1,"step":32}"#,
+            #"{"flexible":false,"magnificationStep":2,"name":"A"}"#,
+            #"{"flexible":true,"magnificationStep":3}"#,
+            #"{"flexible":true,"magnificationStep":"1"}"#
+        ] { XCTAssertThrowsError(try xml(json)) }
     }
 
     func testSmallPanelsCollapseDuplicateWidthsWithoutLosingEndpoints() throws {

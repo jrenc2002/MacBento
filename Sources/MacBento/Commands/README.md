@@ -95,11 +95,13 @@ Save this example as `plan.json`. Enter all sizes in the unrotated orientation.
 
 - `flexible` 默认关闭。开启后，按面板宽高比生成逻辑尺寸。若 `native` 为 `null`，加上实际像素尺寸，如 `"panel": "3840x2160"`。
 - `minimum` 和 `maximum` 限定逻辑宽高。`step` 是宽度步长，默认 32。默认宽度从面板宽度的三分之一到全宽。区间须容纳至少两个尺寸。
+- `magnificationStep` 按放大率每 1、2 或 5 个百分点生成一档。不要同时填写 `step`。例如 `{"flexible":true,"magnificationStep":1}`。
 - `custom` 可独立使用，如 `{"custom":["1280x720"]}`。合并去重后最多 256 个尺寸。
 - 每个尺寸都请求 HiDPI。`includeStandard` 默认也请求标准模式。`name` 可选，最多 128 个字符。只填名称也能导出。XML 不含 EDID，导出成功不代表系统支持所请求的模式。
 
 - `flexible` defaults to off. Enable it to generate logical sizes at the panel aspect ratio. If `native` is `null`, supply the actual pixel dimensions, for example `"panel": "3840x2160"`.
 - `minimum` and `maximum` bound logical width and height. The width increment `step` defaults to 32. The default range spans one third to the full panel width. It must fit at least two sizes.
+- `magnificationStep` spaces modes by 1, 2 or 5 percentage points of magnification. Omit `step` when using this option. Example plan `{"flexible":true,"magnificationStep":1}`.
 - `custom` also works alone, for example `{"custom":["1280x720"]}`. The combined list allows up to 256 unique sizes.
 - Every size requests HiDPI. `includeStandard` adds standard modes by default. The optional `name` accepts up to 128 characters and works alone. The XML omits EDID. Exporting a request does not confirm macOS supports the mode.
 
