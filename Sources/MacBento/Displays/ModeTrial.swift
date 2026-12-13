@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 传入当前屏幕快照与目标模式。ModeSwitch 保留原生模式和设备身份。ModePreferences 提供保护项。
- * [OUTPUT]: ModeTrial 用连续时钟限制 15 秒确认期。仅在手动保留并核实成功后记住本次与上一次模式。自动试用超时、退出或失败均停用该屏的保护。
+ * [OUTPUT]: ModeTrial 用连续时钟限制 15 秒确认期。仅在手动保留并核实成功后记住本次与上一次模式。自动试用只暂撤该屏的分辨率和刷新率保护。
  * [POS]: 窗口、菜单和屏幕保护共用唯一试用。后台自动恢复不能覆盖后续手动选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -54,10 +54,10 @@ final class ModeTrial: ObservableObject {
             error = "屏幕或显示模式已变化。请刷新后重试。"
             return
         }
-        // 试用前撤下这一屏的保护。退出或崩溃后不会再次自动请求同一错误模式。
+        // 只撤下模式保护。退出或崩溃后不会再次自动请求同一错误模式。
         if let rule {
             guard preferences[display.uuid] == rule, rule.target(on: display) == mode else { return }
-            preferences[display.uuid] = .init()
+            preferences[display.uuid] = rule.withoutMode
         }
         guard change.apply() else {
             error = "系统拒绝切换显示模式。" + (rule == nil ? "" : "已停用该屏的模式保护。")
@@ -94,8 +94,14 @@ final class ModeTrial: ObservableObject {
             revert()
             return
         }
-        if let rule = active.rule { preferences[active.screen.uuid] = rule }
-        else {
+        if let rule = active.rule {
+            var current = preferences[active.screen.uuid]
+            if !current.protectsMode {
+                current.resolution = rule.resolution
+                current.milliHz = rule.milliHz
+                preferences[active.screen.uuid] = current
+            }
+        } else {
             preferences.accept(active.mode, for: active.screen.uuid)
             accepted[active.screen.uuid] = (active.screen.current, active.mode)
         }

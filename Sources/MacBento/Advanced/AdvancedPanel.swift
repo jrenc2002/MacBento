@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 读取设备、信号和摄像头区域。EDRProbe 按需检测余量。Workspace 提供模拟合盖、内屏与模式试用。AwakeSession 按 UUID 保存防休眠规则。
  * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
- * [POS]: Advanced 的原生界面。按设备暴露操作，在任一在线屏幕上提供重新连接入口。
+ * [POS]: Advanced 的原生界面。按设备暴露操作和画面保护，在任一在线屏幕上提供重新连接入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -32,6 +32,11 @@ struct AdvancedPanel: View {
                 }
             }
             presentation
+            if let display {
+                AdvancedProtection(screen: display, state: status, trial: workspace.trial) {
+                    workspace.modeRecovery.update()
+                }
+            }
             if display?.builtIn == true { LidModeSection() }
             if let display, let peak = status.peakHeadroom, peak.isFinite, peak > 1 {
                 EDRProbe(display: display)
@@ -216,6 +221,10 @@ struct AdvancedConfirmation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("保留「\(display)」的新设置？").font(.headline)
+            if let name = trial.recoveringName {
+                Text("画面保护 · \(name)").font(.headline)
+                Text("还原或超时会停用该项保护。").foregroundStyle(.secondary)
+            }
             Text("\(trial.seconds) 秒后自动尝试恢复原设置。").monospacedDigit()
             HStack {
                 Spacer()

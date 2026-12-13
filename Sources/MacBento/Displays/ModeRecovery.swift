@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 工作区报告桌面变化。启用保护后才订阅唤醒与其他试用结束事件。ModePreferences 提供精确目标。
- * [OUTPUT]: ModeRecovery 等桌面稳定后每次只试用一台屏幕。权限和设备条件不满足时保留当前画面。
- * [POS]: 与布局、高级设置和合盖操作共享 ModeTrial 的忙碌状态。只发起试用，不直接切换系统模式。
+ * [OUTPUT]: ModeRecovery 等桌面稳定后先检查旋转和 HDR，再检查分辨率与刷新率。一次只试用一项画面设置或一组模式。权限和设备条件不满足时保留当前画面。
+ * [POS]: 复用指定屏幕的 DisplayTrial 和 ModeTrial。试用期间暂停其他恢复。只发起试用，不直接切换系统模式。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -37,7 +37,10 @@ final class ModeRecovery {
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
             guard let self, !Task.isCancelled, !trial.pending,
                   LayoutSession.shared.deadline == nil, !DisplayTrial.shared.busy else { return }
-            if let (screen, target) = restore(screens: DisplayCatalog.screens()) {
+            guard ColorController.current?.trialID == nil else { return }
+            let screens = DisplayCatalog.screens()
+            if restoreAppearance(screens: screens) { return }
+            if let (screen, target) = restore(screens: screens) {
                 present(screen, target)
             }
         }
@@ -68,6 +71,18 @@ final class ModeRecovery {
             && DisplayCatalog.isOnline(id) && CGDisplayIsActive(id) == 1
             && CGDisplayIsAsleep(id) == 0 && CGDisplayIsInMirrorSet(id) == 0
             && CGDisplayCopyDisplayMode(id).map(DisplayMode.init) == screen.current
+    }
+
+    // MARK: - 旋转和 HDR 都会改变可选模式。每次确认后重新取样，不沿用切换前的桌面。
+    private func restoreAppearance(screens: [DisplayInfo]) -> Bool {
+        for screen in screens {
+            let rule = trial.preferences[screen.uuid]
+            guard rule.protectsAppearance, Self.canApply(screen, among: screens),
+                  let value = rule.nextAppearance(in: AdvancedDisplayAPI.snapshot(screen.id)) else { continue }
+            DisplayTrial.shared.begin(value, for: screen.id, recovery: trial.preferences, expected: screen.uuid)
+            if DisplayTrial.shared.busy { return true }
+        }
+        return false
     }
 
     func restore(screens: [DisplayInfo]) -> (DisplayInfo, DisplayMode)? {

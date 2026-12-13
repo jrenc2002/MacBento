@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 AdvancedDisplayAPI 的实时读写、AppKit 的屏幕变化通知和独立确认窗。
- * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。自动化切换与手动试用互斥。手动控制与合盖共用同一条睡眠请求。
+ * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。画面保护、自动化与手动试用互斥，确认后更新已选项目。手动控制与合盖共用同一条睡眠请求。
  * [POS]: Advanced 的事务协调者。仅记住本应用断开的设备。外部已断开的内建屏只响应手动重连。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -36,6 +36,8 @@ final class DisplayTrial: ObservableObject {
     @Published private(set) var disconnected: [DisplayEndpoint] = []
     @Published var issue: String?
 
+    private var recovery: ModePreferences?
+    var recoveringName: String? { recovery == nil ? nil : trial?.requested.protectedName }
     private var trial: DisplayPreview?
     private var panel: NSPanel?
     private var timer: Task<Void, Never>?
@@ -58,22 +60,32 @@ final class DisplayTrial: ObservableObject {
         }
         busy = true
         defer { busy = false }
-        return try await AdjustmentIO.system(screen).apply(change, state: API.snapshot(screen.id))
+        let confirmed = try await AdjustmentIO.system(screen).apply(change, state: API.snapshot(screen.id))
+        ModePreferences(defaults: .standard).acceptAppearance(confirmed, for: screen.uuid)
+        return confirmed
     }
 
-    func begin(_ value: AdvancedSetting, for id: CGDirectDisplayID) {
+    func begin(_ value: AdvancedSetting, for id: CGDirectDisplayID,
+               recovery: ModePreferences? = nil, expected: String? = nil) {
         guard !busy else { return }
-        guard let target = API.endpoint(id), let old = API.current(value, on: target) else {
+        guard let target = API.endpoint(id), expected == nil || target.uuid == expected,
+              let old = API.current(value, on: target) else {
             issue = "无法读取原设置，已取消切换。"
             return
         }
         guard old != value else { return }
+        if let recovery {
+            guard expected == target.uuid, recovery[target.uuid].nextAppearance(in: API.snapshot(id)) == value,
+                  recovery.suspend(value, for: target.uuid) else { return }
+        }
         issue = nil
         busy = true
         seconds = DisplayPreview.timeout
         canConfirm = false
         do {
-            try API.apply(value, to: target)
+            if recovery != nil { try API.applyExact(value, to: target) }
+            else { try API.apply(value, to: target) }
+            self.recovery = recovery
             trial = DisplayPreview(target: target, original: old, requested: value, start: .now)
             timer = Task { [weak self] in
                 while !Task.isCancelled {
@@ -90,9 +102,11 @@ final class DisplayTrial: ObservableObject {
     // MARK: - 计时与确认共享一次状态判定
     private func inspect() {
         guard let trial else { return }
+        // 切换时桌面会短暂消失。缺少原桌面时只等待，不确认，也不改写重连后的其他编号。
+        let verified = recovery == nil || matches(trial)
         let now = ContinuousClock.now
         seconds = max(0, DisplayPreview.timeout - Int(trial.start.duration(to: now).components.seconds))
-        switch trial.decision(now: now, observed: API.current(trial.requested, on: trial.target),
+        switch trial.decision(now: now, observed: verified ? API.current(trial.requested, on: trial.target) : nil,
                               hasOtherScreen: trial.requested != .connected(false) ||
                                   API.hasVisibleDisplay(except: trial.target.id)) {
         case .restore:
@@ -109,22 +123,49 @@ final class DisplayTrial: ObservableObject {
         }
     }
 
+    private func matches(_ preview: DisplayPreview) -> Bool {
+        let screens = DisplayCatalog.screens(includeModes: false)
+        guard let current = screens.first(where: { $0.id == preview.target.id && $0.uuid == preview.target.uuid })
+        else { return false }
+        return ModeRecovery.canApply(current, among: screens)
+    }
+
     func confirm() {
         inspect()
         guard let trial, canConfirm else { return }
         if trial.requested == .connected(false) { remember(trial.target) }
+        let store = recovery ?? ModePreferences(defaults: .standard)
+        store.acceptAppearance(trial.requested, for: trial.target.uuid, recovering: recovery != nil)
         stopPreview()
         busy = false
     }
 
     func revert() {
         guard let trial else { return }
+        let automatic = recovery != nil
         stopPreview()
+        if automatic {
+            do {
+                try restoreAppearance(trial)
+                verify(trial.original, on: trial.target)
+            } catch {
+                issue = "无法确认原屏或画面已改变，已停止还原。"
+                busy = false
+            }
+            return
+        }
         if trial.original == .connected(true) { remember(trial.target) }
         restore(trial.original, on: trial.target)
     }
 
+    private func restoreAppearance(_ preview: DisplayPreview) throws {
+        guard matches(preview), let reading = API.current(preview.original, on: preview.target),
+              reading == preview.requested || reading == preview.original else { throw DisplayAdjustment.Issue.changed }
+        try API.applyExact(preview.original, to: preview.target)
+    }
+
     private func stopPreview() {
+        recovery = nil
         timer?.cancel()
         timer = nil
         trial = nil
@@ -191,7 +232,10 @@ final class DisplayTrial: ObservableObject {
     }
 
     private func restoreBeforeExit() {
-        if let trial { try? API.apply(trial.original, to: trial.target) }
+        if let trial {
+            if recovery != nil { try? restoreAppearance(trial) }
+            else { try? API.apply(trial.original, to: trial.target) }
+        }
         for target in disconnected { try? API.apply(.connected(true), to: target) }
     }
 

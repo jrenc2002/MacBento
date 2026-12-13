@@ -523,14 +523,14 @@ Only awake, independent displays qualify. Display changes, scale unit changes, s
 在显示器的“概览 → 缩放 → 模式保护”中，分别勾选分辨率或刷新率。两项默认关闭。勾选时保存当前值。通过 MacBento 确认的新模式、命令行和苹果快捷指令的成功切换会更新已勾选项。
 
 - 启动、唤醒或桌面变化后，逐屏核对独立且已唤醒的桌面。分辨率同时匹配逻辑尺寸和渲染像素。未勾选项沿用当前值。身份重复、处于镜像或找不到精确组合时跳过。
-- 需要恢复时先试用 15 秒。选择还原、超时或试用中退出，会停用该屏保护。按住 ⌥ 启动可停用所有模式和布局保护。
-- 此处保护两个显示模式属性。主屏、排列与镜像使用单独的布局保护。HDR 和旋转没有自动保护。
+- 需要恢复时先试用 15 秒。选择还原、超时或试用中退出，会停用该屏的分辨率和刷新率保护。按住 ⌥ 启动可停用所有模式、画面和布局保护。
+- 在“高级 → 画面保护”独立勾选旋转角度或 HDR 状态。默认关闭。只展示可写或已勾选的项目。系统配置变化时优先试用恢复角度，再核对 HDR，最后核对分辨率与刷新率。画面保护每项单独确认，取消或超时只停用当前项。应用内确认、命令行或快捷指令复核成功后会更新已勾选的值。主屏、排列与镜像单独使用布局保护。
 
 Open 概览 → 缩放 → 模式保护 (Overview → Scaling → Mode Protection). Resolution and refresh rate start off independently. Enabling either stores its current value. Confirmed changes in MacBento and verified changes from its CLI or Apple Shortcuts update only enabled properties.
 
 - At launch, on wake and after desktop changes, MacBento checks awake, independent desktops one at a time. Resolution includes logical and pixel dimensions. Unprotected values stay at their current settings. Duplicate identities, mirroring and unavailable combinations are skipped.
-- Recovery starts a 15-second preview. Reverting, timing out or quitting during recovery disables protection for that display. Hold Option at launch to disable all mode and layout protection.
-- Layout protection covers the main display, arrangement and mirroring separately. HDR and rotation remain outside automatic recovery.
+- Recovery starts a 15-second preview. Reverting, timing out or quitting during recovery disables resolution and refresh rate protection for that display. Hold Option at launch to disable all mode, picture and layout protections.
+- Under Advanced → 画面保护, protect rotation and HDR independently. Both default to off. Only supported or previously enabled settings appear. MacBento checks rotation first, then HDR, then resolution and refresh rate. Reverting or timing out a picture preview disables just that item. Confirmed in-app changes and verified CLI or Shortcuts changes update enabled values. Layout protection covers the main display, arrangement and mirroring separately.
 
 **缩放显示单位 / Scale units**
 

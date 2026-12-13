@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayInfo 提供可用模式。ScalePresentation 按缩放范围计算档位和比例。Workspace 保存收藏并发起试用。
- * [OUTPUT]: ScaleControls 按屏保存单位和滑块范围，用通栏滑块对齐两端提示，提供精确选择、筛选、五个可指定的收藏位和按屏的模式保护。Dimmer 提供分组调光。
+ * [OUTPUT]: ScaleControls 按屏保存单位和滑块范围，用通栏滑块对齐两端提示，提供精确选择、筛选、五个可指定的收藏位和分辨率和刷新率保护。画面保护分列在高级页。Dimmer 提供分组调光。
  * [POS]: 详情页与菜单共享模式列表和试用计时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -198,13 +198,13 @@ struct ModeProtectionControls: View {
             Toggle(isOn: binding(\.milliHz, current: screen.current.milliHz)) {
                 LabeledContent("刷新率", value: saved.milliHz.map(DisplayMode.rateLabel) ?? screen.current.rate)
             }
-            if saved.enabled, saved.updating(screen.current) != saved, saved.target(on: screen) == nil {
+            if saved.protectsMode, saved.updating(screen.current) != saved, saved.target(on: screen) == nil {
                 Text("当前屏幕没有匹配的模式，已保持现状。").foregroundStyle(.orange)
             }
-            Text("勾选时记住当前值。重连、唤醒或模式变化后试用恢复。15 秒内未确认会还原并停用该屏保护。按住 ⌥ 启动可停用全部模式和布局保护。")
+            Text("勾选时记住当前值。重连、唤醒或模式变化后试用恢复。15 秒内未确认会还原并停用该屏的分辨率与刷新率保护。按住 ⌥ 启动可停用模式、画面与布局保护。")
                 .font(.caption).foregroundStyle(.secondary)
         } label: {
-            LabeledContent("模式保护", value: trial.recoveringUUID == screen.uuid ? "正在试用" : saved.enabled ? "已开启" : "已关闭")
+            LabeledContent("模式保护", value: trial.recoveringUUID == screen.uuid ? "正在试用" : saved.protectsMode ? "已开启" : "已关闭")
         }.disabled(trial.pending)
     }
 
