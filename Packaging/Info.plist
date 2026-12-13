@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
 [INPUT]: macOS 使用本清单识别应用、版本与用途。
-[OUTPUT]: 为正式分发递增构建号。沿用应用身份、偏好与登录项。分别说明软件音效、单次录入系统声音或麦克风的用途。
+[OUTPUT]: 为按钮显示修复版递增构建号。沿用应用身份、偏好与登录项。分别说明软件音效、单次录入系统声音或麦克风的用途。
 [POS]: 打包脚本复制到应用根目录的 Contents。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
@@ -15,8 +15,8 @@
     <key>CFBundleIconFile</key><string>MacBento.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
-    <key>CFBundleShortVersionString</key><string>0.29.0</string>
-    <key>CFBundleVersion</key><string>32</string>
+    <key>CFBundleShortVersionString</key><string>0.29.1</string>
+    <key>CFBundleVersion</key><string>33</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
