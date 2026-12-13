@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式的属性。另行分派 JSON、缩放、合盖、色彩与 MCP。
- * [OUTPUT]: 主屏文本查询共用一份快照。帮助列出编号查询与切换。导出保留原始 XML。JSON 命令将错误写入结构化响应，普通命令仍使用标准错误。
+ * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式或可用模式的属性。另行分派 JSON、缩放、合盖、色彩与 MCP。
+ * [OUTPUT]: 主屏文本查询按需读取一次模式列表，跳过窗口枚举。帮助列出编号查询与切换。导出保留原始 XML。JSON 命令将错误写入结构化响应，普通命令仍使用标准错误。
  * [POS]: 无窗口入口。带额外条件的主屏请求仍交给桌面枚举。MCP 只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,7 @@ import CoreGraphics
 enum CommandAction: Equatable {
     case help, server, installedProfiles
     case mainMode([DisplayProperty.ModeMetric])
+    case mainModeList([DisplayProperty])
     case read(DisplayQuery, String?)
     case write(String, DDCFeature, UInt16)
     case request(DisplayRequest)
@@ -69,10 +70,13 @@ enum CommandAction: Equatable {
         guard request.target == .main, request.write == nil else { return .request(request) }
         var metrics = [DisplayProperty.ModeMetric]()
         for property in request.properties {
-            guard case .mode(let metric) = property else { return .request(request) }
-            metrics.append(metric)
+            switch property {
+            case .mode(let metric): metrics.append(metric)
+            case .modeNumber, .modes, .rates: continue
+            default: return .request(request)
+            }
         }
-        return .mainMode(metrics)
+        return metrics.count == request.properties.count ? .mainMode(metrics) : .mainModeList(request.properties)
     }
 }
 
@@ -145,6 +149,12 @@ enum DisplayCommand {
         return metrics.map { $0.value(mode) }.joined(separator: ",")
     }
 
+    static func readMainModeList(_ fields: [DisplayProperty], current: DisplayMode,
+                                 available: () -> [DisplayMode]) throws -> String {
+        let modes = DisplayCatalog.orderedModes(available(), current: current)
+        return try fields.map { try $0.listing(current: current, modes: modes) }.joined(separator: ",")
+    }
+
     static func run(_ arguments: [String]) async -> Int32 {
         if JSONCommand.handles(arguments) {
             let reply = await JSONCommand.respond(arguments)
@@ -162,6 +172,17 @@ enum DisplayCommand {
                 let output = try readMainMode(metrics) {
                     CGDisplayCopyDisplayMode(CGMainDisplayID()).map(DisplayMode.init)
                 }
+                print(output)
+            case .mainModeList(let fields):
+                let id = CGMainDisplayID()
+                guard let source = CGDisplayCopyDisplayMode(id),
+                      let uuid = DisplayCatalog.identity(id) else { throw HardwareError.noDevice }
+                let current = DisplayMode(source)
+                let output = try readMainModeList(fields, current: current) {
+                    DisplayCatalog.available(id).map(DisplayMode.init)
+                }
+                guard CGMainDisplayID() == id, DisplayCatalog.identity(id) == uuid,
+                      CGDisplayCopyDisplayMode(id).map(DisplayMode.init) == current else { throw ModeCommand.Failure.changed }
                 print(output)
             case .installedProfiles:
                 print(DisplayProfile.installed().map { $0.id.absoluteString }.joined(separator: "\n"))

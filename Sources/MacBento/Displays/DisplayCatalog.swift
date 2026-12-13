@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 当前桌面和 CoreGraphics 在线状态、完整模式列表。
- * [OUTPUT]: DisplayInfo 按需生成模式与缩放基准快照。列表和命令共用唯一模式顺序。DisplayCatalog 可在读取模式和桌面名称前跳过副屏。
+ * [OUTPUT]: DisplayInfo 按需生成模式与缩放基准快照。列表和命令共用唯一模式顺序和同尺寸刷新率筛选。DisplayCatalog 可在读取模式和桌面名称前跳过副屏。
  * [POS]: 隔离易变的显示编号。收藏用系统 UUID 保存，切换前再次核对身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,7 +33,9 @@ struct DisplayInfo: Identifiable, Codable {
         choices.filter { $0.isScaleStep(from: current) }
     }
 
-    var rates: [DisplayMode] {
+    var rates: [DisplayMode] { Self.rates(in: modes, at: current) }
+
+    static func rates(in modes: [DisplayMode], at current: DisplayMode) -> [DisplayMode] {
         modes.filter { $0.sameScale(as: current) }.sorted { $0.milliHz > $1.milliHz }
     }
     var symbol: String { builtIn ? "laptopcomputer" : "display" }

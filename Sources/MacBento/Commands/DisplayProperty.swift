@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CommandDisplay 校验产品名、镜像和坐标。DisplayMode 提供模式，NSScreen 提供动态余量。
- * [OUTPUT]: 区分系统名称和产品名。按桌面列表返回当前模式编号。按全局逻辑坐标输出位置。镜像表示加入镜像组。
+ * [OUTPUT]: 区分系统名称和产品名。主屏直读和完整桌面共用模式列表、编号与刷新率输出。按全局逻辑坐标输出位置。镜像表示加入镜像组。
  * [POS]: 主屏直读和桌面枚举共用 ModeMetric。缺失的坐标或镜像标志不能替换为原点或关闭。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -194,6 +194,22 @@ enum DisplayProperty: Equatable {
         return current.name
     }
 
+    func listing(current: DisplayMode, modes: [DisplayMode]) throws -> String {
+        switch self {
+        case .mode(let metric): return metric.value(current)
+        case .modeNumber:
+            guard let index = modes.firstIndex(of: current) else { throw HardwareError.unsupported }
+            return String(index)
+        case .modes:
+            return modes.enumerated().map { index, mode in
+                let scale = mode.hiDPI ? " HiDPI" : ""
+                return "\(index) - \(mode.width)x\(mode.height)\(scale) \(Self.rateLabel(mode))"
+            }.joined(separator: "\n")
+        case .rates: return DisplayInfo.rates(in: modes, at: current).map(Self.rateLabel).joined(separator: "\n")
+        default: throw HardwareError.unsupported
+        }
+    }
+
     @MainActor
     private func readActive(_ screen: DisplayInfo) async throws -> String {
         let id = screen.id
@@ -217,15 +233,8 @@ enum DisplayProperty: Equatable {
                 throw HardwareError.unsupported
             }
             return value ? "on" : "off"
-        case .modeNumber:
-            guard let index = screen.modes.firstIndex(of: screen.current) else { throw HardwareError.unsupported }
-            return String(index)
-        case .modes:
-            return screen.modes.enumerated().map { index, mode in
-                let scale = mode.hiDPI ? " HiDPI" : ""
-                return "\(index) - \(mode.width)x\(mode.height)\(scale) \(Self.rateLabel(mode))"
-            }.joined(separator: "\n")
-        case .rates: return screen.rates.map(Self.rateLabel).joined(separator: "\n")
+        case .modeNumber, .modes, .rates:
+            return try listing(current: screen.current, modes: screen.modes)
         case .edid: return try await DisplayHardware.edid(for: id).base64EncodedString()
         case .report:
             let record = try await EDIDRecord(DisplayHardware.edid(for: id))

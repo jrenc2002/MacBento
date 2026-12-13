@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 模拟主屏模式、缩放目标、方案文件、模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
- * [OUTPUT]: 验证主屏直读、缩放核验与导出、模式回退、合盖、余量只读、选屏、色彩、量程和 MCP 只读约束。
+ * [OUTPUT]: 验证主屏直读、模式列表单次读取与完整查询一致、缩放核验与导出、模式回退、合盖、余量只读、选屏、色彩、量程和 MCP 只读约束。
  * [POS]: Commands 回归。缩放测试在内存中核对 XML，不安装配置或改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -374,6 +374,32 @@ final class CommandTests: XCTestCase {
         }
     }
 
+    @MainActor func testMainModeListsMatchFullDesktopWithoutNames() async throws {
+        let fast = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 120000)
+        let slow = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 59940)
+        let other = DisplayMode(width: 960, height: 600, pixelWidth: 1920, pixelHeight: 1200, milliHz: 0)
+        let snapshot = DisplayInfo(id: 1, uuid: "fixture", name: "内屏", builtIn: true, primary: true,
+                                   current: slow, modes: [other, slow, fast])
+        for args in [
+            ["get", "-displayWithMainStatus", "-resolution", "-refreshRateList"],
+            ["get", "-hiDPI", "-displayModeList"],
+            ["get", "-displayModeNumber"],
+            ["get", "-displayModeList", "-displayModeNumber", "-refreshRateList", "-refreshRate"]
+        ] {
+            let action = try XCTUnwrap(CommandAction(args))
+            guard case .mainModeList(let fields) = action else { return XCTFail("模式列表无须加载窗口与名称") }
+            let request = try XCTUnwrap(DisplayRequest(args))
+            let expected = try await request.read(desktops: [snapshot], panel: nil)
+            var loads = 0
+            let result = try DisplayCommand.readMainModeList(fields, current: slow, available: {
+                loads += 1
+                return [fast, other, fast]
+            })
+            XCTAssertEqual(loads, 1)
+            XCTAssertEqual(result, expected)
+        }
+    }
+
     func testOtherTargetsMixedPropertiesAndWritesKeepDesktopSelection() throws {
         for args in [
             ["get", "-displayWithMainStatus", "-builtIn=on", "-resolution"],
@@ -381,8 +407,9 @@ final class CommandTests: XCTestCase {
             ["get", "-displayID=2", "-refreshRate"],
             ["--cli", "read", "2", "pixelResolution"],
             ["--cli", "read", "main", "resolution", "name"],
-            ["get", "-displayWithMainStatus", "-resolution", "-refreshRateList"],
-            ["get", "-hiDPI", "-displayModeList"],
+            ["get", "-displayWithMouse", "-displayModeList"],
+            ["get", "-displayModeNumber", "-name"],
+            ["get", "-displayWithMainStatus", "-builtIn=on", "-refreshRateList"],
             ["get", "-rotation", "-resolution"],
             ["set", "-displayWithMainStatus", "-resolution=1920x1080"]
         ] {

@@ -280,6 +280,10 @@ Select exactly one active desktop. Resolution uses logical dimensions. Set any o
 
 The command requires a unique exact match. It returns `{"confirmed":true}` only after the system reports the requested mode. A mismatch triggers an identity check, a rollback attempt if needed and a second read. A replacement display receives no further writes. The CLI has no timed confirmation dialog. Readback verifies the system report and cannot verify the visible image.
 
+主屏文本请求只含模式属性时跳过窗口系统的屏幕名称读取。模式编号、模式列表与刷新率列表共用一次枚举。JSON 保留完整的屏幕身份和名称。
+
+Text queries limited to main display mode fields skip window system name lookup. The mode index, mode list and refresh rate list share a single enumeration. JSON retains full display identity and name.
+
 用 `get -displayWithMainStatus -displayModeNumber` 获取当前编号。也可在 JSON 中读取整数编号。用 `set -UUID=… -displayModeNumber=N` 单独切换。将 N 换成本次 MacBento 列表中的编号。不要混用尺寸、刷新率或密度参数。编号不跨设备或重连保存。每次先查列表，命令会在写入前再次核对目标行。换屏或重新连接后，旧编号会指向不同模式。
 
 Use `get -displayWithMainStatus -displayModeNumber` for the current index. JSON reports it as an integer. To switch, replace N in `set -UUID=… -displayModeNumber=N` with an index from the current MacBento list. This option takes no size, rate or density flags. Query again after any reconnection. Indices can change between invocations. The command checks the selected row again just before writing.
