@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 点击才接收 PinnedCaptures 的最近截图或用户选择的本地文件。AnnotationHistory 提供下一序号，AnnotationFile 负责合成。
- * [OUTPUT]: AnnotationControls 打开单图编辑器。AnnotationWorkspace 支持拖动形状、点按文字和序号。输入时将复制与撤销键留给文本框。
- * [POS]: 编辑器独占预览、历史和导出任务。关闭取消待交付的复制。仅点击复制时写入系统剪贴板。
+ * [INPUT]: 点击才接收 PinnedCaptures 的最近截图或用户选择的本地文件。AnnotationHistory 提供选区与下一序号，AnnotationFile 负责合成。
+ * [OUTPUT]: AnnotationControls 打开单图编辑器。AnnotationWorkspace 支持拖动裁剪、绘制形状和点按标签。输入时将复制与撤销键留给文本框。
+ * [POS]: 编辑器只持有一张预览。画布按原图坐标同步缩放底图和标注，选框只供预览。关闭取消待交付的复制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -24,7 +24,7 @@ struct AnnotationControls: View {
                 Button("选择图片…") { choose() }
             }
             .disabled(capture.action != nil)
-            Text("添加箭头、方框、实心遮盖、文字或序号。按原尺寸复制或另存 PNG，原图保持不变。")
+            Text("裁剪图片，添加箭头、方框、实心遮盖、文字或序号。按保留区域的原始像素复制或另存 PNG。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .sheet(item: $file) { AnnotationEditor(file: $0) }
@@ -57,7 +57,7 @@ private struct AnnotationEditor: View {
         VStack(spacing: 14) {
             HStack {
                 Label("截图标注", systemImage: "pencil.tip.crop.circle").font(.headline)
-                if let size = preview?.pixels {
+                if let size = history.viewport?.size ?? preview?.pixels {
                     Text("\(String(Int(size.width))) × \(String(Int(size.height)))")
                         .monospacedDigit().foregroundStyle(.secondary)
                 }
@@ -152,11 +152,13 @@ struct AnnotationWorkspace: View {
     @Binding var history: AnnotationHistory
     var editingChanged: (Bool) -> Void = { _ in }
     @FocusState private var typing: Bool
-    @State private var tool = AnnotationMark.Tool.arrow
+    @State var tool = AnnotationMark.Tool.arrow
     @State private var color = Color(.sRGB, red: 1, green: 0.22, blue: 0.16)
     @State private var caption = ""
     @State private var labelSize = AnnotationMark.LabelSize.regular
     @GestureState private var dragging: AnnotationMark?
+
+    private var viewport: CGRect { history.viewport ?? CGRect(origin: .zero, size: preview.pixels) }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -166,7 +168,7 @@ struct AnnotationWorkspace: View {
                 }
                 .labelsHidden().pickerStyle(.segmented).fixedSize()
                 ColorPicker("颜色", selection: $color, supportsOpacity: false)
-                    .labelsHidden().help("标注颜色")
+                    .labelsHidden().help("标注颜色").disabled(tool == .crop)
                 Spacer()
                 Button("撤销", systemImage: "arrow.uturn.backward") { history.undo() }
                     .keyboardShortcut(typing ? nil : KeyboardShortcut("z")).disabled(history.marks.isEmpty)
@@ -177,7 +179,15 @@ struct AnnotationWorkspace: View {
             .padding(.horizontal, 12).padding(.vertical, 9)
             .toolSurface(radius: 15)
 
-            if tool.isLabel {
+            if tool == .crop {
+                HStack {
+                    Label("拖动框选保留区域，松手裁剪。可撤销。", systemImage: "crop")
+                    Spacer()
+                    let size = dragging?.result.size ?? viewport.size
+                    Text("\(String(Int(size.width))) × \(String(Int(size.height))) 像素").monospacedDigit()
+                }
+                .foregroundStyle(.secondary).padding(.horizontal, 4)
+            } else if tool.isLabel {
                 HStack(spacing: 10) {
                     if tool == .text {
                         TextField("输入单行文字，再点按图片", text: $caption)
@@ -202,16 +212,13 @@ struct AnnotationWorkspace: View {
             }
 
             // 手势只挂在按比例缩放后的图片上，排除居中留白。预览和导出共用左上角原点。
-            Image(decorative: preview.image, scale: 1)
-                .resizable().aspectRatio(preview.pixels, contentMode: .fit)
+            Color.clear
+                .aspectRatio(viewport.size, contentMode: .fit)
                 .overlay {
                     GeometryReader { proxy in
                         Canvas { graphics, size in
                             graphics.withCGContext { context in
-                                context.scaleBy(x: size.width / preview.pixels.width,
-                                                y: size.height / preview.pixels.height)
-                                for mark in history.marks { mark.draw(in: context) }
-                                dragging?.draw(in: context)
+                                history.drawPreview(preview, in: context, size: size, pending: dragging)
                             }
                         }
                         .contentShape(Rectangle())
@@ -226,7 +233,7 @@ struct AnnotationWorkspace: View {
                     }
                 }
                 .clipped()
-                .accessibilityLabel("标注预览，已添加 \(history.marks.count) 个标注")
+                .accessibilityLabel("标注预览，已编辑 \(history.marks.count) 次")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.quaternary.opacity(0.35))
         }
@@ -238,7 +245,7 @@ struct AnnotationWorkspace: View {
               let ink = PixelColor(sRGBRed: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent)
         else { return nil }
         return AnnotationMark(tool, color: ink, start: drag.startLocation, end: drag.location,
-                              canvas: size, pixels: preview.pixels, caption: caption,
+                              canvas: size, pixels: preview.pixels, viewport: viewport, caption: caption,
                               step: tool == .step ? history.nextStep : 1, labelSize: labelSize)
     }
 }
