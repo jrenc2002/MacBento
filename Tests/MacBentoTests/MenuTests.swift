@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证工具搜索、计算与菜单行为。覆盖布局预览、常用颜色、标注、模式编号等双语关键词、内外屏入口、分屏动作、合盖独立开关、屏幕断开、缩放对齐与手动调节。
+ * [OUTPUT]: 验证工具搜索、计算与菜单行为。覆盖窗口微调、进程趋势、截图裁剪、布局预览、常用颜色、模式编号等双语关键词、内外屏入口、分屏动作、合盖独立开关、屏幕断开、缩放对齐与手动调节。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -110,13 +110,13 @@ final class MenuTests: XCTestCase {
         let tools: [(Page, [String])] = [
             (.layout, ["参照屏对齐", "布局预览", "重命名布局", "align displays", "layout preview"]),
             (.pixel, ["常用颜色", "命名色", "CSS", "SwiftUI", "AppKit", "swatches"]),
-            (.capture, ["文字标注", "自动序号", "step numbers", "text labels"]),
+            (.capture, ["截图裁剪", "截屏裁剪", "crop screenshot", "文字标注", "自动序号", "step numbers", "text labels"]),
             (.groups, ["同步变化量", "亮度差", "delta sync"]),
-            (.tiling, ["自定边角", "拖动预设", "snap areas"]),
+            (.tiling, ["窗口微调", "微移", "窗口贴边", "nudge window", "resize window", "自定边角", "拖动预设", "snap areas"]),
             (.plainText, ["JSON 格式化", "JSON 压缩", "JSON 校验", "Base64", "URL 编码", "URL 解码", "minify JSON"]),
             (.virtual, ["虚拟屏复制", "复制为新配置", "duplicate virtual display"]),
             (.stream, ["画中画方案", "重开原屏", "pip setup"]),
-            (.activity, ["父子进程", "进程跳转", "parent process", "child process"]),
+            (.activity, ["进程趋势", "CPU 峰值", "process trend", "process peak", "父子进程", "进程跳转", "parent process", "child process"]),
             (.capture, ["录屏画质", "帧率上限", "录屏 1080p", "recording fps"]),
             (.shortcuts, ["外屏 静音 快捷指令", "对比度 自动化", "monitor volume shortcuts"]),
             (.launcher, ["时间戳", "unix timestamp", "时间换算"]),

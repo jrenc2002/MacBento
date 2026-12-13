@@ -1,7 +1,7 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式、单位换算和时间戳，其他输入用于筛选工具。
  * [OUTPUT]: ToolGroup 为侧栏与首页提供统一入口。中英文关键词把工具动作指向所属页面，分辨率收藏与渲染位深指向在线屏幕。ToolsPanel 展示搜索结果或计算卡片。
- * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
+ * [POS]: 首页只读已有快照。窗口微调、裁剪与进程趋势共用已有工具入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -31,11 +31,11 @@ struct ToolGroup: Identifiable {
     static let utilities = [
         ToolGroup(id: "常用工具", entries: [
             ToolEntry(.tiling, "快速分屏", "平铺、跨屏和还原窗口", "rectangle.split.2x1", .blue,
-                      "window tile snap areas halves thirds grid pair swap drag to tile 拖动分屏 拖动预设 自定边角 拖边 边角 平铺预览 双窗 双窗口 双窗分屏 交换 并排 网格 框选 分屏 左右 上下 四角 三等分 居中"),
+                      "window tile nudge resize align edge 窗口微调 微移 窗口贴边 缩放窗口 snap areas halves thirds grid pair swap drag to tile 拖动分屏 拖动预设 自定边角 拖边 边角 平铺预览 双窗 双窗口 双窗分屏 交换 并排 网格 框选 分屏 左右 上下 四角 三等分 居中"),
             ToolEntry(.launcher, "快速启动", "找应用、计算与换算", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator 单位换算 英寸 厘米 像素等分 unit conversion 时间换算 时间戳 timestamp unix"),
             ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
-                      "capture screenshot markup annotation text labels step numbers 文字标注 自动序号 箭头 方框 实心遮盖 截图标注 标注图片 recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 录屏画质 帧率上限 画面上限 720p 1080p 1440p 2160p fps recording quality 倒计时 剪贴板 图片置顶 浮窗 pin"),
+                      "capture screenshot crop 截屏裁剪 截图裁剪 裁切 markup annotation text labels step numbers 文字标注 自动序号 箭头 方框 实心遮盖 截图标注 标注图片 recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 录屏画质 帧率上限 画面上限 720p 1080p 1440p 2160p fps recording quality 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.imageExport, "图片转换", "批量压缩、缩小与转格式", "photo.stack", .purple,
                       "批量转换 图片压缩 照片 格式 缩放 尺寸 隐私 定位 EXIF PNG JPEG JPG HEIC TIFF resize convert image export"),
             ToolEntry(.textScan, "图片转文字", "框选或导入中英文图片", "text.viewfinder", .teal,
@@ -61,7 +61,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.battery, "电池状态", "电量、估时与防休眠", "battery.75percent", .green,
                       "power battery trend 电池趋势 电池功率 充放电 功率曲线 电源 健康 充电 低电量 充电提醒 电量提醒 电量通知 充满 阈值 battery alert 热状态 监控 循环次数 保持唤醒 防止睡眠 阻止睡眠 防休眠请求 保持亮屏 sleep assertions 常亮 清醒 awake caffeine amphetamine"),
             ToolEntry(.activity, "活动监控", "进程、磁盘读写和网速", "waveform.path.ecg", .mint,
-                      "活动监视器 监控器 进程详情 父子进程 进程跳转 父进程 子进程 parent child 线程 uptime threads process details 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
+                      "活动监视器 监控器 进程详情 进程趋势 峰值 process trends peak 父子进程 进程跳转 父进程 子进程 parent child 线程 uptime threads process details 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,
                       "audio volume sound 输出设备 静音 balance 平衡 调音 音效 声道 滤波 动态 压缩器 噪声门 电平 eq equalizer"),
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
