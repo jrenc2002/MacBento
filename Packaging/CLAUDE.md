@@ -10,6 +10,8 @@
 - README.md 汇集按工具分类的双语界面预览，仅引用同目录示例图。
 - GroupRoutes.png 用三块示例屏幕展示硬件亮度的来源、接收与主屏限制。
 - TimeConversion.png 展示同一时间的本地时间、UTC、Unix 秒和毫秒。
+- DisplayPatterns.png 展示诊断页的九种目测图案和全屏入口。
+- RecordingQuality.png 展示单次帧率和画面上限，录音需另选。
 - Annotation.png 用缩放表演示原尺寸标注前的箭头与方框。
 - BatteryTrend.png 用模拟电流展示充放电切换和缺测留空。
 - VirtualMatch.png 展示虚拟屏比例和期望长边换算。

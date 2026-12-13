@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.24.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.25.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -20,6 +20,10 @@ Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reu
 显示器工具以 [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) 为功能对照。MacBento 独立开发，尚未覆盖全部功能。
 
 The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
+
+| 屏幕检测 / Monitor test | 录屏画质 / Recording quality |
+|---|---|
+| ![检测几何、坏点和灰阶 / Check geometry, pixels and gray levels](Packaging/DisplayPatterns.png) | ![单次录制选项 / Per-recording options](Packaging/RecordingQuality.png) |
 
 | 分项同步 / Per-control sync | 时间戳换算 / Timestamp conversion |
 |---|---|

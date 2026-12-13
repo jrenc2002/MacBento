@@ -4,6 +4,10 @@
 
 以下预览使用示例数据。These views use sample data.
 
+| 屏幕检测 / Monitor test | 录屏画质 / Recording quality |
+|---|---|
+| ![检测几何、坏点和灰阶 / Check geometry, pixels and gray levels](DisplayPatterns.png) | ![单次录制选项 / Per-recording options](RecordingQuality.png) |
+
 | 分项同步 / Per-control sync | 时间戳换算 / Timestamp conversion |
 |---|---|
 | ![选择来源和接收屏幕 / Select sources and receivers](GroupRoutes.png) | ![本地时间、UTC 和 Unix 时间戳 / Local time, UTC and Unix timestamps](TimeConversion.png) |
