@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.21.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.22.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -20,6 +20,10 @@ Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reu
 显示器工具以 [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) 为功能对照。MacBento 独立开发，尚未覆盖全部功能。
 
 The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
+
+| 传输色彩 / Display signal | 录屏音源 / Recording audio |
+|---|---|
+| ![外屏格式与试用时限 / External output format and trial duration](Packaging/SignalFormat.png) | ![手动勾选本次录入系统声音 / System audio enabled for one recording](Packaging/SystemAudio.png) |
 
 | 进程详情 / Process details | 画面保护 / Picture protection |
 |---|---|
@@ -597,6 +601,8 @@ Select a unit in Overview. Desktop percentage divides the logical width by the d
 At 12 matching sizes or more, both sliders show percentages and resolution. With magnification selected, moving right enlarges text. With fewer steps the percentage appears only next to the unit in Overview. Larger Text and More Space keys keep their meanings.
 
 **灵活缩放 / Flexible scaling**
+
+![示例 4K 面板相邻放大率的实际尺寸 / Adjacent magnification steps on a sample 4K panel](Packaging/FineScaling.png)
 
 [灵活缩放](https://betterdisplay.pro/guide/technical-reference/flexible-scaling/)按面板比例增加桌面尺寸。打开“自动生成缩放尺寸”，可选放大率间隔 1、2 或 5 个百分点。面板宽度对应 100%。以 3840 × 2160 面板为例，每隔 1 个百分点会生成 100% 至 300% 的 201 档请求。125% 对应 3072 × 1728 桌面。取整后的重复尺寸只保留一次。窄范围可改选固定宽度，每次最小 1 像素。旧草稿沿用原步长。
 
