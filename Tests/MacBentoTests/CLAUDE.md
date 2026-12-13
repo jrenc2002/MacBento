@@ -10,6 +10,7 @@
 - WindowAccessTests.swift 用模拟窗口验证全屏只读、焦点选屏、可写性、跨屏限宽、最小尺寸、回读和失败还原。
 - LauncherTests.swift 以临时应用包验证扫描范围、去重、拼音排序、收藏和按键选择。
 - UnitConversionTests.swift 验证单位维度、绝对零度、位与字节、换算精度、像素与普通搜索歧义。
+- TimeConversionTests.swift 核对中英文时间命令、秒和毫秒、时区、夏令时歧义及回车复制值。
 - QuickCalculationTests.swift 覆盖十进制精度、优先级、负数、全角、百分号、日期歧义和超限输入。
 - ContrastTests.swift 验证相对亮度、两色交换、最近两色与四项门槛，临界值不先舍入。
 - ImagePaletteTests.swift 以合成图片核对方向、坐标、半透明像素、主色权重与离页取消。

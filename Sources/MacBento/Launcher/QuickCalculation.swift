@@ -1,10 +1,23 @@
 /**
- * [INPUT]: 首页或快速启动的搜索词。解析十进制、四则运算、括号和百分号。UnitConversion 接收单位短语。
- * [OUTPUT]: QuickCalculation.evaluate 返回可复制的算式结果或带单位的换算值。日期留给搜索，前导等号明确要求计算。
+ * [INPUT]: 首页或快速启动的搜索词。TimeConversion 接收时间命令，UnitConversion 接收数字后的单位短语。
+ * [OUTPUT]: QuickCalculation.result 区分算式、单位和时间。evaluate 给出回车复制的文本。未加命令的日期留给搜索。
  * [POS]: 两个搜索入口共用的本地计算器。每次解析独立完成，不执行脚本、不保存输入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
+
+enum CalculationResult: Equatable {
+    case number(String)
+    case unit(String)
+    case time(TimeConversion)
+
+    var value: String {
+        switch self {
+        case .number(let value), .unit(let value): value
+        case .time(let time): time.value
+        }
+    }
+}
 
 struct QuickCalculation {
     private static let locale = Locale(identifier: "en_US_POSIX")
@@ -12,6 +25,10 @@ struct QuickCalculation {
     private var calculated = false
 
     static func evaluate(_ text: String) -> String? {
+        result(for: text)?.value
+    }
+
+    static func result(for text: String) -> CalculationResult? {
         guard !text.isEmpty, text.unicodeScalars.prefix(257).count <= 256,
               text.contains(where: \.isNumber) else { return nil }
         let input = text.folding(options: .widthInsensitive, locale: locale)
@@ -19,18 +36,21 @@ struct QuickCalculation {
             .replacingOccurrences(of: "×", with: "*")
             .replacingOccurrences(of: "÷", with: "/")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        if input.first?.isLetter == true {
+            return TimeConversion.parse(input).map(CalculationResult.time)
+        }
         var parser = QuickCalculation(rest: input[...])
         let explicit = parser.take("=")
         guard explicit || !looksLikeDate(parser.rest), var result = parser.expression(depth: 0),
               !result.isNaN else { return nil }
         if !parser.rest.isEmpty {
             if parser.rest.hasPrefix("px") || parser.rest.hasPrefix("像素") {
-                return parser.pixels(result)
+                return parser.pixels(result).map(CalculationResult.unit)
             }
-            return UnitConversion.convert(result, suffix: parser.rest)
+            return UnitConversion.convert(result, suffix: parser.rest).map(CalculationResult.unit)
         }
         guard parser.calculated else { return nil }
-        return result == 0 ? "0" : NSDecimalString(&result, locale)
+        return .number(result == 0 ? "0" : NSDecimalString(&result, locale))
     }
 
     // MARK: - 像素只支持乘除单个比例。换算为物理长度还需要像素密度。

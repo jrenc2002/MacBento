@@ -1,5 +1,5 @@
 /**
- * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式和单位换算，其他输入用于筛选工具。
+ * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式、单位换算和时间戳，其他输入用于筛选工具。
  * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -33,7 +33,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.tiling, "快速分屏", "平铺、跨屏和还原窗口", "rectangle.split.2x1", .blue,
                       "window tile snap halves thirds grid pair swap drag to tile 拖动分屏 拖边 边角 平铺预览 双窗 双窗口 双窗分屏 交换 并排 网格 框选 分屏 左右 上下 四角 三等分 居中"),
             ToolEntry(.launcher, "快速启动", "找应用、计算与换算", "square.grid.3x3", .indigo,
-                      "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator 单位换算 英寸 厘米 像素等分 unit conversion"),
+                      "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator 单位换算 英寸 厘米 像素等分 unit conversion 时间换算 时间戳 timestamp unix"),
             ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
                       "capture screenshot markup annotation 箭头 方框 实心遮盖 截图标注 标注图片 recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.imageExport, "图片转换", "批量压缩、缩小与转格式", "photo.stack", .purple,
@@ -107,7 +107,7 @@ struct ToolsPanel: View {
     let catalog: [ToolGroup]
 
     var body: some View {
-        let calculation = QuickCalculation.evaluate(search)
+        let calculation = QuickCalculation.result(for: search)
         let groups = calculation == nil ? catalog.compactMap { $0.matching(search) } : []
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -118,7 +118,7 @@ struct ToolsPanel: View {
                     Spacer(minLength: 12)
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("搜索工具、输入算式或换算单位", text: $search)
+                        TextField("搜索工具、算式、换算或时间戳", text: $search)
                             .textFieldStyle(.plain)
                             .focused($searching)
                             .onSubmit {

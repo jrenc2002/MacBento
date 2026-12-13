@@ -1,5 +1,5 @@
 /**
- * [INPUT]: NSSearchField 提供应用搜索词、算式或单位换算。启动页决定回车时打开应用或复制结果。
+ * [INPUT]: NSSearchField 提供应用搜索词、算式、单位或时间换算。启动页决定回车时打开应用或复制结果。
  * [OUTPUT]: LauncherSearchField 将方向键和回车交给启动页，保留输入法组字和系统编辑命令。
  * [POS]: 搜索框局部的按键边界。无需监听全局按键或申请辅助功能权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -15,7 +15,7 @@ struct LauncherSearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "搜索应用、拼音或输入算式、单位换算"
+        field.placeholderString = "搜索应用、拼音、算式、单位或时间戳"
         field.controlSize = .large
         field.font = .systemFont(ofSize: 15)
         field.delegate = context.coordinator

@@ -152,6 +152,12 @@ Connection actions include saved offline virtual displays. Other display lists i
 
 In All Tools, search 屏幕识别 for text and QR scanning, 色板 for the image palette, 电视电源 for external displays or HDR 快捷指令 for automation. Use 传输色彩 for external signal formats, 放大率 for display magnification or 系统声音 for recording with system audio. Search 画面保护, 拖动分屏, 进程详情 or 单位换算 for picture protection, drag tiling, process details or unit conversion. Search for screenshot markup, pause pip, virtual aspect ratio or battery trend to jump to each tool. Searching requests no permissions and performs no hardware probes.
 
+**时间戳换算 / Timestamp conversion**
+
+在“所有工具”或“快速启动”中输入 `时间 1704067200123` 或 `时间 2024-01-01 08:00:00`。结果列出本地时间、UTC、Unix 秒和毫秒。每行可复制。回车默认把时间戳转本地时间，把日期转整数秒，有小数时转毫秒。缺少时区时按本地时间解析。遇到夏令时重复时刻，请指定偏移量，例如 `+08:00`。普通数字和日期仍用于搜索。
+
+In All Tools or Quick Launch, type `time 1704067200123` or `time 2024-01-01T08:00:00.123+08:00`. Copy local time, UTC, Unix seconds or milliseconds. Return converts a timestamp to local time and a date to whole seconds or milliseconds if needed. Dates default to local time. Supply a UTC offset to disambiguate repeated times. Bare numbers and dates remain searches.
+
 **搜索框计算与换算 / Calculator and unit conversion**
 
 在“所有工具”或“快速启动”中输入 `27 英寸转厘米`、`72°F to °C`、`1 GiB in MB` 或 `2560px / 2`。按回车复制结果和单位。支持长度、面积、重量、温度、容量和数据大小。区分位与字节。像素仅做乘除，不猜测实际尺寸。

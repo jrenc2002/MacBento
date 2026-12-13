@@ -1,6 +1,6 @@
 /**
- * [INPUT]: LauncherIndex 在后台读取应用名称。LauncherSearchField 提交搜索词，QuickCalculation 识别算式和换算。
- * [OUTPUT]: LauncherPanel 以回车复制计算或换算结果，其他输入打开选中应用。收藏与搜索结果共用选择。
+ * [INPUT]: LauncherIndex 在后台读取应用名称。LauncherSearchField 提交搜索词，QuickCalculation 识别算式、单位和时间。
+ * [OUTPUT]: LauncherPanel 以回车复制默认结果，其他输入打开选中应用。收藏与搜索结果共用选择。
  * [POS]: 快速启动详情页。仅可见行加载图标，离开页面时取消扫描，没有常驻监听器。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,7 +14,7 @@ struct LauncherPanel: View {
     @State private var copied = false
 
     var body: some View {
-        let calculation = QuickCalculation.evaluate(index.query)
+        let calculation = QuickCalculation.result(for: index.query)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 LauncherSearchField(query: $index.query, move: { index.move(by: $0) }) {
@@ -79,7 +79,7 @@ struct LauncherPanel: View {
                     ContentUnavailableView {
                         Label("没有匹配的应用", systemImage: "magnifyingglass")
                     } description: {
-                        Text(index.favoritesOnly ? "试试搜索全部应用。" : "试试应用名称、拼音、首字母，或输入“27 英寸转厘米”。")
+                        Text(index.favoritesOnly ? "试试搜索全部应用。" : "试试拼音、首字母、“27 英寸转厘米”或“时间 1704067200”。")
                     } actions: {
                         if index.favoritesOnly { Button("搜索全部") { index.favoritesOnly = false } }
                         Button("清除搜索") { index.query = "" }
