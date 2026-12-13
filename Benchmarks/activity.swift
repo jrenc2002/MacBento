@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ActivitySession 按可见性驱动 SystemMeter 和 ProcessMeter。Darwin 提供本进程的记账内存。
- * [OUTPUT]: 比较首次使用前与十轮显示、隐藏后的内存。只输出汇总，不记录进程明细。
+ * [OUTPUT]: 比较首次使用前与指定轮数显示、隐藏后的内存。默认十轮。只输出汇总，不记录进程明细。
  * [POS]: 独立采样层基准。不创建窗口，不测 SwiftUI、排行排序或整个应用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,7 @@ import Foundation
 @MainActor
 enum ActivityProbe {
     private enum Failure: String, Error {
+        case cycles = "用法 / Usage  activity [1–600]"
         case footprint = "无法读取基准进程内存 / Cannot read probe footprint"
         case timeout = "未获取完整读数 / Sampling timed out"
         case hidden = "隐藏后仍有快照或趋势 / Frame or history retained while hidden"
@@ -33,7 +34,9 @@ enum ActivityProbe {
     }
 
     private static func measure() async throws {
-        let cycles = 10
+        let args = CommandLine.arguments.dropFirst()
+        guard args.count <= 1, let cycles = Int(args.first ?? "10"),
+              (1...600).contains(cycles) else { throw Failure.cycles }
         let clock = ContinuousClock()
         var results: [(rows: Int, visible: UInt64, hidden: UInt64)] = []
         results.reserveCapacity(cycles)

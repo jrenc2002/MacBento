@@ -370,6 +370,10 @@ swiftc -O -parse-as-library "$a/ActivitySession.swift" "$a/SystemMeter.swift" "$
 for run in 1 2 3; do "$tmp/activity" || break; done
 ```
 
+默认开关十轮。运行 `"$tmp/activity" 60` 可连续测试六十轮。可选轮数为 1 至 600。每次隐藏后立即检查快照和两条趋势。250 毫秒后再查一次，末轮额外等待一个刷新周期。
+
+The probe runs ten cycles by default. Run `"$tmp/activity" 60` for sixty cycles. Choose 1–600 cycles. It checks the frame and both histories immediately after hiding, again after 250 ms and one extra refresh interval after the last cycle.
+
 2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.10.0 (`76ded6d`)
 
 每个独立进程开关 10 次，刷新间隔 2 秒。每次等待 CPU 和内存趋势都有数据，再读取内存并模拟隐藏。每轮读到 501–515 个进程。表中列出 3 个独立进程的中位数和范围。
