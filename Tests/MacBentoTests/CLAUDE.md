@@ -26,6 +26,7 @@
 - TextScanTests.swift 使用内存合成图验证方向、下采样、中英文识别、无效输入及取消。
 - RecordingOptionTests.swift 用模拟权限与输入核对单次录音、点击标记、取消、默认输入切换和音轨告警。
 - PinnedCaptureTests.swift 用合成图片和离屏窗口核对文件身份、方向、尺寸上限、复制预览、关闭释放与取消。
+- CaptureDisplayTests.swift 验证主副屏选取、负坐标、镜像、倒计时中断、非整屏隔离及菜单默认值。
 - CaptureTests.swift 验证格式、主屏指针、窗口阴影、无声录屏时限与系统工具栏隔离。覆盖调光遮罩恢复、取消、选区和同名保护。
 
 - ScaleLimitsTests.swift 验证四个逻辑边界、越界当前项、单位方向、单步与连按、分屏保存和损坏配置。

@@ -116,7 +116,7 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 | 屏幕取色 / Color picker | 点击取色或手填色值。复制 HEX、RGB 或 HSL。最近 12 个颜色仅保留到退出应用。 | Sample a pixel or enter a color. Copy HEX, RGB or HSL. The last 12 colors stay in memory until the app quits. |
 | 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
 | 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU、内存或磁盘读写速率排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU, memory, disk reads or disk writes. |
-| 截屏与录屏 / Capture | 截取主屏、窗口或选区。可录制主屏或选区，在页面单次启用麦克风。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture the main screen, a window or a selection. Record the main screen or a region with optional microphone input. Click Stop in the menu bar or repeat the same shortcut. |
+| 截屏与录屏 / Capture | 截取指定屏幕、窗口或选区。可录制指定屏幕或选区，在页面单次启用麦克风。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture a chosen display, a window or a selection. Record a chosen display or a region with optional microphone input. Click Stop in the menu bar or repeat the same shortcut. |
 | 二维码 / QR codes | 在本机把文字或网址生成二维码，复制图片或导出 PNG。选图或粘贴图片可识别多个二维码。只显示文字，不自动打开链接。离页即清空。 | Create QR codes locally from text or a URL. Copy the image or export PNG. Choose or paste an image to read multiple codes as text. Links stay closed. Leaving clears the page. |
 | 纯文本工具 / Plain text | 手动输入或粘贴，清除格式、去除行首尾空格、删除空行、逐行去重、合并断行或转换大小写。核对字数和预览后复制。离开时清空。 | Type or paste text. Strip formatting, trim lines, remove blank or duplicate lines, join wrapped text or change case. Review counts and preview before copying. Leaving clears the text. |
 | 图片转换 / Image export | 多选本机图片，批量缩小、压缩或转换格式。 | Resize, compress or convert local images in batches. |
@@ -260,15 +260,23 @@ Files are limited to 64 MiB and 36 megapixels. Each preview is capped at 2048 pi
 
 **截屏和录屏 / Screenshots and recordings**
 
-“截屏时暂时隐藏软件调光遮罩”默认关闭。开启后，MacBento 直接截取主屏、选区或窗口时，已调暗的屏幕会在倒计时结束后暂时变亮。截屏结束、失败或取消后，按最新亮度恢复。录屏和系统工具栏不受此开关影响。
+在“截屏与录屏”中选择“整屏目标”。默认主屏。镜像组共用一个画面。此选择只用于本页的整屏截图和录屏，不存入偏好。菜单和快捷键仍使用主屏。窗口和选区不受影响。
 
-Hide software dimming overlays during screenshots is off by default. For direct MacBento screenshots of the main display, an area or a window, dimmed screens temporarily brighten after the countdown. The latest dimming levels return on completion, failure or cancellation. Recordings and the system Screenshot toolbar are unaffected.
+启动前复核屏幕身份、位置、尺寸、主屏和镜像状态。发现目标变化即中断，请重新选择。系统发出变化通知需要时间，录屏时请避免拔线或改变排列。
 
-打开页面不会开始采集。可选 3、5 或 10 秒倒计时。截图可直接拷贝到剪贴板，或以 PNG、JPEG、TIFF 存到“图片/MacBento”。默认保存 PNG。主屏截屏可带指针，窗口截屏可去掉阴影。这些设置也适用于快捷键。
+Select 整屏目标 in Capture to choose the display for full-screen screenshots and recordings. The main display is initially selected. Mirrored displays share one image. This choice stays in the panel. Menus and shortcuts keep using the main display. Window and region capture stay independent.
+
+Before launch, MacBento rechecks identity, position, dimensions, primary status and mirroring. If it detects a target change, it interrupts capture. Select the display again. Avoid disconnecting or rearranging displays during recording because system notifications can arrive late.
+
+“截屏时暂时隐藏软件调光遮罩”默认关闭。开启后，MacBento 直接截取整屏、选区或窗口时，已调暗的屏幕会在倒计时结束后暂时变亮。截屏结束、失败或取消后，按最新亮度恢复。录屏和系统工具栏不受此开关影响。
+
+Hide software dimming overlays during screenshots is off by default. For direct MacBento screenshots of a display, an area or a window, dimmed screens temporarily brighten after the countdown. The latest dimming levels return on completion, failure or cancellation. Recordings and the system Screenshot toolbar are unaffected.
+
+打开页面不会开始采集。可选 3、5 或 10 秒倒计时。截图可直接拷贝到剪贴板，或以 PNG、JPEG、TIFF 存到“图片/MacBento”。默认保存 PNG。整屏截屏可带指针，窗口截屏可去掉阴影。这些设置也适用于快捷键。
 
 视频保存到“影片/MacBento”。在同一屏幕上拖动，松开确认选区，按 Esc 取消。录屏默认手动停止。可选 5 秒至 60 分钟后自动停止，时长从录制开始计算。更多选项请用[系统截屏工具栏](https://support.apple.com/en-us/102618)。系统可要求屏幕录制权限。
 
-Capture starts only on request. Optional delays are 3, 5 or 10 seconds. Copy screenshots to the clipboard or save PNG (default), JPEG or TIFF files in `~/Pictures/MacBento`. Include the pointer in main-screen shots or remove the shadow from window shots. Shortcuts use the same preferences.
+Capture starts only on request. Optional delays are 3, 5 or 10 seconds. Copy screenshots to the clipboard or save PNG (default), JPEG or TIFF files in `~/Pictures/MacBento`. Include the pointer in full-screen shots or remove the shadow from window shots. Shortcuts use the same preferences.
 
 MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to confirm a recording area. Press Esc to cancel selection. Stop manually by default or pick a duration between 5 seconds and 60 minutes. The countdown is separate from the recording time. For more options, use the [system capture toolbar](https://support.apple.com/en-us/102618). macOS may request Screen Recording access.
 

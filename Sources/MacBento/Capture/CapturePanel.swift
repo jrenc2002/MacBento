@@ -1,6 +1,6 @@
 /**
- * [INPUT]: CaptureController 提供任务和目的地。CaptureOptions 保存格式与时限。PinnedCaptures 提供最近截图与浮窗数量。
- * [OUTPUT]: CapturePanel 提供用户主动置顶和关闭图片的入口。仅在本次录制内传递麦克风选择，离页取消待确认的授权。
+ * [INPUT]: CaptureController 提供任务和目的地。CaptureDisplay 枚举桌面。PinnedCaptures 提供最近截图与浮窗数量。
+ * [OUTPUT]: CapturePanel 通过 CaptureDisplayPicker 为截屏和录屏共选整屏目标。仅本次录制传递麦克风选择，离页取消待确认的授权。
  * [POS]: 打开页面或勾选选项均不请求权限。菜单、快捷键和系统工具栏独立于本页的单次录音选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,8 @@ struct CapturePanel: View {
     @ObservedObject private var capture = CaptureController.shared
     @ObservedObject private var pins = PinnedCaptures.shared
     @State private var microphone = false
+    @State private var displays = [CaptureDisplay]()
+    @State private var selected: CaptureDisplay?
 
     var body: some View {
         ScrollView {
@@ -18,7 +20,7 @@ struct CapturePanel: View {
                 if let action = capture.action {
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text(capture.message ?? action.title)
+                        Text(capture.message ?? action.title(on: capture.target))
                         Spacer()
                         if !capture.verifying {
                             Button(capture.recording ? "停止录屏" : "取消") { capture.stop() }
@@ -36,6 +38,8 @@ struct CapturePanel: View {
                         }
                     }
                 }
+                CaptureDisplayPicker(displays: displays, selection: $selected)
+                    .disabled(capture.action != nil)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("截屏").font(.headline)
@@ -106,6 +110,13 @@ struct CapturePanel: View {
             }
             .padding(24)
         }
+        .onAppear {
+            displays = CaptureDisplay.current()
+            if selected == nil { selected = displays.first(where: \.primary) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            displays = CaptureDisplay.current()
+        }
         .onChange(of: capture.action) {
             if capture.action != nil { microphone = false }
         }
@@ -118,7 +129,7 @@ struct CapturePanel: View {
     private func start(_ action: CaptureAction) {
         let origin = CapturePlan.Origin.panel(microphone: microphone)
         microphone = false
-        capture.run(action, from: origin)
+        capture.run(action, from: origin, display: selected)
     }
 
     private var pinControls: some View {
@@ -158,7 +169,7 @@ struct CapturePanel: View {
             hint(capture.clipboard ? "直接拷贝到剪贴板。按 Esc 取消选区或窗口截屏。"
                                   : "保存到“图片/MacBento”。按 Esc 取消选区或窗口截屏。")
             HStack(spacing: 22) {
-                Toggle("主屏截屏显示指针", isOn: $capture.options.includePointer)
+                Toggle("整屏截屏显示指针", isOn: $capture.options.includePointer)
                 Toggle("窗口截屏保留阴影", isOn: $capture.options.includeShadow)
             }
             Toggle("截屏时暂时隐藏软件调光遮罩", isOn: $capture.hideShades)
@@ -184,13 +195,53 @@ struct CapturePanel: View {
                     .font(.system(size: 24, weight: .medium))
                     .foregroundStyle(action.recording ? Color.red : Color.accentColor)
                     .frame(height: 27)
-                Text(action.title).font(.body.weight(.medium))
+                Text(action.title(on: selected)).font(.body.weight(.medium))
             }
             .frame(maxWidth: .infinity, minHeight: 85)
             .toolSurface(radius: 17)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(capture.action != nil)
+        .disabled(capture.action != nil || (action.wholeScreen && selected?.available(in: displays) != true))
+    }
+}
+
+struct CaptureDisplayPicker: View {
+    let displays: [CaptureDisplay]
+    @Binding var selection: CaptureDisplay?
+
+    var body: some View {
+        let valid = selection?.available(in: displays) == true
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("整屏目标", systemImage: "display.2")
+                Spacer()
+                Picker("整屏目标", selection: $selection) {
+                    if selection == nil || !displays.contains(where: { $0 == selection }) {
+                        Text("请重新选择显示器").tag(selection).disabled(true)
+                    }
+                    ForEach(displays) { display in
+                        Text(label(display)).tag(Optional(display))
+                            .disabled(!display.available(in: displays))
+                    }
+                }
+                .labelsHidden().pickerStyle(.menu).frame(maxWidth: 330)
+            }
+            if !valid {
+                Text("目标已变化或不可用。请选择可用的显示器。")
+                    .foregroundStyle(.orange).font(.callout)
+            } else if displays.count > 1 || selection?.mirrored == true {
+                Text("仅用于此页的整屏截屏和录屏。镜像组共用一个画面。菜单和快捷键使用主屏。")
+                    .foregroundStyle(.secondary).font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func label(_ display: CaptureDisplay) -> String {
+        let frame = display.frame
+        let size = "\(Int(frame.width)) × \(Int(frame.height))"
+        let repeated = displays.contains { $0.id != display.id && $0.title == display.title }
+        let position = repeated ? " (\(Int(frame.minX)), \(Int(frame.minY)))" : ""
+        return display.title + " · " + size + position
     }
 }

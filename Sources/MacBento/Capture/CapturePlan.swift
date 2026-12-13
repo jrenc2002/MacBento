@@ -1,6 +1,6 @@
 /**
- * [INPUT]: CaptureOptions 提供持久偏好。面板单独传递本次麦克风选择。录屏选框给出屏幕坐标。
- * [OUTPUT]: CapturePlan 按动作生成文件名与参数。只有面板直接录屏能请求麦克风，显示点击与声音独立。
+ * [INPUT]: CaptureOptions 提供持久偏好。面板传递本次麦克风和显示器选择。录屏选框给出屏幕坐标。
+ * [OUTPUT]: CapturePlan 核对整屏目标并生成文件名与参数。只有面板直接录屏能请求麦克风。
  * [POS]: 截屏和录屏共用的决策层。选择区域和启动系统进程由上层负责。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,10 +21,16 @@ enum CaptureAction: String, CaseIterable {
     }
 
     var recording: Bool { self == .recordScreen || self == .recordArea }
+    var wholeScreen: Bool { self == .captureScreen || self == .recordScreen }
+
+    func title(on display: CaptureDisplay?) -> String {
+        guard wholeScreen, display?.primary == false else { return title }
+        return recording ? "录制此屏" : "截取此屏"
+    }
 }
 
 enum CaptureError: LocalizedError {
-    case selection, directory, fullScreen, unavailable, interrupted
+    case selection, directory, fullScreen, unavailable, interrupted, displayChanged
 
     var errorDescription: String? {
         switch self {
@@ -33,6 +39,7 @@ enum CaptureError: LocalizedError {
         case .fullScreen: "请先退出 MacBento 全屏模式并关闭弹窗。"
         case .unavailable: "无法启动系统截屏工具。"
         case .interrupted: "已取消或未能保存。若反复失败，请检查系统的屏幕录制权限。"
+        case .displayChanged: "整屏目标已变化或不可用。请重新选择显示器。"
         }
     }
 }
@@ -82,11 +89,13 @@ struct CapturePlan {
     let clipboard: Bool
     let hideShades: Bool
     let usesMicrophone: Bool
+    let display: CaptureDisplay?
     private let options: CaptureOptions
 
     init(_ action: CaptureAction, delay: Int, clipboard: Bool, hideShades: Bool = false,
-         options: CaptureOptions = CaptureOptions(), origin: Origin = .quick) {
+         options: CaptureOptions = CaptureOptions(), origin: Origin = .quick, display: CaptureDisplay? = nil) {
         self.action = action
+        self.display = action.wholeScreen ? display : nil
         self.options = options
         usesMicrophone = action.recording && origin == .panel(microphone: true)
         self.delay = action != .captureToolbar && Self.delays.contains(delay) ? delay : 0
@@ -123,19 +132,26 @@ struct CapturePlan {
         return CGRect(x: screen.minX + x, y: primaryTop - screen.maxY + y, width: width, height: height)
     }
 
-    func arguments(file: URL?, area: CGRect? = nil) throws -> [String] {
+    static func canCapture(_ area: CGRect) -> Bool {
+        area.size.width >= 16 && area.size.height >= 16 &&
+        [area.minX, area.minY, area.width, area.height].allSatisfy { Int32(exactly: $0) != nil }
+    }
+
+    func arguments(file: URL?, area: CGRect? = nil, displays: [CaptureDisplay] = []) throws -> [String] {
+        if let display, !display.available(in: displays) { throw CaptureError.displayChanged }
+        // 系统只保证 -D1 指向主屏。其余桌面按复核后的完整边界采集。
+        let secondary = display.flatMap { $0.primary ? nil : Self.rectangle($0.frame) }
         var flags: [String]
         switch action {
-        case .captureScreen: flags = options.includePointer ? ["-m", "-C"] : ["-m"]
+        case .captureScreen:
+            flags = [secondary ?? "-m"]
+            if options.includePointer { flags.append("-C") }
         case .captureArea: flags = ["-i", "-s"]
         case .captureWindow: flags = options.includeShadow ? ["-i", "-w"] : ["-i", "-w", "-o"]
-        case .recordScreen: flags = ["-v", "-D1"]
+        case .recordScreen: flags = ["-v", secondary ?? "-D1"]
         case .recordArea:
-            guard let area, area.size.width >= 16, area.size.height >= 16,
-                  [area.minX, area.minY, area.width, area.height].allSatisfy({ Int32(exactly: $0) != nil }) else {
-                throw CaptureError.selection
-            }
-            flags = ["-v", "-R\(Int(area.minX)),\(Int(area.minY)),\(Int(area.width)),\(Int(area.height))"]
+            guard let area, Self.canCapture(area) else { throw CaptureError.selection }
+            flags = ["-v", Self.rectangle(area)]
         case .captureToolbar:
             return ["-i", "-U", "-p"]
         }
@@ -149,5 +165,9 @@ struct CapturePlan {
         if clipboard { return flags + ["-c"] }
         guard let file, file.isFileURL else { throw CaptureError.directory }
         return flags + [file.path]
+    }
+
+    private static func rectangle(_ area: CGRect) -> String {
+        "-R\(Int(area.minX)),\(Int(area.minY)),\(Int(area.width)),\(Int(area.height))"
     }
 }

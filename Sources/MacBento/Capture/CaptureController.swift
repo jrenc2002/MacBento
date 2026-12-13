@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 面板传入单次麦克风选择。RecordingMicrophone 核实权限与输入。ColorController 负责临时隐藏调光遮罩。
- * [OUTPUT]: CaptureController 只允许一次任务。保存成功的截图仅登记文件身份。手动停止与限时录制共用文件核验，麦克风录制另查音轨。
+ * [INPUT]: 面板传入整屏目标和单次麦克风选择。RecordingMicrophone 核实权限与输入。ColorController 临时隐藏调光遮罩。
+ * [OUTPUT]: CaptureController 只允许一次任务。整屏目标失效即中断。保存成功的截图仅登记文件身份，麦克风录制另查音轨。
  * [POS]: 仅主动发起的面板录制会等待授权。结束或取消时释放临时菜单并恢复窗口。音轨缺失仍保留影片。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,6 +29,8 @@ final class CaptureController: NSObject, ObservableObject {
     @Published private(set) var saved: URL?
     @Published private(set) var recording = false
     @Published private(set) var verifying = false
+    private(set) var target: CaptureDisplay?
+    private var targetChanged = false
     private var authorizing = false
     private var task: Task<Void, Never>?
     private var process: Process?
@@ -42,15 +44,26 @@ final class CaptureController: NSObject, ObservableObject {
                                                name: NSApplication.willTerminateNotification, object: nil)
     }
 
-    func run(_ next: CaptureAction, from origin: CapturePlan.Origin = .quick) {
+    func run(_ next: CaptureAction, from origin: CapturePlan.Origin = .quick, display: CaptureDisplay? = nil) {
         if let action {
             if origin == .quick, action == next { stop() }
             return
         }
-        let plan = CapturePlan(next, delay: delay, clipboard: clipboard, hideShades: hideShades,
-                               options: options, origin: origin)
-        action = next
         saved = nil
+        do {
+            target = try CaptureDisplay.target(next, from: origin, selected: display,
+                                               displays: next.wholeScreen ? CaptureDisplay.current() : [])
+        } catch {
+            message = error.localizedDescription
+            return
+        }
+        if target != nil {
+            NotificationCenter.default.addObserver(self, selector: #selector(checkTarget),
+                name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        }
+        let plan = CapturePlan(next, delay: delay, clipboard: clipboard, hideShades: hideShades,
+                               options: options, origin: origin, display: target)
+        action = next
         authorizing = plan.usesMicrophone
         message = authorizing ? "正在检查麦克风权限和默认输入…" : nil
         task = Task { await self.perform(plan) }
@@ -58,6 +71,13 @@ final class CaptureController: NSObject, ObservableObject {
 
     func cancelPendingAuthorization() {
         if authorizing { stop() }
+    }
+
+    @objc private func checkTarget() {
+        guard let target, !verifying, task?.isCancelled == false, process?.isRunning != false,
+              !target.available(in: CaptureDisplay.current()) else { return }
+        targetChanged = true
+        stop()
     }
 
     @objc func stop() {
@@ -78,6 +98,16 @@ final class CaptureController: NSObject, ObservableObject {
         var wasKey = false
         defer {
             removeStatus()
+            if target != nil {
+                NotificationCenter.default.removeObserver(self,
+                    name: NSApplication.didChangeScreenParametersNotification, object: nil)
+                target = nil
+            }
+            if targetChanged {
+                message = saved == nil ? CaptureError.displayChanged.localizedDescription
+                    : "整屏目标变化，已中断采集。" + (message ?? "")
+                targetChanged = false
+            }
             process = nil
             picker = nil
             recording = false
@@ -122,14 +152,13 @@ final class CaptureController: NSObject, ObservableObject {
             }
             try Task.checkCancellation()
             let file = try output(for: plan)
-            let arguments = try plan.arguments(file: file, area: area)
             let code: Int32
             if plan.hideShades {
                 code = try await ColorController.shared.withHiddenShades {
-                    try await launch(arguments, record: false)
+                    try await launch(plan, file: file, area: area)
                 }
             } else {
-                code = try await launch(arguments, record: plan.action.recording, microphone: microphone)
+                code = try await launch(plan, file: file, area: area, microphone: microphone)
             }
             if let file, let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 {
                 saved = file
@@ -174,26 +203,28 @@ final class CaptureController: NSObject, ObservableObject {
     }
 
     // MARK: - 独立进程只接收系统工具所需环境。保留输入管道，避免录屏启动即读到文件末尾。
-    private func launch(_ arguments: [String], record: Bool, microphone: String? = nil) async throws -> Int32 {
+    private func launch(_ plan: CapturePlan, file: URL?, area: CGRect?, microphone: String? = nil) async throws -> Int32 {
         // 等待菜单、选框、主窗口及可选的调光遮罩退出画面。
         try await Task.sleep(for: .milliseconds(200))
         try Task.checkCancellation()
         let child = Process()
         child.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        child.arguments = arguments
         child.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
                              "TMPDIR": NSTemporaryDirectory()]
         child.standardInput = Pipe()
         child.standardOutput = FileHandle.nullDevice
         child.standardError = FileHandle.nullDevice
-        // 框选和倒计时期间允许设备断开。不得把用户的选择改接到新输入。
+        // 框选和倒计时期间设备可以变化。隐藏遮罩后再核实本次采集的输入和桌面。
         if let microphone { try RecordingMicrophone.system.verify(microphone) }
+        child.arguments = try plan.arguments(file: file, area: area,
+                                             displays: plan.display == nil ? [] : CaptureDisplay.current())
+        try Task.checkCancellation()
         return try await withCheckedThrowingContinuation { result in
             child.terminationHandler = { process in result.resume(returning: process.terminationStatus) }
             do {
                 try child.run()
                 process = child
-                if record {
+                if plan.action.recording {
                     recording = true
                     showStatus(microphone == nil ? "◉ 停止录屏" : "◉ 麦克风 · 停止录屏")
                 }
