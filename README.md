@@ -182,6 +182,16 @@ Only uniquely identified current desktops are listed. A disconnected or ambiguou
 
 Type `(12.5 + 3.5) × 4` or `200 × 15%` on the home page or in the launcher. Press Return or click 复制结果 to copy plain text. A percent sign divides the preceding value by 100. Date-like text stays in search unless prefixed with `=`. Input accepts full-width symbols, up to 256 Unicode scalars, 16 nested parentheses and 38 digits per number. Calculations run locally without a history.
 
+**哪些应用在请求防休眠 / Inspect sleep requests**
+
+在“电池状态”点“哪些应用在请求防休眠？”旁的“查看”。按进程列出保持亮屏、阻止空闲休眠、阻止系统睡眠和网络保活请求。点“刷新”才重新读取。收起或离页时清空列表。名称缺失时只显示进程编号。不记录窗口标题、路径或请求说明。
+
+系统会根据供电、网络和温度决定是否采纳请求。这份列表不能判断合盖后电脑会不会睡眠。查看列表不会改动合盖选项或阻止睡眠。
+
+In Battery, click 查看 beside the sleep requests question. The list groups display, idle, system and network requests by process. Refresh reads a new snapshot. Collapsing the list or leaving the page clears it. Missing process names show only the process ID. Window titles, paths and reason strings are excluded.
+
+Power, network and temperature conditions affect which requests macOS honors. The list cannot predict sleep on lid closure. Viewing it leaves lid preferences and sleep behavior unchanged.
+
 **防休眠 / Prevent idle sleep**
 
 默认关闭。右键点菜单栏图标，选“临时防休眠”。可选“仅 Mac”或“Mac 和显示器”。可设为 15 分钟、30 分钟、1 小时、2 小时、4 小时或直到退出。运行时图标变成咖啡杯。防休眠快捷键可以开始一小时亮屏，也可以结束当前临时请求。

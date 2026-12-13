@@ -11,6 +11,7 @@
 - QuickCalculationTests.swift 覆盖十进制精度、优先级、负数、全角、百分号、日期歧义和超限输入。
 - ContrastTests.swift 验证相对亮度、两色交换、最近两色与四项门槛，临界值不先舍入。
 - PixelTests.swift 验证 HEX、RGB、HSL 换算、异常输入、八位量化及最近颜色去重。
+- SleepAssertionTests.swift 验证有效电源请求的归类、计数、空结果和隐私字段过滤。
 - BatteryAlertTests.swift 离屏核对两行阈值控件高度。用模拟投递和供电变化核对按需订阅、上下限、首次基线、波动、缺测和权限失效。
 - PowerDetailTests.swift 验证容量来源、比例、带符号电流、功率方向及读数冲突时的缺测提示。
 - AwakeSessionTests.swift 用内存电源句柄验证默认不申请、限时取消、全局和按屏重叠、身份重复、错误恢复、菜单与退出。

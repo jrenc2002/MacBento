@@ -1,6 +1,6 @@
 /**
- * [INPUT]: BatteryAlerts 共享电源快照和提醒偏好。ProcessInfo 提供系统状态。BatteryDetail 只在打开页面或手动刷新时读取。
- * [OUTPUT]: BatteryPanel 嵌入电量提醒和防休眠设置。阈值与步进按钮分列。分开系统健康状况和带时间的驱动读数。
+ * [INPUT]: BatteryAlerts 共享电源快照和提醒偏好。ProcessInfo 提供系统状态。BatteryDetail 按需读取。SleepAssertionControls 独立请求进程列表。
+ * [OUTPUT]: BatteryPanel 嵌入电量提醒、防休眠设置和防休眠请求列表。阈值与步进按钮分列。分开系统健康状况和带时间的驱动读数。
  * [POS]: Power 原生详情页。离开后释放详情。已开启的提醒继续使用同一事件源，页面不再单独订阅。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,7 @@ struct BatteryPanel: View {
                 BatteryAlertControls(alerts: alerts)
             }
             AwakeControls(session: .shared)
+            SleepAssertionControls()
             if reading.hasBattery {
                 Section("内建电池") {
                     row("系统健康状况", "heart", reading.health)
