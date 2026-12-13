@@ -4,6 +4,10 @@
 
 以下预览使用示例数据。These views use sample data.
 
+| 分项同步 / Per-control sync | 时间戳换算 / Timestamp conversion |
+|---|---|
+| ![选择来源和接收屏幕 / Select sources and receivers](GroupRoutes.png) | ![本地时间、UTC 和 Unix 时间戳 / Local time, UTC and Unix timestamps](TimeConversion.png) |
+
 | 截图标注 / Screenshot markup | 电池趋势 / Battery trends |
 |---|---|
 | ![标记缩放档位 / Highlight a scaling step](Annotation.png) | ![电量与电池端估算功率 / Charge and estimated battery power](BatteryTrend.png) |

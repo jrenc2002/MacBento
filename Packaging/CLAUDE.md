@@ -8,6 +8,8 @@
 - Icon.swift 使用 AppKit 在构建时绘制 MacBento 的三格图标。
 - MacBento.png 为首页提供同一套图标的 256 像素预览。
 - README.md 汇集按工具分类的双语界面预览，仅引用同目录示例图。
+- GroupRoutes.png 用三块示例屏幕展示硬件亮度的来源、接收与主屏限制。
+- TimeConversion.png 展示同一时间的本地时间、UTC、Unix 秒和毫秒。
 - Annotation.png 用缩放表演示原尺寸标注前的箭头与方框。
 - BatteryTrend.png 用模拟电流展示充放电切换和缺测留空。
 - VirtualMatch.png 展示虚拟屏比例和期望长边换算。
