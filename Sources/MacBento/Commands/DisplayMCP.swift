@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用标准输入中的单行 JSON-RPC 请求，调用 DisplayQuery。
- * [OUTPUT]: 返回 MCP 初始化、探活、工具清单和只读查询结果。通知不回包。
+ * [OUTPUT]: 返回 MCP 初始化、探活、工具清单和只读查询结果。主屏快照和设备列表不接受选屏参数。通知不回包。
  * [POS]: 本地进程的协议边界。工具名从只读枚举派生，不解析命令行参数。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ import Foundation
 private extension DisplayQuery {
     var toolName: String {
         switch self {
+        case .mainMode: "get_main_mode"
         case .list: "list_displays"
         case .modes: "list_modes"
         case .hardware: "get_hardware"
@@ -18,6 +19,7 @@ private extension DisplayQuery {
 
     var description: String {
         switch self {
+        case .mainMode: "Read the current main mode, HiDPI and known bits per channel. Rates are in millihertz."
         case .list: "List active desktops with display IDs, UUIDs and current modes."
         case .modes: "List modes with logical and pixel sizes. Refresh rate is in millihertz."
         case .hardware: "Read available brightness, contrast and volume in percent, mute and DDC input code."
@@ -27,7 +29,7 @@ private extension DisplayQuery {
 
     var tool: [String: Any] {
         var schema: [String: Any] = ["type": "object", "additionalProperties": false, "properties": [:]]
-        if self != .list {
+        if requiresSelector {
             schema["properties"] = ["display": ["type": "string", "minLength": 1,
                                                 "description": "Display ID or UUID from list_displays"]]
             schema["required"] = ["display"]
@@ -98,7 +100,7 @@ final class DisplayMCP {
                 return failure(-32602, "Unknown tool or invalid arguments")
             }
             let selector = args["display"] as? String
-            guard query == .list ? args.isEmpty : args.count == 1 && selector?.isEmpty == false else {
+            guard query.requiresSelector ? args.count == 1 && selector?.isEmpty == false : args.isEmpty else {
                 return failure(-32602, "Invalid display arguments")
             }
             do {

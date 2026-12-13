@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 模拟主屏模式、缩放目标、方案文件、模式读写、合盖读数、设备快照、脚本参数与 JSON-RPC 请求。
- * [OUTPUT]: 验证主屏直读、模式列表单次读取与完整查询一致、缩放核验与导出、模式回退、合盖、余量只读、选屏、色彩、量程和 MCP 只读约束。
+ * [OUTPUT]: 验证主屏直读、模式列表单次读取与完整查询一致、缩放核验与导出、模式回退、合盖、余量只读、选屏、色彩、量程、主屏快照和 MCP 只读约束。
  * [POS]: Commands 回归。缩放测试在内存中核对 XML，不安装配置或改动硬件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -602,6 +602,18 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(result["input"] as? Int, 17)
     }
 
+    func testMainModeSnapshotOmitsUnknownDepthAndDeviceIdentity() throws {
+        let mode = DisplayMode(width: 1280, height: 720, pixelWidth: 2560, pixelHeight: 1440, milliHz: 59940)
+        for bits in [nil, 8, 10] as [Int?] {
+            let data = try JSONEncoder().encode(DisplayQuery.MainMode(mode: mode, depth: bits))
+            let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(Set(json.keys), bits == nil ? ["mode", "hiDPI"] : ["mode", "hiDPI", "colorDepth"])
+            XCTAssertEqual(json["colorDepth"] as? Int, bits)
+            XCTAssertEqual(json["hiDPI"] as? Bool, true)
+            XCTAssertEqual((json["mode"] as? [String: Int])?["milliHz"], 59940)
+        }
+    }
+
     @MainActor
     func testMCPOnlyExposesQueriesAfterHandshake() async throws {
         let session = DisplayMCP()
@@ -618,8 +630,16 @@ final class CommandTests: XCTestCase {
         let result = try XCTUnwrap(reply?["result"] as? [String: Any])
         let tools = try XCTUnwrap(result["tools"] as? [[String: Any]])
         XCTAssertEqual(tools.compactMap { $0["name"] as? String },
-                       ["list_displays", "list_modes", "get_hardware", "get_edid"])
-        for params in [#"{"name":"set"}"#, #"{"name":"list_displays","arguments":{"brightness":40}}"#,
+                       ["list_displays", "list_modes", "get_hardware", "get_edid", "get_main_mode"])
+        XCTAssertEqual(CommandAction(["--cli", "main-mode"]), .read(.mainMode, nil))
+        let entry = try XCTUnwrap(tools.last)
+        let schema = try XCTUnwrap(entry["inputSchema"] as? [String: Any])
+        XCTAssertNil(schema["required"])
+        XCTAssertEqual(schema["additionalProperties"] as? Bool, false)
+        XCTAssertEqual((entry["annotations"] as? [String: Bool])?["readOnlyHint"], true)
+        XCTAssertNil(CommandAction(["--cli", "main-mode", "2"]))
+        for params in [#"{"name":"get_main_mode","arguments":{"display":"2"}}"#,
+                       #"{"name":"set"}"#, #"{"name":"list_displays","arguments":{"brightness":40}}"#,
                        #"{"name":"get_edid","arguments":{}}"#] {
             let request = #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":\#(params)}"#
             let rejected = await session.reply(to: Data(request.utf8))

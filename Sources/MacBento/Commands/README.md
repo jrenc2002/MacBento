@@ -338,7 +338,10 @@ A successful hardware submission needs readback for confirmation. Issue hardware
 
 ## 本地 MCP / Local MCP
 
-以 `--mcp` 启动标准输入输出服务。仅提供 `list_displays`、`list_modes`、`get_hardware`、`get_edid`。
-除第一项外，工具都需要字符串参数 `display`。只向可信客户端提供 EDID。
-Launch with `--mcp` over standard input and output. The four tools above are read-only.
-All tools except `list_displays` require a string `display` argument. Share EDID only with trusted clients.
+以 `--mcp` 启动标准输入输出服务。提供五个只读工具。`list_displays` 和 `get_main_mode` 不接受参数。`list_modes`、`get_hardware`、`get_edid` 需要字符串参数 `display`。只向可信客户端提供 EDID。
+
+Launch with `--mcp` over standard input and output. All five tools are read-only. `list_displays` and `get_main_mode` accept no arguments. The other three require a string `display` argument. Share EDID only with trusted clients.
+
+在同一会话反复调用 `get_main_mode`，可省去每次启动进程的时间。每次直接读主屏当前模式，不枚举屏幕。一次性命令 `--cli main-mode` 返回相同内容。两者都返回 `mode`（桌面宽高、像素宽高与毫赫兹）、`hiDPI` 和已知的 `colorDepth`。不含屏幕身份。
+
+Reuse `get_main_mode` in a single session to avoid launching a process per read. Each call reads the current main mode without listing screens. The one-shot command `--cli main-mode` returns the same JSON. Both include `mode` (logical and pixel dimensions and millihertz), `hiDPI` and `colorDepth` when known. Neither includes display identity.

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式或可用模式的属性。另行分派 JSON、缩放、合盖、色彩与 MCP。
- * [OUTPUT]: 主屏文本查询按需读取一次模式列表，跳过窗口枚举。帮助列出渲染位深查询与模式编号切换。导出保留原始 XML。JSON 命令将错误写入结构化响应，普通命令仍使用标准错误。
+ * [OUTPUT]: 主屏文本查询按需读取一次模式列表，跳过窗口枚举。提供独立的主屏 JSON 快照。帮助列出渲染位深查询与模式编号切换。导出保留原始 XML。JSON 命令将错误写入结构化响应，普通命令仍使用标准错误。
  * [POS]: 无窗口入口。带额外条件的主屏请求仍交给桌面枚举。MCP 只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -38,8 +38,8 @@ enum CommandAction: Equatable {
                   ["-installedcolorprofileurls", "--installedcolorprofileurls"].contains(operation[1].lowercased()) {
             self = .installedProfiles
         } else if args.first == "--cli", args.count >= 2, let query = DisplayQuery(rawValue: args[1]),
-                  args.count == (query == .list ? 2 : 3) {
-            self = .read(query, query == .list ? nil : args[2])
+                  args.count == (query.requiresSelector ? 3 : 2) {
+            self = .read(query, args.dropFirst(2).first)
         } else if args.count == 5, args[0] == "--cli", args[1] == "set", !args[2].isEmpty,
                   let value = UInt16(args[4]) {
             let feature: DDCFeature
@@ -86,6 +86,7 @@ enum DisplayCommand {
     MacBento — 用法 / Usage
       --cli resolution                            主屏逻辑分辨率 / Main display resolution
       --cli list                                  列出显示器 / List displays
+      --cli main-mode                             主屏当前模式 / Main mode snapshot (JSON)
       json -request='{"commands":["get"],"parameters":{"displayWithMainStatus":null,"resolution":null}}'
       get [TARGET] -resolution -json              结构化结果 / Structured response
       --cli lid                                   合盖诊断 JSON / Lid diagnostic JSON

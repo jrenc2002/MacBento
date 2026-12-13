@@ -714,11 +714,11 @@ app=dist/MacBento.app/Contents/MacOS/MacBento
 "$app" --cli hardware DISPLAY
 ```
 
-用列表里的显示器编号或 UUID 替换 `DISPLAY`。查询离线内建屏时，用 `get -identifiers` 查找编号。`--cli set` 和 `set` 可以写入单台设备的硬件值。写入后请再次读取确认。以 `--mcp` 启动本地标准输入输出服务，提供四个只读工具。
+用列表里的显示器编号或 UUID 替换 `DISPLAY`。查询离线内建屏时，用 `get -identifiers` 查找编号。`--cli set` 和 `set` 可以写入单台设备的硬件值。写入后请再次读取确认。以 `--mcp` 启动本地标准输入输出服务，提供五个只读工具。重复查询主屏可在同一会话调用 `get_main_mode`。单次查询使用 `--cli main-mode`。
 
-Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to locate an offline built-in panel. Both `--cli set` and `set` can write a single device setting. Read back to verify. Launch with `--mcp` for four read-only tools over local standard I/O.
+Replace `DISPLAY` with the ID or UUID from the list. Use `get -identifiers` to locate an offline built-in panel. Both `--cli set` and `set` can write a single device setting. Read back to verify. Launch with `--mcp` for five read-only tools over local standard I/O. Use `get_main_mode` repeatedly in one session or `--cli main-mode` for a single snapshot.
 
-`list_displays` · `list_modes` · `get_hardware` · `get_edid`
+`list_displays` · `list_modes` · `get_hardware` · `get_edid` · `get_main_mode`
 
 `-mirror` 查询屏幕是否加入镜像组。`-placement` 给出全局坐标。`get -identifier=productName` 读取显示器产品名。内屏缺少识别数据时，读取系统记录的产品名。该名称与桌面名称分开。`-productName` 和 `-productNameLike` 仅用于查询。
 

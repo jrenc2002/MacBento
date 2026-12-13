@@ -1,13 +1,41 @@
 /**
- * [INPUT]: 在主线程通过 DisplayCatalog 枚举桌面，DisplayTarget 匹配编号或 UUID，DisplayHardware 异步读取硬件。
- * [OUTPUT]: DisplayQuery 通过统一的 JSON 结构提供显示器、模式、硬件状态与 EDID 查询。
+ * [INPUT]: CoreGraphics 直读主屏当前模式。其余查询在主线程通过 DisplayCatalog 枚举桌面，DisplayTarget 匹配编号或 UUID，DisplayHardware 异步读取硬件。
+ * [OUTPUT]: DisplayQuery 按需输出无设备身份的主屏 JSON 快照、显示器、模式、硬件状态与 EDID。
  * [POS]: 命令行和 MCP 共用的只读边界。仅模式查询遍历分辨率列表。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
+import CoreGraphics
 
 enum DisplayQuery: String, CaseIterable {
-    case list, modes, hardware, edid
+    case list, modes, hardware, edid, mainMode = "main-mode"
+
+    var requiresSelector: Bool {
+        switch self {
+        case .list, .mainMode: false
+        case .modes, .hardware, .edid: true
+        }
+    }
+
+    // MARK: - 每次调用只读取当前模式。不缓存上次主屏，也不调用窗口列表。
+    struct MainMode: Encodable {
+        let mode: DisplayMode
+        let hiDPI: Bool
+        let colorDepth: Int?
+
+        init(mode: DisplayMode, depth: Int?) {
+            self.mode = mode
+            hiDPI = mode.hiDPI
+            colorDepth = depth
+        }
+
+        static func read() throws -> Self {
+            let id = CGMainDisplayID()
+            guard id != kCGNullDirectDisplay, let source = CGDisplayCopyDisplayMode(id),
+                  CGMainDisplayID() == id else { throw HardwareError.noDevice }
+            return Self(mode: DisplayMode(source), depth: ModeInspection(source).depth)
+        }
+    }
 
     @MainActor static func resolve(_ selector: String, in screens: [DisplayInfo]) throws -> DisplayInfo {
         try DisplayTarget.script(selector).select(screens, requireUnique: true)[0]
@@ -48,17 +76,21 @@ enum DisplayQuery: String, CaseIterable {
     func read(_ selector: String?) async throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let screens = DisplayCatalog.screens(includeModes: self == .modes)
+        func selected() throws -> DisplayInfo {
+            try Self.resolve(selector ?? "", in: DisplayCatalog.screens(includeModes: self == .modes))
+        }
         switch self {
+        case .mainMode:
+            return try encoder.encode(MainMode.read())
         case .list:
-            return try encoder.encode(screens.map(Summary.init))
+            return try encoder.encode(DisplayCatalog.screens(includeModes: false).map(Summary.init))
         case .modes:
-            return try encoder.encode(Self.resolve(selector ?? "", in: screens).modes)
+            return try encoder.encode(selected().modes)
         case .hardware:
-            let screen = try Self.resolve(selector ?? "", in: screens)
+            let screen = try selected()
             return try await encoder.encode(Levels(DisplayHardware.snapshot(for: screen.id)))
         case .edid:
-            let screen = try Self.resolve(selector ?? "", in: screens)
+            let screen = try selected()
             let data = try await DisplayHardware.edid(for: screen.id)
             return try encoder.encode(["base64": data.base64EncodedString()])
         }
