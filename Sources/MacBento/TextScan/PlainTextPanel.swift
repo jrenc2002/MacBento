@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 手填原文或用户粘贴的纯文本。PlainTextActions 在后台生成预览和两组统计。
- * [OUTPUT]: PlainTextPanel 分开展示原文与只读预览。只在用户点击时复制转换后的纯文本。
- * [POS]: TextScan 的纯文本页面。编辑时取消旧任务。离开页面后清空原文与预览，不保存历史。
+ * [INPUT]: PlainTextDraft 接收输入与分组操作。PlainTextActions 在后台生成预览和两组统计。
+ * [OUTPUT]: PlainTextPanel 显示原文与只读预览。分组选择文本、JSON、URL 组件或 Base64。校验出错时禁用复制。
+ * [POS]: 编辑时取消旧任务。离开页面后清空原文和结果。剪贴板只响应用户点击。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -9,19 +9,34 @@ import SwiftUI
 
 @MainActor
 struct PlainTextPanel: View {
-    @State private var draft = PlainTextDraft()
+    @State private var draft: PlainTextDraft
     @State private var worker = PlainTextActions()
+
+    init(draft: PlainTextDraft = .init()) {
+        _draft = State(initialValue: draft)
+    }
+
+    private var group: Binding<PlainTextAction.Group> {
+        Binding(get: { draft.action.group }, set: { next in
+            if let action = next.actions.first, next != draft.action.group { draft.action = action }
+        })
+    }
 
     var body: some View {
         VStack(spacing: 16) {
             HStack(spacing: 12) {
-                Label("纯文本工具", systemImage: "textformat").font(.headline)
+                Picker("分类", selection: group) {
+                    ForEach(PlainTextAction.Group.allCases, id: \.self) { family in
+                        Text(family.rawValue).tag(family)
+                    }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
                 Picker("操作", selection: $draft.action) {
-                    ForEach(PlainTextAction.allCases, id: \.self) { action in
+                    ForEach(draft.action.group.actions, id: \.self) { action in
                         Text(action.rawValue).tag(action)
                     }
-                }.labelsHidden().frame(width: 155)
+                }.labelsHidden().frame(maxWidth: 155)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
             .toolSurface(radius: 17)
@@ -39,7 +54,8 @@ struct PlainTextPanel: View {
                 TextEditor(text: $draft.source)
                     .accessibilityLabel("编辑原文")
                     .autocorrectionDisabled()
-                    .font(.body).scrollContentBackground(.hidden).padding(10)
+                    .font(draft.action.group == .text ? .body : .system(.body, design: .monospaced))
+                    .scrollContentBackground(.hidden).padding(10)
                     .overlay(alignment: .topLeading) {
                         if draft.source.isEmpty {
                             Text("在这里输入文字，或点击粘贴。").foregroundStyle(.tertiary)
@@ -65,16 +81,23 @@ struct PlainTextPanel: View {
                         Text(draft.source.isEmpty ? "转换结果会显示在这里。" : "转换后内容为空。")
                             .foregroundStyle(.secondary)
                     } else {
-                        PlainTextOutput(text: preview.text).accessibilityLabel("转换结果")
+                        PlainTextOutput(text: preview.text, monospaced: draft.action.group != .text)
+                            .accessibilityLabel("转换结果")
                     }
+                } else if let error = draft.error {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).padding()
                 } else {
                     ProgressView("正在生成预览…").controlSize(.small)
                 }
             }
 
-            if let error = draft.error {
+            if let error = draft.error, draft.preview != nil {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
+            } else if draft.action == .jsonCheck, draft.preview != nil, !draft.source.isEmpty {
+                Label("JSON 语法有效。原文保持不变。", systemImage: "checkmark.circle")
+                    .foregroundStyle(.green).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Label("字数不计空白。离开页面后清空原文和预览。", systemImage: "lock")
                     .font(.callout).foregroundStyle(.secondary)
@@ -93,8 +116,8 @@ struct PlainTextPanel: View {
                 try Task.checkCancellation()
                 draft.accept(result, revision: revision)
             } catch {
-                // 等待与转换仅在任务取消时抛出错误，旧任务不再回写。
-                return
+                guard !Task.isCancelled else { return }
+                draft.reject(error.localizedDescription, revision: revision)
             }
         }
         .onDisappear { draft = PlainTextDraft() }
@@ -128,6 +151,7 @@ struct PlainTextPanel: View {
 // MARK: - 借助系统文本视图按可见范围排版长文。用户可选中任意段落。
 private struct PlainTextOutput: NSViewRepresentable {
     let text: String
+    let monospaced: Bool
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView()
@@ -137,7 +161,6 @@ private struct PlainTextOutput: NSViewRepresentable {
             editor.isEditable = false
             editor.isSelectable = true
             editor.drawsBackground = false
-            editor.font = .systemFont(ofSize: NSFont.systemFontSize)
             editor.textContainerInset = NSSize(width: 10, height: 10)
             editor.layoutManager?.allowsNonContiguousLayout = true
         }
@@ -145,7 +168,11 @@ private struct PlainTextOutput: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        guard let editor = scroll.documentView as? NSTextView, editor.string != text else { return }
+        guard let editor = scroll.documentView as? NSTextView else { return }
+        let font = monospaced ? NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            : .systemFont(ofSize: NSFont.systemFontSize)
+        if editor.font != font { editor.font = font }
+        guard !editor.string.utf8.elementsEqual(text.utf8) else { return }
         editor.string = text
         editor.scrollToBeginningOfDocument(nil)
     }

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 用户输入的纯文本和选定的转换。按字符识别 Unicode 换行，保留原始行尾。
- * [OUTPUT]: PlainTextActions 生成原文统计、结果和结果统计。PlainTextDraft 只接收当前输入的预览。
- * [POS]: TextScan 的纯文本运算层。长文交给页面内的独立任务。剪贴板由调用者按需提供。
+ * [INPUT]: 接收纯文本与操作。JSONText 保留 JSON 词法。Foundation 按 UTF-8 转换 URL 组件与 Base64。
+ * [OUTPUT]: PlainTextActions 生成前后统计与预览。PlainTextDraft 仅接收当前版本的结果或错误。
+ * [POS]: 页面独占后台任务。新编解码限制输入和输出大小。只在预览成功后允许复制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -14,6 +14,31 @@ enum PlainTextAction: String, CaseIterable, Sendable {
     case join = "合并断行"
     case upper = "转为大写"
     case lower = "转为小写"
+    case jsonPretty = "格式化"
+    case jsonCompact = "压缩"
+    case jsonCheck = "校验"
+    case urlEncode = "编码组件"
+    case urlDecode = "解码组件"
+    case base64Encode = "编码"
+    case base64Decode = "解码"
+
+    enum Group: String, CaseIterable {
+        case text = "文本"
+        case json = "JSON"
+        case url = "URL"
+        case base64 = "Base64"
+
+        var actions: [PlainTextAction] { PlainTextAction.allCases.filter { $0.group == self } }
+    }
+
+    var group: Group {
+        switch self {
+        case .jsonPretty, .jsonCompact, .jsonCheck: .json
+        case .urlEncode, .urlDecode: .url
+        case .base64Encode, .base64Decode: .base64
+        default: .text
+        }
+    }
 
     var hint: String {
         switch self {
@@ -24,6 +49,13 @@ enum PlainTextAction: String, CaseIterable, Sendable {
         case .join: "合并为一行。中文直接连接，英文单词之间留一个空格。"
         case .upper: "转换有大小写之分的字母，保留换行。"
         case .lower: "转换有大小写之分的字母，保留换行。"
+        case .jsonPretty: "每层缩进两格。保留键顺序、同名键、数字与转义写法。"
+        case .jsonCompact: "仅删除字符串之外的空白，保留同名键和数字原貌。"
+        case .jsonCheck: "检查 JSON 语法。通过后可复制原文。允许同名键。"
+        case .urlEncode: "按 UTF-8 编码单个组件。空格转为 %20，斜杠转为 %2F。"
+        case .urlDecode: "还原百分号编码的 UTF-8 文字。加号保持原样。"
+        case .base64Encode: "将 UTF-8 文本转为标准 Base64。编码不能保护隐私。"
+        case .base64Decode: "将标准 Base64 还原为 UTF-8 文字。请勿省略末尾的填充符。"
         }
     }
 }
@@ -54,9 +86,19 @@ struct PlainTextPreview: Sendable {
     static let empty = Self(text: "", before: .init(), after: .init())
 }
 
+struct PlainTextIssue: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
 actor PlainTextActions {
+    static func checkSize(_ text: String) throws {
+        guard text.utf8.count <= 1_048_576 else { throw PlainTextIssue("原文和结果各自的上限为 1 MiB。") }
+    }
+
     func preview(_ source: String, using action: PlainTextAction) throws -> PlainTextPreview {
         try Task.checkCancellation()
+        if action.group != .text { try Self.checkSize(source) }
         let before = try PlainTextCounts.count(source)
         let output: String
         switch action {
@@ -64,9 +106,34 @@ actor PlainTextActions {
             return PlainTextPreview(text: source, before: before, after: before)
         case .upper: output = source.uppercased()
         case .lower: output = source.lowercased()
-        default: output = try convertLines(source, using: action)
+        case .trim, .removeBlank, .unique, .join: output = try convertLines(source, using: action)
+        case .jsonPretty, .jsonCompact, .jsonCheck:
+            var json = JSONText(source, action: action)
+            output = try json.render()
+        case .urlEncode:
+            let safe = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+            guard let value = source.addingPercentEncoding(withAllowedCharacters: safe) else {
+                throw PlainTextIssue("无法为这段文字生成 URL 编码。")
+            }
+            output = value
+        case .urlDecode:
+            guard let text = source.removingPercentEncoding else {
+                throw PlainTextIssue("请检查百分号后两位十六进制数与 UTF-8 编码。")
+            }
+            output = text
+        case .base64Encode: output = Data(source.utf8).base64EncodedString()
+        case .base64Decode:
+            guard let data = Data(base64Encoded: source), data.base64EncodedString() == source else {
+                throw PlainTextIssue("请检查 Base64 字符和末尾的填充符，移除空白与换行。")
+            }
+            guard let text = String(data: data, encoding: .utf8) else {
+                throw PlainTextIssue("解码结果不是 UTF-8 文字。")
+            }
+            output = text
         }
         try Task.checkCancellation()
+        if action.group != .text { try Self.checkSize(output) }
+        if action == .jsonCheck { return PlainTextPreview(text: source, before: before, after: before) }
         return PlainTextPreview(text: output, before: before, after: try PlainTextCounts.count(output))
     }
 
@@ -131,6 +198,13 @@ struct PlainTextDraft {
 
     mutating func accept(_ result: PlainTextPreview, revision: UInt) {
         if self.revision == revision { preview = result }
+    }
+
+    mutating func reject(_ message: String, revision: UInt) {
+        guard self.revision == revision else { return }
+        preview = nil
+        error = message
+        copied = false
     }
 
     mutating func paste(_ read: (NSPasteboard.PasteboardType) -> String?) {
