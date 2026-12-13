@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。
- * [OUTPUT]: 核对屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
+ * [INPUT]: 仅在显式启用时用 VirtualAutomation 驱动独立 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。
+ * [OUTPUT]: 核对快捷指令连接状态、屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。仅生成采集参数，不启动录制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -69,8 +69,22 @@ final class LiveVirtualTests: XCTestCase {
         XCTAssertEqual(profile.automaticModes.map(\.width), Array(widths.dropFirst()))
         let expected = try XCTUnwrap(profile.physicalSize)
         store.save(profile)
-        autoreleasepool { store.connect(profile) }
-        defer { store.disconnect(profile.id) }
+        let selectedProfile = try ShortcutVirtualDisplay(profile).resolve(in: store.profiles)
+        let automation = VirtualAutomation.system(store)
+        XCTAssertFalse(try automation.connected(selectedProfile))
+        // 快捷指令会等待系统回读。测试宿主没有 NSApplication.run，在等待期间继续分发屏幕通知。
+        let events = Task { @MainActor in
+            while !Task.isCancelled {
+                self.pumpEvents()
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        defer {
+            events.cancel()
+            store.disconnect(profile.id)
+        }
+        try await automation.set(true, for: selectedProfile)
+        XCTAssertTrue(try automation.connected(selectedProfile))
         XCTAssertNil(store.failures[profile.id])
         let id = try XCTUnwrap(store.connections[profile.id]?.displayID)
         func live() -> DisplayInfo? { DisplayCatalog.screens().first { $0.id == id } }
@@ -215,8 +229,14 @@ final class LiveVirtualTests: XCTestCase {
             XCTAssertFalse(trial.pending)
             print("Protection verified", mode.id)
         }
-        autoreleasepool { store.disconnect(profile.id) }
+        let priorMode = live()?.current
+        try await automation.set(true, for: selectedProfile)
+        XCTAssertEqual(live()?.current, priorMode)
+        XCTAssertEqual(store.connections[profile.id]?.displayID, id)
+        try await automation.set(false, for: selectedProfile)
+        XCTAssertFalse(try automation.connected(selectedProfile))
         try await waitFor("断开") { !DisplayCatalog.isOnline(id) && live() == nil }
+        print("Connection verified", "offline → online → unchanged → offline")
         XCTAssertNil(captureTarget())
         XCTAssertFalse(selection.display.available(in: CaptureDisplay.current()))
         do {
