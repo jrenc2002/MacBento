@@ -8,6 +8,7 @@
 - ScaleKeyPreview.swift 锁定起始屏幕、单位和筛选后的档位。长按只步进提示，松键后合并选择。桌面变化、睡眠或用户切换时释放计时和订阅。
 - ScreenShortcut.swift 按系统标志选择默认、原生或半尺寸模式。按指针屏的完整模式匹配编号收藏和上次保留项。可按列表顺序循环收藏。仅缩放步进使用滑块范围。切换 HiDPI 保持桌面尺寸，调刷新率保持渲染尺寸。睡眠针对所有显示器。
 - DisplayEntities.swift 按 UUID 和完整模式构造快捷指令选项。重连后按当前桌面复核。排除身份重复的屏幕。
+- AdvancedIntents.swift HDR 和旋转读取动作复查当前桌面。写入要求系统验证身份并复用 DisplayTrial。角度可直接传回设置动作。
 - DisplayIntents.swift 硬件亮度和显示模式动作核对单屏身份及写入结果。夜览和原彩显示复用系统色彩命令。写入要求系统验证身份。
 - ColorIntents.swift 按 UUID 和预设名称重新取值。单屏调整软件亮度、调色开关和色彩预设。不自动开启已暂停的调色。
 - DeviceIntents.swift 按次读取电量、铰链角度或合盖状态。不启动定时任务和睡眠操作。
@@ -18,7 +19,7 @@
 - MediaKeySequence.swift 识别五个顶排媒体键。保存亮度通道和声音选择。同一次长按沿用首次动作，静音不连发。
 - MediaKeys.swift 授权后仅订阅系统定义事件。所选按键交给工作区，其余原样转发。中断和关闭时释放事件源并作废待执行动作。
 - MediaKeySection.swift 在快捷键页选择亮度通道和声音接管。显示授权、接收与中断状态。只有点按请求授权才出现系统授权提示。
-- ShortcutsPanel.swift 嵌入顶排按键、菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口。说明选档时机，分别选择声音和亮度目标，设置共用步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
+- ShortcutsPanel.swift 嵌入顶排按键、菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口和即时设置说明。说明选档时机，分别选择声音和亮度目标，设置共用步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
 
 [亮度和音量快捷键目标](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/target-displays/)不影响显示模式键。默认沿用鼠标指针。
 [自定义快捷键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/shortcuts/)的录入规则适用于键盘事件。同一组合只绑定一个动作。

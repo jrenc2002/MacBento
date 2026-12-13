@@ -179,6 +179,7 @@ Expand 文字对比度 (Text Contrast) in the color picker. Choose foreground or
 - 读取 Mac 铰链角度、合盖状态和电池电量。角度优先于电源标志。读数缺失时，动作返回错误。
 - 获取或设置指定显示器的硬件亮度。设置范围为 0 至 100，返回实际读回的百分比。不会同步显示器组或调整软件亮度。
 - 获取或切换显示模式。先保存当前模式，再选择一块屏幕的目标尺寸和刷新率。最后把保存的模式传回“切换显示模式”即可还原。设置立即生效，核验失败时尝试恢复。没有 15 秒倒计时。
+- 获取或设置 HDR 和显示器旋转角度。先保存当前开关或角度，稍后可把它传回设置动作。设置立即生效。系统不支持该功能时，动作会报告错误。
 - 获取或设置软件亮度。100% 移除遮罩，0% 保留一成画面。此数值来自 MacBento 当前会话，不代表硬件背光。
 - 获取或设置调色开关。关闭时暂停曲线，保留软件亮度。先在“色彩”页保存预设，再在快捷指令中搜索“应用屏幕色彩预设”。同名替换会使用新参数。改名后请重新选择。应用不改变暂停状态。后续可用“撤销屏幕色彩预设”还原上次参数。
 - 设置系统夜览或原彩显示。所有写入动作均要求系统验证身份。
@@ -190,6 +191,7 @@ Open 快捷键与启动 (Shortcuts and Launch) and choose 打开快捷指令 (Op
 - Read hinge angle, lid state or battery percentage. The angle takes priority over the power flag. Missing data returns an error.
 - Get or set hardware brightness on one display. The setter accepts 0 to 100 and returns the verified percentage. Software dimming and group sync stay unchanged.
 - Get or switch a display mode. Save the current mode, select a screen size and refresh rate, then pass the saved mode back to Switch Display Mode to restore it. Changes take effect immediately without a 15-second countdown. Failed verification triggers a restoration attempt.
+- Get or set HDR and display rotation. Save the current switch value or angle and pass it back to the setter later. Changes take effect immediately. Unsupported controls return an error.
 - Get or set software brightness. At 100% the overlay is removed. At 0% a tenth of the image remains visible. This is the MacBento session value, independent of the backlight.
 - Read or change whether color adjustments are enabled. Pausing the curves preserves software brightness. Save a preset in Color, then search for 应用屏幕色彩预设 in Shortcuts. Replacing the same name updates its settings. Reselect after renaming. Applying preserves suspension. Use 撤销屏幕色彩预设 to restore the prior settings.
 - Set Night Shift or True Tone. All write actions require system authentication.

@@ -1,11 +1,12 @@
 /**
  * [INPUT]: 合成桌面模式和同名设备。按需启用实机只读测试。
  * [OUTPUT]: 验证快捷指令选择器按身份恢复、过滤重复项、搜索模式并区分刷新率和渲染像素。
- * [POS]: 默认不访问设备。实机用例只读取当前模式和铰链，不创建系统快捷指令或写入设置。
+ * [POS]: 默认不访问设备。实机用例只读取当前模式、旋转、HDR 和铰链，不创建系统快捷指令或写入设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppIntents
 import XCTest
+import CoreGraphics
 @testable import MacBento
 
 final class ShortcutIntentTests: XCTestCase {
@@ -46,6 +47,17 @@ final class ShortcutIntentTests: XCTestCase {
         XCTAssertEqual(SetBrightnessIntent.authenticationPolicy, .requiresAuthentication)
         XCTAssertEqual(SetNightShiftIntent.authenticationPolicy, .requiresAuthentication)
         XCTAssertEqual(SetTrueToneIntent.authenticationPolicy, .requiresAuthentication)
+        XCTAssertEqual(SetHDRIntent.authenticationPolicy, .requiresAuthentication)
+        XCTAssertEqual(SetRotationIntent.authenticationPolicy, .requiresAuthentication)
+    }
+
+    func testRotationRoundTripPreservesAllAndOnlyQuarterTurns() throws {
+        XCTAssertEqual(ShortcutRotation.allCases.map(\.degrees), DisplayAdjustment.angles)
+        for option in ShortcutRotation.allCases {
+            XCTAssertEqual(try ShortcutRotation.decode(.rotation(option.degrees)), option)
+        }
+        XCTAssertThrowsError(try ShortcutRotation.decode(.rotation(45)))
+        XCTAssertThrowsError(try ShortcutRotation.decode(.hdr(true)))
     }
 
     @MainActor func testReadOnlyActionsOnClosedAwakeLaptop() async throws {
@@ -64,5 +76,20 @@ final class ShortcutIntentTests: XCTestCase {
         let resolved = try await ModeEntityQuery().entities(for: [mode.id])
         XCTAssertEqual(resolved.map(\.id), [mode.id])
         XCTAssertEqual(mode.display.id, screen.id)
+        let desktop = try screen.resolve()
+        let rotation = ReadRotationIntent()
+        rotation.display = screen
+        let actual = try await rotation.perform()
+        XCTAssertEqual(actual.value?.degrees, Int32(CGDisplayRotation(desktop.id).rounded()))
+        let hdr = ReadHDRIntent()
+        hdr.display = screen
+        let state = AdvancedDisplayAPI.snapshot(desktop.id).hdr
+        do {
+            let enabled = try await hdr.perform()
+            XCTAssertNotNil(state)
+            XCTAssertEqual(enabled.value, state)
+        } catch DisplayAdjustment.Issue.unavailable {
+            XCTAssertNil(state)
+        }
     }
 }

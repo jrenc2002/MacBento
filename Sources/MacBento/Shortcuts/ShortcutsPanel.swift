@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 和 VolumeTarget 独立提供选屏规则。MediaKeys 提供顶排按键状态。从应用资源核实系统动作清单。
- * [OUTPUT]: ShortcutsPanel 提供苹果快捷指令入口、菜单布局、全局按键、连续选档说明、调节步长与启动选项。
+ * [OUTPUT]: ShortcutsPanel 提供苹果快捷指令入口和即时切换说明、菜单布局、全局按键、连续选档说明、调节步长与启动选项。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -49,7 +49,7 @@ struct ShortcutsPanel: View {
                     }
                     Text("先在“色彩”页保存预设，再用“应用屏幕色彩预设”或“撤销屏幕色彩预设”。")
                         .font(.callout).foregroundStyle(.secondary)
-                    Text("切换模式会立即生效。可先获取当前显示模式，保存为变量，稍后再切回。")
+                    Text("显示模式、HDR 和旋转角度会立即生效。先获取原值并保存为变量，稍后可切回。")
                         .font(.callout).foregroundStyle(.secondary)
                 } else {
                     Text("此构建未包含快捷指令清单。请使用提供完整动作的 macOS 程序包。")
