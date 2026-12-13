@@ -324,6 +324,12 @@ Switching resets current tone adjustments. A separate window gives you 15 second
 
 In Color, choose all channels or red, green or blue. Channel gamma multiplies the overall gamma. Highlights and shadows add separately with a ±100% limit. Each change starts from the original curves. Groups sync only the edited parameter. Suspending color adjustments keeps the settings and software brightness. The curves use an independent algorithm and are not calibrated to other apps' slider values.
 
+**屏幕检测 / Monitor test**
+
+在显示器的“诊断 → 屏幕检测”中选择纯色、中灰、16 级灰阶、渐变或网格。点“全屏检测”后用左右键切图。按 Esc、点按或切走即可退出。请目测坏点、色带和变形。工具不自动判断面板缺陷，也不更改屏幕设置。[检测项目参考](https://www.eizo.eu/monitor-test/)
+
+In Diagnostics → Monitor Test, select a solid color, gray, 16 steps, a gradient or a grid. Start full screen and use the arrow keys to step through patterns. Press Esc, click or switch away to exit. Inspect pixels, banding and geometry visually. The tool leaves display settings untouched. [Pattern reference](https://www.eizo.eu/monitor-test/)
+
 **HDR 余量 / HDR headroom**
 
 在“高级”查看屏幕的理论最大余量。超过 1 倍时，可点击“检测 3 秒”。屏幕左下角会短暂显示 2 × 2 像素的亮点。每 125 毫秒读取系统余量，结束后显示本次峰值。取消、离开、失焦或切换模式会终止检测。

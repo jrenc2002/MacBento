@@ -91,6 +91,7 @@
 - ColorIntentTests.swift 验证调色指令的重连、同名替换、坏档隔离、身份验证和越界拦截。按需读取当前屏幕的软件状态。
 - ShortcutIntentTests.swift 验证苹果快捷指令的屏幕重连、模式搜索和写入验证。角度选项可往返传递。可选实机只读合盖、显示模式、旋转与 HDR。
 
+- DisplayPatternTests.swift 在内存中绘制图案，检查采样点、手动切换、选屏条件与关闭后释放。
 - DiagnosticsTests.swift 验证产品名截断、CTA 音频、色彩、两份 EDID 差异与覆盖导出。
 - FineScalingTests.swift 用内存配置验证放大率步长、窄区间、重复尺寸、已安装模式与旧草稿兼容。核对命令导出与界面编码一致。
 - ScalingTests.swift 使用合成面板核对缩放范围、异常输入、去重、大小端、转屏和实际可用性。

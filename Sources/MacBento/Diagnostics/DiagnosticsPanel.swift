@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 读取 DisplayMode 当前输出和 EDIDReadings 双来源快照，也接受本地二进制文件。
- * [OUTPUT]: DiagnosticsPanel 展示逐字节对照和声明的能力，按所选来源导出二进制、报告和覆盖文件。
+ * [INPUT]: 从 Workspace 取选中屏幕。读取 DisplayMode 当前输出和 EDIDReadings 双来源快照，也接受本地二进制文件。
+ * [OUTPUT]: DiagnosticsPanel 提供目测检测图、逐字节对照和声明的能力，按所选来源导出二进制、报告和覆盖文件。
  * [POS]: Diagnostics 的交互入口。每台显示器独立持有文件选择与待导出尺寸。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,6 +16,7 @@ struct DiagnosticsPanel: View {
 }
 
 private struct DiagnosticForm: View {
+    @EnvironmentObject private var workspace: Workspace
     let displayID: CGDirectDisplayID
     @State private var readings: EDIDReadings?
     @State private var source: EDIDReadings.Source = .channel
@@ -46,6 +47,9 @@ private struct DiagnosticForm: View {
 
     var body: some View {
         Form {
+            if let display = workspace.screens.first(where: { $0.id == displayID }) {
+                DisplayPatternControls(display: display)
+            }
             Section("当前输出") {
                 fields(output)
                 Button("导出诊断报告…") {

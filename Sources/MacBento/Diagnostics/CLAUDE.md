@@ -13,7 +13,12 @@ ScalingAuditSheet.swift: 筛选已安装尺寸中可用的 HiDPI、标准或缺�
 ScalingEditor.swift: 刷新保留草稿，文件改变后撤销旧确认。未知内容仅供查看。授权成功并核对磁盘后登记方案。
 ScalingPanel.swift: 显示已安装配置的核验摘要和独立草稿。预览并列放大率、渲染像素与可用模式。手动刷新或应用回到前台时重读系统模式与文件。
 ScalingInstallation.swift: 以 XML 注释和摘要识别本工具写入的文件。授权后再次比对旧内容，按型号安装、替换或移除。系统文件与实际可用模式分开核对。
-DiagnosticsPanel.swift: 分开显示系统记录、显示通道和导入文件。仅按选定来源导出，不改系统配置。
+DisplayPattern.swift: Core Graphics 直接绘制网格、纯色、中灰、十六级灰阶和渐变。小样与检测窗共用路径。长按方向键不重复切图。
+DisplayPatternSession.swift: 点击后复用 ModeRecovery 核对选中屏幕与独立桌面。只在全屏窗口存在时订阅屏幕与空间通知。失焦、休眠或显示变化时释放窗口。
+DisplayPatternControls.swift: 诊断页展示九种小样和目测要点。点按小样只更新本页，点击全屏按钮才请求检测。
+DiagnosticsPanel.swift: 工作区选屏供检测图复核。分开显示系统记录、显示通道和导入文件。仅按选定来源导出，不改系统配置。
+
+[EIZO 检测示例](https://www.eizo.eu/monitor-test/)列出纯色、亮度均匀性和渐变的目测要点。图案由应用即时绘制，不能替代硬件校准。
 
 显示通道由 IOAV 或 IOKit 提供，读取结果受驱动缓存影响。
 [同型号配置](https://betterdisplay.pro/guide/interface-reference/settings/displays/display/system-configuration/)影响相同厂商和产品编号。安装路径参照[外接屏覆盖配置](https://github.com/kirakirag/hidpi)。[系统授权](https://developer.apple.com/library/archive/documentation/AppleScript/Conceptual/AppleScriptLangGuide/reference/ASLR_cmds.html)只用于界面确认的系统配置写入。
