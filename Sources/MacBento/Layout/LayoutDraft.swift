@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 系统提供在线屏幕与身份。LayoutGuide 计算贴边和网格落点。
- * [OUTPUT]: LayoutDraft 按列表分配编号，编辑主屏、位置和镜像。LayoutPreset 精确匹配设备，忽略镜像副屏坐标。
+ * [INPUT]: 系统提供在线屏幕与身份。LayoutGuide 计算贴边和网格落点。布局页和启动保护共用原 JSON 存档。
+ * [OUTPUT]: LayoutDraft 按列表分配编号，编辑主屏、位置和镜像。LayoutPreset 按非空唯一身份匹配，忽略镜像副屏坐标。Edit 在重命名和删除前核对旧记录。
  * [POS]: Layout 的纯计算层。画布和系统事务共用左上角为原点的坐标。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -70,25 +70,26 @@ struct LayoutDraft: Equatable {
 }
 
 // ---- 持久化只存设备身份、位置和镜像，不覆盖分辨率 ----
-struct LayoutPreset: Codable, Identifiable {
+struct LayoutPreset: Codable, Identifiable, Equatable {
     static let storageKey = "layout.presets"
-    private struct Placement: Codable {
+    private struct Placement: Codable, Equatable {
         let origin: CGPoint
         let source: String?
     }
 
     let id: UUID
-    let name: String
+    private(set) var name: String
     private let primary: String
     private let placements: [String: Placement]
 
     init?(name: String, draft: LayoutDraft) {
         let keys = draft.screens.compactMap(\.uuid)
-        guard draft.isValid, Set(keys).count == draft.screens.count else { return nil }
+        guard draft.isValid, Set(keys).count == draft.screens.count, !keys.contains("") else { return nil }
         let byID = Dictionary(uniqueKeysWithValues: zip(draft.screens.map(\.id), keys))
         guard let main = byID[draft.main] else { return nil }
         self.id = UUID()
-        self.name = name
+        self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !self.name.isEmpty else { return nil }
         primary = main
         placements = Dictionary(uniqueKeysWithValues: zip(keys, draft.screens.map {
             Placement(origin: $0.frame.origin, source: $0.mirror.flatMap { byID[$0] })
@@ -97,7 +98,8 @@ struct LayoutPreset: Codable, Identifiable {
 
     func restoring(on current: LayoutDraft) -> LayoutDraft? {
         let keys = current.screens.compactMap(\.uuid)
-        guard current.screens.count == placements.count, Set(keys) == Set(placements.keys) else { return nil }
+        guard !keys.contains(""), current.screens.count == placements.count,
+              Set(keys) == Set(placements.keys) else { return nil }
         let byKey = Dictionary(uniqueKeysWithValues: zip(keys, current.screens.map(\.id)))
         guard let main = byKey[primary] else { return nil }
         var draft = current
@@ -113,5 +115,36 @@ struct LayoutPreset: Codable, Identifiable {
             draft.screens[index].mirror = source
         }
         return draft.isValid ? draft : nil
+    }
+
+    // ---- 存档沿用旧版数组。缺席表示首次使用，损坏或冲突禁止覆盖。 ----
+    static func decode(_ data: Data?) -> [Self]? {
+        guard let data else { return [] }
+        guard let saved = try? JSONDecoder().decode([Self].self, from: data),
+              Set(saved.map(\.id)).count == saved.count,
+              Set(saved.map(\.name)).count == saved.count else { return nil }
+        return saved
+    }
+
+    enum Edit {
+        case add(LayoutPreset), rename(LayoutPreset, String), remove(LayoutPreset)
+
+        func applying(to saved: [LayoutPreset]) -> [LayoutPreset]? {
+            var result = saved
+            switch self {
+            case .add(let new):
+                guard !saved.contains(where: { $0.id == new.id || $0.name == new.name }) else { return nil }
+                result.append(new)
+            case .rename(let old, let input):
+                let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty, !saved.contains(where: { $0.name == name }),
+                      let index = saved.firstIndex(of: old) else { return nil }
+                result[index].name = name
+            case .remove(let old):
+                guard let index = saved.firstIndex(of: old) else { return nil }
+                result.remove(at: index)
+            }
+            return result
+        }
     }
 }

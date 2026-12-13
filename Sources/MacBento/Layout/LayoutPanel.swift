@@ -1,6 +1,6 @@
 /**
- * [INPUT]: LayoutSession 提供在线屏幕和布局草稿。LayoutProjection 换算画布，LayoutIdentification 按需识别屏幕。
- * [OUTPUT]: LayoutPanel 显示网格、贴边预览和对齐参考线，提供主屏选择、镜像和预设保护。
+ * [INPUT]: LayoutSession 提供屏幕与草稿。LayoutAlignmentControls 预览精确贴边。LayoutPreset.Edit 核对原存档。
+ * [OUTPUT]: LayoutPanel 提供拖动、参照屏对齐、主屏、镜像、保护和试用。LayoutPresetRow 显示缩略图与镜像来源，提交载入、重命名和删除请求。
  * [POS]: Layout 的 SwiftUI 入口。手势只改草稿，底栏提供试用和保护停用操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,7 +11,7 @@ struct LayoutPanel: View {
     @ObservedObject private var session: LayoutSession
     @StateObject private var identification = LayoutIdentification()
     @State private var grid: LayoutGrid
-    @AppStorage(LayoutPreset.storageKey) private var saved = Data()
+    @AppStorage(LayoutPreset.storageKey) private var saved: Data?
     @State private var name = ""
 
     init(session: LayoutSession? = nil, grid: LayoutGrid = .off) {
@@ -20,7 +20,6 @@ struct LayoutPanel: View {
     }
 
     private var draft: LayoutDraft { session.draft }
-    private var presets: [LayoutPreset] { (try? JSONDecoder().decode([LayoutPreset].self, from: saved)) ?? [] }
     private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -55,6 +54,12 @@ struct LayoutPanel: View {
                         }
                     }
                     .disabled(draft.desktops.count < 2)
+                    if draft.desktops.count > 1 {
+                        DisclosureGroup("参照屏对齐") {
+                            LayoutAlignmentControls(draft: $session.draft)
+                                .id(draft.desktops.map(\.uuid))
+                        }
+                    }
                 } header: {
                     Text("排列显示器")
                 } footer: {
@@ -73,27 +78,12 @@ struct LayoutPanel: View {
                         }
                     }
                 }
-                presetSection
-                if !presets.isEmpty {
-                    Section {
-                        Picker("保护布局", selection: Binding<UUID?>(
-                            get: { session.protectedPreset?.id },
-                            set: { id in
-                                if let preset = presets.first(where: { $0.id == id }) {
-                                    session.protect(preset)
-                                } else {
-                                    session.disableProtection()
-                                }
-                            }
-                        )) {
-                            Text("关闭").tag(nil as UUID?)
-                            ForEach(presets) { preset in
-                                Text(preset.name).tag(Optional(preset.id))
-                            }
-                        }
-                        .disabled(session.modified)
-                    } footer: {
-                        Text("屏幕变化或唤醒后，仅在设备完全匹配时试用已存布局。15 秒内未确认将还原并停用保护。按住 ⌥ 启动也可停用。")
+                if let presets = LayoutPreset.decode(saved) {
+                    presetSection(presets)
+                } else {
+                    Section("已存布局") {
+                        Label("无法读取已存布局。原记录已保留。", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
                     }
                 }
             }
@@ -107,6 +97,31 @@ struct LayoutPanel: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             identification.hide()
             session.refresh()
+        }
+    }
+
+    @ViewBuilder private func protectionSection(_ presets: [LayoutPreset]) -> some View {
+        if !presets.isEmpty {
+            Section {
+                Picker("保护布局", selection: Binding<UUID?>(
+                    get: { session.protectedPreset?.id },
+                    set: { id in
+                        if let preset = presets.first(where: { $0.id == id }) {
+                            session.protect(preset)
+                        } else {
+                            session.disableProtection()
+                        }
+                    }
+                )) {
+                    Text("关闭").tag(nil as UUID?)
+                    ForEach(presets) { preset in
+                        Text(preset.name).tag(Optional(preset.id))
+                    }
+                }
+                .disabled(session.modified)
+            } footer: {
+                Text("屏幕变化或唤醒后，仅在设备完全匹配时试用已存布局。15 秒内未确认将还原并停用保护。按住 ⌥ 启动也可停用。")
+            }
         }
     }
 
@@ -134,7 +149,7 @@ struct LayoutPanel: View {
         }
     }
 
-    private var presetSection: some View {
+    @ViewBuilder private func presetSection(_ presets: [LayoutPreset]) -> some View {
         Section {
             HStack {
                 TextField("布局名称", text: $name)
@@ -143,41 +158,37 @@ struct LayoutPanel: View {
                         session.message = "无法唯一识别每台显示器。"
                         return
                     }
-                    save(presets + [preset])
-                    name = ""
+                    if save(.add(preset)) { name = "" }
                 }
                 .disabled(cleanName.isEmpty || presets.contains { $0.name == cleanName })
             }
             ForEach(presets) { preset in
-                HStack {
-                    Text(preset.name)
-                    Spacer()
-                    if let restored = preset.restoring(on: draft) {
-                        Button("载入") { session.draft = restored }
-                    } else {
-                        Text("显示器不匹配").foregroundStyle(.secondary)
-                    }
-                    Button("删除布局", systemImage: "trash", role: .destructive) {
-                        save(presets.filter { $0.id != preset.id })
-                    }
-                    .labelStyle(.iconOnly)
-                }
+                LayoutPresetRow(preset: preset, draft: draft,
+                                load: { session.loadDraft(preset) }, edit: { _ = save($0) })
             }
         } header: {
             Text("已存布局")
         } footer: {
-            Text("保存当前草稿中的位置、主屏和镜像。载入后点“试用布局”查看效果。")
+            Text("缩略图使用当前桌面尺寸。载入只更新草稿中的位置、主屏和镜像。点“试用布局”才会切换。")
         }
+        protectionSection(presets)
     }
 
-    private func save(_ presets: [LayoutPreset]) {
+    private func save(_ edit: LayoutPreset.Edit) -> Bool {
+        guard session.deadline == nil else { return false }
+        guard let current = LayoutPreset.decode(saved), let presets = edit.applying(to: current) else {
+            session.message = "布局名重复或记录已变化，请重新核对。"
+            return false
+        }
         do {
             saved = try JSONEncoder().encode(presets)
-            if let selected = session.protectedPreset, !presets.contains(where: { $0.id == selected.id }) {
-                session.disableProtection()
-            }
+            session.updateProtection(afterEditing: presets)
+            session.message = nil
+            return true
+        } catch {
+            session.message = error.localizedDescription
+            return false
         }
-        catch { session.message = error.localizedDescription }
     }
 
     private var controls: some View {
@@ -205,6 +216,75 @@ struct LayoutPanel: View {
         }
         .padding()
         .background(.bar)
+    }
+}
+
+// ---- 名称修改与删除分别确认。保存时再用最初选中的记录核对存档。 ----
+struct LayoutPresetRow: View {
+    let preset: LayoutPreset
+    let draft: LayoutDraft
+    let load: () -> Void
+    let edit: (LayoutPreset.Edit) -> Void
+    @State private var changing: LayoutPreset?
+    @State private var deleting: LayoutPreset?
+    @State private var newName = ""
+
+    var body: some View {
+        let restored = preset.restoring(on: draft)
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        HStack(spacing: 12) {
+            if let restored {
+                LayoutPreview(draft: restored).frame(width: 122, height: 68)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(preset.name).lineLimit(1).help(preset.name)
+                Text(restored.map(summary) ?? "显示器不匹配")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if restored != nil {
+                Button(restored == draft ? "已载入" : "载入草稿", action: load)
+                    .disabled(restored == draft)
+            }
+            Menu("编辑布局", systemImage: "ellipsis.circle") {
+                Button("重命名布局…") {
+                    newName = preset.name
+                    changing = preset
+                }
+                Button("删除布局…", role: .destructive) { deleting = preset }
+            }
+            .labelStyle(.iconOnly)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        .alert("重命名布局", isPresented: isPresenting($changing), presenting: changing) { record in
+            TextField("布局名称", text: $newName)
+            Button("取消", role: .cancel) {}
+            Button("保存") { edit(.rename(record, trimmed)) }
+                .disabled(trimmed.isEmpty || trimmed == record.name)
+        }
+        .confirmationDialog("删除布局？", isPresented: isPresenting($deleting), presenting: deleting) { record in
+            Button("删除“\(record.name)”", role: .destructive) { edit(.remove(record)) }
+            Button("取消", role: .cancel) {}
+        } message: { _ in
+            Text("若该布局受保护，删除时会同时停用保护。")
+        }
+    }
+
+    private func isPresenting(_ record: Binding<LayoutPreset?>) -> Binding<Bool> {
+        Binding(get: { record.wrappedValue != nil }, set: { if !$0 { record.wrappedValue = nil } })
+    }
+
+    private func summary(_ restored: LayoutDraft) -> String {
+        var parts = ["\(restored.desktops.count) 个桌面"]
+        for screen in restored.screens {
+            if screen.id == restored.main { parts.append("主屏 \(restored.number(screen))") }
+            if let source = restored.screens.first(where: { $0.id == screen.mirror }) {
+                parts.append("\(restored.number(screen)) 镜像 \(restored.number(source))")
+            }
+        }
+        return parts.joined(separator: " · ")
     }
 }
 

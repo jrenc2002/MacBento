@@ -511,11 +511,11 @@ The Sound panel, mixer sheet and menu volume controls share device listeners. Af
 
 **排列和识别显示器 / Arrange and identify displays**
 
-在“排列与镜像”中拖动屏幕，虚线框预览落点，黄线标出相邻边或对齐位置。可选 32、64 或 128 点网格。默认关闭，仅对本页生效。边缘和中心对齐优先于网格。按住 ⇧ 暂停对齐和网格，仍保持相邻且不重叠。拖动只改草稿，点试用才切换布局。
+在“排列与镜像”中拖动屏幕，虚线框预览落点，黄线标出相邻边或对齐位置。可选 32、64 或 128 点网格。默认关闭，仅对本页生效。边缘和中心对齐优先于网格。按住 ⇧ 暂停对齐和网格，仍保持相邻且不重叠。拖动只改草稿，点试用才切换布局。也可在“参照屏对齐”选择两块独立桌面、方向与锚点。十二种贴边位置均可预览。位置被占用时不能更新草稿。已存布局按当前尺寸展示，改名保留保护。
 
 点“识别显示器”显示三秒编号。按住 ⌥ 点按[排列画布](https://betterdisplay.pro/guide/interface-reference/app-menu/tools/move-displays/)中的一块屏幕可单独识别。实际镜像的副屏与来源共用提示。
 
-Drag a display in Layout to see a dashed destination and yellow guides. Choose a 32, 64 or 128 point grid for the current page. The grid starts off. Edges and centers take priority. Hold Shift to skip alignment and grid snapping while keeping screens adjacent without overlap. Dragging edits the draft. Start a trial to change the desktop.
+Drag a display in Layout to see a dashed destination and yellow guides. Choose a 32, 64 or 128 point grid for the current page. The grid starts off. Edges and centers take priority. Hold Shift to skip alignment and grid snapping while keeping screens adjacent without overlap. Dragging edits the draft. Start a trial to change the desktop. Under 参照屏对齐 (Align to Display), choose two independent desktops, a side and an anchor. Preview twelve edge alignments. Occupied positions stay disabled. Saved layouts use current desktop sizes. Renaming preserves protection.
 
 Choose Identify Displays to show numbers for three seconds or Option-click a screen to identify it individually. Mirrored displays share the source screen’s overlay.
 

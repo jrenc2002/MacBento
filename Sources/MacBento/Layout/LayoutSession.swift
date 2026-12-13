@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 CoreGraphics 配置事务、ColorSync 设备 UUID 和 LayoutProtection 系统通知。
- * [OUTPUT]: LayoutSession 读取在线屏，手动和自动恢复共用同一条试用及撤销路径。
+ * [OUTPUT]: LayoutSession 载入方案只改草稿。重命名沿用原保护，删除选中项时停用。手动和自动恢复共用试用及撤销路径。
  * [POS]: Layout 与系统之间的写入边界。仅确认操作可把布局保留到注销。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -106,6 +106,26 @@ final class LayoutSession: ObservableObject {
 
     var modified: Bool { draft != original }
 
+    func loadDraft(_ preset: LayoutPreset) {
+        guard deadline == nil else { return }
+        guard let restored = preset.restoring(on: draft) else {
+            message = "显示器不匹配。请先重新读取布局。"
+            return
+        }
+        draft = restored
+        message = nil
+    }
+
+    // 改名不触发重新保护，也不安排新的自动试用。
+    func updateProtection(afterEditing presets: [LayoutPreset]) {
+        guard deadline == nil, let selected = protectedPreset else { return }
+        if let updated = presets.first(where: { $0.id == selected.id }) {
+            protectedPreset = updated
+        } else {
+            disableProtection()
+        }
+    }
+
     func refresh(discard: Bool = false) {
         guard deadline == nil else { return }
         do {
@@ -186,7 +206,7 @@ extension LayoutSession {
         }
         guard let id = defaults?.string(forKey: LayoutProtection.selectionKey),
               let data = defaults?.data(forKey: LayoutPreset.storageKey),
-              let saved = try? JSONDecoder().decode([LayoutPreset].self, from: data),
+              let saved = LayoutPreset.decode(data),
               let preset = saved.first(where: { $0.id.uuidString == id }) else { return }
         protect(preset)
     }
