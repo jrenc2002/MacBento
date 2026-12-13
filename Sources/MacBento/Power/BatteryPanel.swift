@@ -1,14 +1,23 @@
 /**
- * [INPUT]: BatteryAlerts 共享电源快照和提醒偏好。ProcessInfo 提供系统状态。BatteryDetail 按需读取。SleepAssertionControls 独立请求进程列表。
+ * [INPUT]: WindowVisibility 报告可见性。BatteryAlerts 和 AwakeSession 分别提供电量事件和防休眠状态。ProcessInfo 提供系统状态。BatteryDetail 按需读取。SleepAssertionControls 独立请求进程列表。
  * [OUTPUT]: BatteryPanel 嵌入电量提醒、防休眠设置和防休眠请求列表。阈值与步进按钮分列。分开系统健康状况和带时间的驱动读数。
- * [POS]: Power 原生详情页。离开后释放详情。已开启的提醒继续使用同一事件源，页面不再单独订阅。
+ * [POS]: Power 原生详情页。隐藏或离页时清空详情与请求列表。仅已开启的提醒保留电源事件源。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
 @MainActor
 struct BatteryPanel: View {
-    @ObservedObject private var alerts = BatteryAlerts.shared
+    @ObservedObject private var alerts: BatteryAlerts
+    private let awake: AwakeSession
+
+    init() { self.init(alerts: .shared, awake: .shared) }
+
+    init(alerts: BatteryAlerts, awake: AwakeSession) {
+        self.alerts = alerts
+        self.awake = awake
+    }
+
     @State private var visible = false
     private var reading: BatterySnapshot { alerts.reading }
     @State private var detail: BatteryDetail?
@@ -47,8 +56,8 @@ struct BatteryPanel: View {
             if reading.hasBattery || !alerts.enabled.isEmpty {
                 BatteryAlertControls(alerts: alerts)
             }
-            AwakeControls(session: .shared)
-            SleepAssertionControls()
+            AwakeControls(session: awake)
+            if visible { SleepAssertionControls() }
             if reading.hasBattery {
                 Section("内建电池") {
                     row("系统健康状况", "heart", reading.health)
@@ -67,22 +76,33 @@ struct BatteryPanel: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear {
-            visible = true
-            alerts.setVisible(true)
-            refreshDetails()
-        }
-        .onDisappear {
-            visible = false
-            alerts.setVisible(false)
-            detail = nil
-        }
+        .background(WindowVisibility(change: setVisible))
+        .onDisappear { setVisible(false) }
         .onChange(of: reading.hasBattery) { _, present in if !present { detail = nil } }
-        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
-            if visible { lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled }
+        .background {
+            if visible {
+                Color.clear
+                    .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+                        lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+                        thermalState = ProcessInfo.processInfo.thermalState
+                    }
+            }
         }
-        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
-            if visible { thermalState = ProcessInfo.processInfo.thermalState }
+    }
+
+    // MARK: - 窗口最小化或完全遮挡时，提醒独自决定是否需要保留电源订阅。
+    private func setVisible(_ value: Bool) {
+        guard visible != value else { return }
+        visible = value
+        alerts.setVisible(value)
+        if value {
+            refreshDetails()
+        } else {
+            detail = nil
+            lowPowerMode = nil
+            thermalState = nil
         }
     }
 

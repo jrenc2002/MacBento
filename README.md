@@ -218,9 +218,9 @@ Enabling alerts can request notification permission. The first reading after lau
 
 **电池容量与功率 / Battery capacity and power**
 
-“电池状态”在打开和手动刷新时读取剩余、满充与设计容量。满充与设计容量的比值独立于系统报告的健康状况。电池端功率按电压与电流估算。电流与供电状态冲突时不估算。适配器标称功率单独显示。
+“电池状态”在窗口变为可见和手动刷新时读取剩余、满充与设计容量。满充与设计容量的比值独立于系统报告的健康状况。电池端功率按电压与电流估算。电流与供电状态冲突时不估算。适配器标称功率单独显示。
 
-Battery reads remaining, full and design capacity when opened or refreshed manually. The full-to-design capacity ratio is separate from system health. Battery power is estimated from voltage and current only when the current agrees with the power state. The adapter rating appears separately.
+Battery reads remaining, full and design capacity when the panel becomes visible or you refresh it manually. The full-to-design capacity ratio is separate from system health. Battery power is estimated from voltage and current only when the current agrees with the power state. The adapter rating appears separately.
 
 **按需启动与活动监控 / On-demand launch and Activity**
 
@@ -280,9 +280,9 @@ Capture starts only on request. Optional delays are 3, 5 or 10 seconds. Copy scr
 
 MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to confirm a recording area. Press Esc to cancel selection. Stop manually by default or pick a duration between 5 seconds and 60 minutes. The countdown is separate from the recording time. For more options, use the [system capture toolbar](https://support.apple.com/en-us/102618). macOS may request Screen Recording access.
 
-打开快速启动时才扫描本机应用目录。仅收藏标识会保存。图片识别只在本机运行。只有点击粘贴或复制才会读写剪贴板。电池页与电量提醒共用系统电源事件。未启用提醒时离开页面即停止监听。
+打开快速启动时才扫描本机应用目录。仅收藏标识会保存。图片识别只在本机运行。只有点击粘贴或复制才会读写剪贴板。电池页与电量提醒共用系统电源事件。最小化、完全遮挡窗口或离开页面时清空详情和防休眠请求列表。未启用提醒时同时停止监听。
 
-The launcher scans application directories only when opened or refreshed. Only favorite identifiers persist. Image recognition runs on the Mac. The text tool accesses the clipboard only on explicit paste or copy. The battery panel and alerts share a power event subscription. Leaving the page releases it when both alerts are off.
+The launcher scans application directories only when opened or refreshed. Only favorite identifiers persist. Image recognition runs on the Mac. The text tool accesses the clipboard only on explicit paste or copy. The battery panel and alerts share a power event subscription. Minimizing, fully covering the window or leaving the page clears details and sleep requests. It releases the subscription when both alerts are off.
 
 “显示鼠标点击”可以记住选择。录屏默认无声。要录入默认输入，请在录屏页面勾选“仅本次录入麦克风”并点击开始。系统在需要时请求权限。离页、启动或取消后须重新勾选。菜单和快捷键不会启用麦克风。系统工具栏有独立设置。录制结束后检查影片是否包含音轨。缺轨或无法读取时保留文件并提示。音轨存在无法证明录到了人声。
 
