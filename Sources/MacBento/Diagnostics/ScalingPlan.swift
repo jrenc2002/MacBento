@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 接收面板原生尺寸、用户填写的逻辑边界、步长、单独指定的尺寸和型号名称。
- * [OUTPUT]: ScalingPlan 合并尺寸，标注重复项并编码。ScalingAvailability 按逻辑与渲染像素精确核对两种密度。
+ * [INPUT]: 接收面板原生尺寸、用户填写的逻辑边界、固定宽度或放大率步长、单独指定的尺寸和型号名称。
+ * [OUTPUT]: ScalingPlan 按宽度或放大率生成并合并尺寸，标注重复项并编码。ScalingAvailability 按逻辑与渲染像素精确核对两种密度。
  * [POS]: 预览和安装使用同一个计算结果。待编辑的文本可以为空，绝不把未确认的模式当成可用模式。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ import Foundation
 struct ScalingPlan: Equatable, Codable {
     typealias Size = DisplayOverride.Size
     static let limit = 256
+    static let magnificationSteps = [1, 2, 5]
 
     struct Row: Equatable, Codable, Identifiable {
         var id = UUID()
@@ -36,9 +37,15 @@ struct ScalingPlan: Equatable, Codable {
     var minimum = Row()
     var maximum = Row()
     var step = 32
+    // 旧草稿没有此项，沿用已保存的像素步长。
+    var magnificationStep: Int?
     var custom = [Row]()
     var includeStandard = true
     var name = ""
+
+    func panelSize(native: Size?) -> Size? {
+        panel.width.isEmpty && panel.height.isEmpty ? native : panel.size
+    }
 
     struct Result {
         let sizes: [Size]
@@ -70,7 +77,7 @@ struct ScalingPlan: Equatable, Codable {
 
     // MARK: - 所有边界都在面板未旋转时计算。避免把当前渲染尺寸当成面板物理尺寸。
     private func generated(native: Size?) throws -> [Size] {
-        guard let basis = panel.width.isEmpty && panel.height.isEmpty ? native : panel.size else {
+        guard let basis = panelSize(native: native) else {
             throw Issue.missingNative
         }
         func bound(_ text: String, default value: Int) throws -> Int {
@@ -89,17 +96,43 @@ struct ScalingPlan: Equatable, Codable {
         let start = max(minW, Int(ceil((Double(minH) - 0.5) / ratio)))
         let stop = min(maxW, Int(ceil((Double(maxH) + 0.5) / ratio)) - 1)
         guard start < stop else { throw Issue.range }
-        let offset = (start - minW + step - 1) / step
-        let first = minW + step * offset
-        guard first < stop else { throw Issue.range }
-        guard (stop - first) / step < Self.limit else { throw Issue.tooMany }
+        let widths: [Int]
+        if let spacing = magnificationStep {
+            widths = try Self.percentWidths(basis: basis.width, within: start...stop, spacing: spacing)
+        } else {
+            let offset = (start - minW + step - 1) / step
+            let first = minW + step * offset
+            guard first < stop else { throw Issue.range }
+            guard (stop - first) / step < Self.limit else { throw Issue.tooMany }
+            widths = Array(stride(from: first, through: stop, by: step))
+        }
         var sizes: [Size] = []
-        for w in stride(from: first, through: stop, by: step) {
+        for w in widths {
             let h = Int((Double(w) * ratio).rounded())
             if (minH...maxH).contains(h), let size = Size(width: w, height: h) { sizes.append(size) }
         }
         guard sizes.count >= 2 else { throw Issue.range }
         return sizes
+    }
+
+    // MARK: - 放大率为面板宽度除以桌面宽度。先按百分比定位，再按桌面宽度取整。
+    // 设 N = 面板宽度 × 200。宽度 w 对应 N/(2w+1) < p ≤ N/(2w-1)。
+    // 每轮直接跳过会产生相同宽度的百分比。极窄桌面也只遍历不同尺寸。
+    private static func percentWidths(basis: Int, within bounds: ClosedRange<Int>, spacing: Int) throws -> [Int] {
+        guard magnificationSteps.contains(spacing) else { throw Issue.invalid }
+        let numerator = basis * 200
+        func last(atLeast width: Int) -> Int { numerator / (2 * width - 1) / spacing }
+        var index = last(atLeast: bounds.upperBound + 1) + 1
+        let end = last(atLeast: bounds.lowerBound)
+        var widths: [Int] = []
+        while index <= end {
+            guard widths.count < limit else { throw Issue.tooMany }
+            let percent = index * spacing
+            let width = (numerator + percent) / (2 * percent)
+            widths.append(width)
+            index = last(atLeast: width) + 1
+        }
+        return widths
     }
 }
 

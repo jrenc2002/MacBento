@@ -580,6 +580,10 @@ At 12 matching sizes or more, both sliders show percentages and resolution. With
 
 **灵活缩放 / Flexible scaling**
 
+[灵活缩放](https://betterdisplay.pro/guide/technical-reference/flexible-scaling/)按面板比例增加桌面尺寸。打开“自动生成缩放尺寸”，可选放大率间隔 1、2 或 5 个百分点。面板宽度对应 100%。以 3840 × 2160 面板为例，每隔 1 个百分点会生成 100% 至 300% 的 201 档请求。125% 对应 3072 × 1728 桌面。取整后的重复尺寸只保留一次。窄范围可改选固定宽度，每次最小 1 像素。旧草稿沿用原步长。
+
+[Flexible scaling](https://betterdisplay.pro/guide/technical-reference/flexible-scaling/) adds desktop sizes at the panel’s aspect ratio. With automatic generation on, choose a magnification interval of 1, 2 or 5 percentage points. Panel width represents 100%. For a 3840 × 2160 panel the 1-point option requests 201 sizes from 100% through 300%, including 3072 × 1728 at 125%. Duplicate sizes collapse after rounding. For narrow ranges, fixed increments go down to a single pixel. Existing drafts keep their original step.
+
 1. 在侧栏选择独立显示的内建屏或直连实体屏。打开“灵活缩放”。按未旋转的面板比例生成最多 256 个桌面尺寸。可自定范围、步长和显示名称。面板宽高只用于计算尺寸。
 2. 先预览。最右列列出系统现有模式。导出只生成 XML 文件。编辑草稿不会切换分辨率。系统决定接受哪些请求。
 3. “应用”和“移除配置”需要确认及管理员授权。它们会影响厂商和产品编号相同的所有屏幕。本工具只替换或移除自身写入且能完整识别的文件。卸载应用前请先移除配置。
@@ -701,7 +705,7 @@ This command immediately switches the specified display. Omit individual mode op
 - 软件音效已用合成音频测试。权限弹窗、实际回放、设备兼容性与端到端延迟尚未实测。没有将音效与显示器的 DDC 音量联动。
 - 顶排媒体键已用合成系统事件验证。未在授权后的真实键盘上验证拦截和连按。电量提醒使用模拟权限和通知，未实发。
 - 分屏用合成窗口验证，截屏和录屏已验证参数、选区和模拟授权。用合成影片核验音轨。未测试真实麦克风与权限弹窗。未移动其他应用的窗口，未采集真实桌面。图片识别用内存中的中英文测试图验证。
-- 尚缺实体屏任意连续 HiDPI 缩放、持续 XDR 超亮、强制切换信号色彩格式、全桌面三维色表、完整电视协议、复杂自动化与多语言界面等功能。
+- 实体屏只可切换系统实际提供的档位。尚缺持续 XDR 超亮、强制切换信号色彩格式、全桌面三维色表、完整电视协议、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
 - Only manually entered private addresses are used. Yamaha and Philips use plain HTTP. LG and Samsung default to verified encrypted connections, with an optional plaintext mode for legacy devices. Pairing credentials use Keychain. Use a trusted LAN.
 - ICC generation requires a matrix RGB profile. Apps bypassing ColorSync and some HDR content skip these adjustments.
@@ -710,7 +714,7 @@ This command immediately switches the specified display. Omit individual mode op
 - Audio tests use synthetic samples. The permission prompt, real playback, hardware compatibility and end-to-end latency remain unverified. Display DDC volume is separate from the software audio path.
 - Media keys use synthetic system events in tests. Real keyboard interception and repeats after authorization remain unverified. Battery alerts use simulated authorization and delivery in tests.
 - Tiling tests use simulated windows. Capture tests cover arguments, region geometry, simulated permission and synthetic movies with and without audio. Microphone capture and live permission prompts remain unverified. Moving other apps’ windows and recording a real desktop remain unverified. Text recognition was tested on a synthetic Chinese and English image.
-- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, sustained XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, broader TV protocols, advanced automation and localization.
+- Physical displays can switch only to modes exposed by macOS. Remaining gaps include sustained XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, broader TV protocols, advanced automation and localization.
 
 ## 实机测试 / Live test
 

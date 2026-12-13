@@ -5,13 +5,13 @@ EDIDReadings.swift: 通过 AdvancedDisplayAPI 读取系统记录。通过 Hardwa
 EDIDRecord.swift: 校验基本块及扩展块。拒绝将异常编码的产品名截为短名。解析接口、位深、十位色度坐标和详细时序。汇总各块 HDMI 物理地址，交由 CEC 核对唯一性。
 CTAExtension.swift: 按声明边界解码 CTA 音频、色彩、HDR 和 HDMI 厂商块。保留扩展时序和各 HDMI 物理地址，拒绝截断的数据。
 DisplayOverride.swift: 用数值型号确定安装路径，生成大端的标准分辨率、旧版兼容或高分辨率请求。保留旧版诊断导出格式。
-ScalingPlan.swift: 按面板比例生成尺寸，合并自定项并标出重复。按转向还原桌面尺寸，严格区分 1× 和 2× 渲染像素。
+ScalingPlan.swift: 按宽度或放大率生成等比例尺寸。跳过取整重复区间，合并自定项并标出重复。按转向还原桌面尺寸，严格区分 1× 和 2× 渲染像素。
 ScalingTarget.swift: 比对桌面身份、驱动链和原生标志。排除虚拟屏与镜像。从同一次枚举提取面板尺寸和核验所需的模式。
 ScalingDraft.swift: 按型号分开保存草稿与上次应用记录。仅当记录能还原磁盘文件时才用于撤销编辑。
 ScalingAudit.swift: 复核已安装文件的摘要和型号，逐项比对编码和系统模式。未请求的密度不计缺失，保留未知条目的原始位置。
 ScalingAuditSheet.swift: 筛选已安装尺寸中可用的 HiDPI、标准或缺失模式。未识别条目单列。
 ScalingEditor.swift: 刷新保留草稿，文件改变后撤销旧确认。未知内容仅供查看。授权成功并核对磁盘后登记方案。
-ScalingPanel.swift: 显示已安装配置的核验摘要和独立草稿。手动刷新或应用回到前台时重读系统模式与文件。
+ScalingPanel.swift: 显示已安装配置的核验摘要和独立草稿。预览并列放大率、渲染像素与可用模式。手动刷新或应用回到前台时重读系统模式与文件。
 ScalingInstallation.swift: 以 XML 注释和摘要识别本工具写入的文件。授权后再次比对旧内容，按型号安装、替换或移除。系统文件与实际可用模式分开核对。
 DiagnosticsPanel.swift: 分开显示系统记录、显示通道和导入文件。仅按选定来源导出，不改系统配置。
 

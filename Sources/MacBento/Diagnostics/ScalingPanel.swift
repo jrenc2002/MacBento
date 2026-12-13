@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面。ScalingEditor 分离已安装的核验报告与配置草稿。
- * [OUTPUT]: ScalingPanel 提供尺寸对照、草稿预览、独立导出和授权应用。
+ * [OUTPUT]: ScalingPanel 按宽度或放大率设定间隔。ScalingPreview 对照实际比例、像素和已可用模式。另行导出或授权应用。
  * [POS]: 前台或手动刷新只重新枚举桌面和文件，不触发工作区的设备联动。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -96,7 +96,8 @@ private struct ScalingForm: View {
         .disabled(editor.busy)
         .sheet(isPresented: $preview) {
             if let result = editor.result {
-                ScalingPreview(sizes: result.sizes, availability: editor.available)
+                ScalingPreview(sizes: result.sizes, availability: editor.available,
+                               reference: editor.plan.flexible ? editor.plan.panelSize(native: target.native)?.width : nil)
             }
         }
         .sheet(isPresented: $inspecting) { ScalingAuditSheet(editor: editor) }
@@ -160,14 +161,26 @@ private struct ScalingForm: View {
                            height: target.native.map { String($0.height) } ?? "高")
                 dimensions("最小桌面", row: draft.minimum)
                 dimensions("最大桌面", row: draft.maximum)
-                Picker("宽度步长", selection: draft.step) {
-                    ForEach([16, 32, 64, 128], id: \.self) { Text("\($0) 像素").tag($0) }
-                }.pickerStyle(.segmented).frame(maxWidth: .infinity, alignment: .trailing)
+                Picker("生成间隔", selection: draft.magnificationStep) {
+                    Text("固定宽度").tag(Int?.none)
+                    ForEach(ScalingPlan.magnificationSteps, id: \.self) { step in
+                        Text("放大率 \(step)%").tag(Optional(step))
+                    }
+                }.pickerStyle(.segmented)
+                if editor.plan.magnificationStep == nil {
+                    Picker("宽度步长", selection: draft.step) {
+                        ForEach([1, 16, 32, 64, 128], id: \.self) { Text("\($0) 像素").tag($0) }
+                    }.pickerStyle(.segmented)
+                }
             }
             Toggle("同时生成标准分辨率", isOn: draft.includeStandard).toggleStyle(.switch)
         } header: { Text("HiDPI 缩放") } footer: {
             if editor.plan.flexible {
-                Text("默认按原生比例生成，宽度从面板的三分之一到全宽。边界留空或填 0 使用默认值。")
+                if editor.plan.magnificationStep != nil {
+                    Text("面板宽度对应 100%。放大率越高，文字越大。桌面宽度取整，重复档位合并。边界留空或填 0 使用默认值。")
+                } else {
+                    Text("默认按原生比例生成，宽度从面板的三分之一到全宽。边界留空或填 0 使用默认值。")
+                }
             }
         }
     }
@@ -237,10 +250,11 @@ private struct ScalingForm: View {
     }
 }
 
-private struct ScalingPreview: View {
+struct ScalingPreview: View {
     @Environment(\.dismiss) private var dismiss
     let sizes: [DisplayOverride.Size]
     let availability: ScalingAvailability
+    let reference: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -249,6 +263,7 @@ private struct ScalingPreview: View {
             HStack {
                 Text("桌面尺寸").frame(width: 148, alignment: .leading)
                 Text("HiDPI 渲染尺寸").frame(width: 165, alignment: .leading)
+                if reference != nil { Text("放大率").frame(width: 84, alignment: .leading) }
                 Text("当前可用")
             }.font(.headline).padding(.horizontal, 14)
             List(sizes, id: \.self) { size in
@@ -256,6 +271,10 @@ private struct ScalingPreview: View {
                     Text(size.label).frame(width: 148, alignment: .leading)
                     Text("\(size.width * 2, format: .number.grouping(.never)) × \(size.height * 2, format: .number.grouping(.never))")
                         .frame(width: 165, alignment: .leading)
+                    if let reference {
+                        Text((Double(reference) / Double(size.width)).formatted(.percent.precision(.fractionLength(0...1))))
+                            .frame(width: 84, alignment: .leading)
+                    }
                     Text(availability.status(size)).foregroundStyle(.secondary)
                 }.monospacedDigit()
             }.listStyle(.bordered(alternatesRowBackgrounds: true))
@@ -264,6 +283,6 @@ private struct ScalingPreview: View {
                 Spacer()
                 Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
             }
-        }.padding(22).frame(width: 540, height: 450)
+        }.padding(22).frame(width: reference == nil ? 540 : 632, height: 450)
     }
 }
