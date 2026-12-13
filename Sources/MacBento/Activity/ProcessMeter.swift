@@ -1,20 +1,24 @@
 /**
  * [INPUT]: Darwin 提供进程编号、短名称和资源计数。后台采样器决定何时读取。
  * [OUTPUT]: ProcessMeter.sample 返回可读进程的启动时刻、名称、CPU 百分比、记账内存和磁盘每秒读写字节数。
- * [POS]: Activity 的只读进程边界。排行每轮每个编号只读一次，详情可按需复核启动时刻，共用 CPU 与磁盘基线，批量退出后缩小计数表，不读取路径或文件内容。
+ * [POS]: Activity 的只读进程边界。排行复用计数表去重，详情可按需复核启动时刻。按可读进程数缩容，不读取路径或文件内容。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Darwin
 
 struct ProcessReading: Identifiable, Sendable {
-    // 编号放入可选百分比后的对齐空隙。增加启动时刻后，数组每行仍占相同字节数。
+    // 两个缺测标记放在 CPU 与编号间的空隙内。只有对应读数存在时才返回存储值。
     let name: String
     let cpu: Double?
+    private let hasReadRate: Bool
+    private let hasWriteRate: Bool
     let id: Int32
     let footprint: UInt64
     let started: UInt64
-    var readPerSecond: Double?
-    var writtenPerSecond: Double?
+    private let readRate: Double
+    private let writeRate: Double
+    var readPerSecond: Double? { hasReadRate ? readRate : nil }
+    var writtenPerSecond: Double? { hasWriteRate ? writeRate : nil }
 
     init(id: Int32, name: String, cpu: Double?, footprint: UInt64, readPerSecond: Double? = nil,
          writtenPerSecond: Double? = nil, started: UInt64 = 0) {
@@ -22,8 +26,10 @@ struct ProcessReading: Identifiable, Sendable {
         self.name = name
         self.cpu = cpu
         self.footprint = footprint
-        self.readPerSecond = readPerSecond
-        self.writtenPerSecond = writtenPerSecond
+        hasReadRate = readPerSecond != nil
+        hasWriteRate = writtenPerSecond != nil
+        readRate = readPerSecond ?? 0
+        writeRate = writtenPerSecond ?? 0
         self.started = started
     }
 }
@@ -36,6 +42,7 @@ struct ProcessMeter {
         let system: UInt64
         var readBytes: UInt64?
         var writtenBytes: UInt64?
+        fileprivate var generation = false
 
         // 两端使用同一种 Mach 时钟单位。一个满载逻辑核心为 100%。
         func percent(since old: Self?) -> Double? {
@@ -60,6 +67,7 @@ struct ProcessMeter {
         }
     }
 
+    private var generation = false
     private var previous: [pid_t: Counters] = [:]
     private static let secondsPerTick: Double? = {
         var base = mach_timebase_info_data_t()
@@ -101,27 +109,48 @@ struct ProcessMeter {
     // MARK: - 未读到的进程不沿用旧值。下一轮重现时先建立新基线。
     mutating func sample(_ ids: ArraySlice<pid_t>, secondsPerTick: Double? = ProcessMeter.secondsPerTick,
                          read: (pid_t) -> (String, Counters, UInt64)?) -> [ProcessReading] {
-        // 先移除已退出的进程，避免新旧两批同时占用计数表。留出一倍余量吸收短时波动。
-        var pending = Set(ids)
-        if previous.capacity > 2 * ids.count {
-            previous = previous.filter { pending.contains($0.key) }
-        } else {
-            let removed = previous.keys.filter { !pending.contains($0) }
-            for id in removed { previous.removeValue(forKey: id) }
-        }
-        previous.reserveCapacity(ids.count)
+        // 每轮结束只保留本轮成功的计数，所以两种交替标记足以区分新旧。
+        generation.toggle()
+        // 成功项复用计数表去重。失败项单独记住，防止同轮重复访问。
+        var failed = Set<pid_t>(minimumCapacity: max(0, ids.count - previous.count))
+        if previous.isEmpty { previous.reserveCapacity(ids.count) }
         var rows: [ProcessReading] = []
         rows.reserveCapacity(ids.count)
-        // 保留系统顺序。无论读数成功与否，同一轮各编号只尝试一次。
-        for id in ids where id >= 0 && pending.remove(id) != nil {
-            guard let (name, counters, footprint) = read(id) else {
-                previous.removeValue(forKey: id)
+        for id in ids where id >= 0 {
+            let index = previous.index(forKey: id)
+            let old = index.map { previous.values[$0] }
+            guard old?.generation != generation, old != nil || !failed.contains(id) else { continue }
+            guard let (name, value, footprint) = read(id) else {
+                if let index { previous.remove(at: index) }
+                failed.insert(id)
                 continue
             }
-            let old = previous.updateValue(counters, forKey: id)
+            var counters = value
+            counters.generation = generation
+            if let index {
+                previous.values[index] = counters
+            } else {
+                // 满表才检查整批退出，先腾出位置，避免新旧两批同时扩容。
+                if previous.count == previous.capacity, previous.count > rows.count {
+                    let online = Set(ids)
+                    let removed = previous.keys.filter { !online.contains($0) }
+                    for key in removed { previous.removeValue(forKey: key) }
+                }
+                previous[id] = counters
+            }
             let disk = counters.diskRates(since: old, secondsPerTick: secondsPerTick)
             rows.append(ProcessReading(id: id, name: name, cpu: counters.percent(since: old), footprint: footprint,
                                        readPerSecond: disk.read, writtenPerSecond: disk.written, started: counters.started))
+        }
+        // 按读到的进程数缩容。总数一致时，本轮已覆盖整张表，无须遍历。
+        if previous.capacity > 2 * rows.count {
+            // 全部仍可读时 filter 会保留旧容量。按实测数量建表才会释放多余空间。
+            var retained = [pid_t: Counters](minimumCapacity: rows.count)
+            for (id, value) in previous where value.generation == generation { retained[id] = value }
+            previous = retained
+        } else if previous.count != rows.count {
+            let removed = previous.compactMap { $0.value.generation != generation ? $0.key : nil }
+            for id in removed { previous.removeValue(forKey: id) }
         }
         return rows
     }
