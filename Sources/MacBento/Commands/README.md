@@ -218,6 +218,7 @@ Names can match several desktops. Add `-displayID` or `-UUID` to narrow the sele
 | `name`, `UUID`, `displayID`, `vendor`, `model`, `serial` | 设备标识。也可用 `get -identifier=name` / Device identifiers. Also accepts `get -identifier=name` |
 | `productName` | 显示器产品名。也可用 `get -identifier=productName` / Display product name. Also accepts `get -identifier=productName` |
 | `identifiers` | 逗号分隔的设备对象。`get -identifiers` 列出活动桌面和系统仍能识别的离线内建屏 / Comma-separated objects include active desktops and a missing built-in panel if macOS still identifies it |
+| `colorDepth` | 当前模式每通道渲染位数，只读 / Read-only bits per rendered color channel in the current mode |
 | `displayModeNumber` | 本次列表的当前模式编号，从零开始 / Zero-based index of the current mode in this list |
 | `displayModeList`, `refreshRateList` | 系统公开的模式或当前尺寸的刷新率 / Available modes or rates at the current size |
 | `colorProfileURL` | 当前色彩配置的文件地址 / File URL of the current color profile |
@@ -280,9 +281,13 @@ Select exactly one active desktop. Resolution uses logical dimensions. Set any o
 
 The command requires a unique exact match. It returns `{"confirmed":true}` only after the system reports the requested mode. A mismatch triggers an identity check, a rollback attempt if needed and a second read. A replacement display receives no further writes. The CLI has no timed confirmation dialog. Readback verifies the system report and cannot verify the visible image.
 
-主屏文本请求只含模式属性时跳过窗口系统的屏幕名称读取。模式编号、模式列表与刷新率列表共用一次枚举。JSON 保留完整的屏幕身份和名称。
+`get -colorDepth` 只查当前模式。`get -displayModeList -json` 为每个可核实的档位列出 `colorDepth`、`native` 和 `default`。位数缺失或同档冲突时省略 `colorDepth`。单查未知位深返回失败。外屏实际收到的信号需在“传输色彩”另查。
 
-Text queries limited to main display mode fields skip window system name lookup. The mode index, mode list and refresh rate list share a single enumeration. JSON retains full display identity and name.
+`get -colorDepth` reads the current mode. `get -displayModeList -json` includes `colorDepth`, `native` and `default` when available. Missing or conflicting depths omit the field. A single depth read fails if unknown. Inspect external link formats separately in 传输色彩.
+
+主屏文本请求只查尺寸、密度、刷新率、模式编号或列表时跳过窗口系统的屏幕名称读取。模式编号、模式列表与刷新率列表共用一次枚举。JSON 保留完整的屏幕身份和名称。
+
+Main-display text queries limited to dimensions, density, rate, mode index or lists skip window system name lookup. The mode index, mode list and refresh rate list share a single enumeration. JSON retains full display identity and name.
 
 用 `get -displayWithMainStatus -displayModeNumber` 获取当前编号。也可在 JSON 中读取整数编号。用 `set -UUID=… -displayModeNumber=N` 单独切换。将 N 换成本次 MacBento 列表中的编号。不要混用尺寸、刷新率或密度参数。编号不跨设备或重连保存。每次先查列表，命令会在写入前再次核对目标行。换屏或重新连接后，旧编号会指向不同模式。
 

@@ -1,14 +1,14 @@
 /**
  * [INPUT]: 按需读取 CoreGraphics 模式描述的每通道位数与 RGB 编码。IOKit 标志单独读取。
  * [OUTPUT]: ModeInspection 按完整模式合并同档报告。只保留一致的每通道位数和共有标志。
- * [POS]: 显示模式的只读补充信息。独立于外屏传输格式，不改变收藏、试用或恢复使用的身份。
+ * [POS]: 浏览器和脚本共用的只读补充信息。独立于外屏传输格式，不改变收藏、试用或恢复使用的身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
 import Foundation
 import IOKit.graphics
 
-struct ModeInspection: Equatable {
+struct ModeInspection: Equatable, Codable {
     private var flags: UInt32
     private(set) var depth: Int?
     private(set) var ambiguous = false

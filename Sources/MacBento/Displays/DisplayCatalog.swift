@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 当前桌面和 CoreGraphics 在线状态、完整模式列表。
- * [OUTPUT]: DisplayInfo 按需生成模式与缩放基准快照。列表和命令共用唯一模式顺序和同尺寸刷新率筛选。DisplayCatalog 可在读取模式和桌面名称前跳过副屏。
+ * [OUTPUT]: DisplayInfo 按需生成模式、渲染报告与缩放基准快照。列表和命令共用唯一模式顺序和同尺寸刷新率筛选。DisplayCatalog 可在读取模式和桌面名称前跳过副屏。
  * [POS]: 隔离易变的显示编号。收藏用系统 UUID 保存，切换前再次核对身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,9 +14,11 @@ struct DisplayInfo: Identifiable, Codable {
     let modes: [DisplayMode]
     let choices: [DisplayMode]
     let scaleReference: ScaleReference?
+    let inspections: [DisplayMode: ModeInspection]?
 
     init(id: CGDirectDisplayID, uuid: String, name: String, builtIn: Bool, primary: Bool,
-         current: DisplayMode, modes: [DisplayMode], scaleReference: ScaleReference? = nil) {
+         current: DisplayMode, modes: [DisplayMode], scaleReference: ScaleReference? = nil,
+         inspections: [DisplayMode: ModeInspection]? = nil) {
         self.id = id
         self.uuid = uuid
         self.name = name
@@ -25,6 +27,7 @@ struct DisplayInfo: Identifiable, Codable {
         self.current = current
         self.modes = modes
         self.scaleReference = scaleReference
+        self.inspections = inspections
         self.choices = DisplayMode.choices(modes, near: current)
     }
 
@@ -74,6 +77,7 @@ enum DisplayCatalog {
     struct Query {
         let includeModes: Bool
         let mainOnly: Bool
+        var inspectModes = false
     }
 
     @MainActor static func screens(_ query: Query) -> [DisplayInfo] {
@@ -84,14 +88,23 @@ enum DisplayCatalog {
                   let uuid = identity(id), let native = CGDisplayCopyDisplayMode(id) else { return nil }
             let current = DisplayMode(native)
             var reference = ScaleReference()
+            // MARK: - 只查位深时无需枚举。组合查询复用已读取的模式，重复档位合并冲突报告。
+            var reports = [DisplayMode: ModeInspection]()
+            if query.inspectModes { reports[current] = ModeInspection(native) }
             let modes = query.includeModes ? orderedModes(available(id).map { source in
                 let mode = DisplayMode(source)
                 reference.record(mode, flags: source.ioFlags)
+                if query.inspectModes {
+                    let report = ModeInspection(source)
+                    if reports[mode] == nil { reports[mode] = report }
+                    else { reports[mode]?.merge(report) }
+                }
                 return mode
             }, current: current) : [current]
             return DisplayInfo(id: id, uuid: uuid, name: screen.localizedName,
                                builtIn: CGDisplayIsBuiltin(id) != 0, primary: id == primary,
-                               current: current, modes: modes, scaleReference: query.includeModes ? reference : nil)
+                               current: current, modes: modes, scaleReference: query.includeModes ? reference : nil,
+                               inspections: query.inspectModes ? reports : nil)
         }
     }
 }

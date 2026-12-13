@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 通过 AdvancedDisplayAPI 读取设备类别和系统 EDID。用 EDIDRecord 校验产品名。只有内屏缺少 EDID 时查询系统产品名。
- * [OUTPUT]: DisplayRequest 取条件交集。按编号读写时加载完整模式列表。仅主屏只读请求可略过副屏模式。JSON 输出沿用已验证的属性名和顺序。产品名筛选只用于查询。写入仍要求唯一桌面。HDR 与旋转须读回确认。输入源切换把 UUID 交给硬件队列。
+ * [OUTPUT]: DisplayRequest 取条件交集。单查渲染位深只读当前模式。按编号读写时加载完整模式列表。仅主屏只读请求可略过副屏模式。JSON 输出沿用已验证的属性名和顺序。产品名筛选只用于查询。写入仍要求唯一桌面。HDR 与旋转须读回确认。输入源切换把 UUID 交给硬件队列。
  * [POS]: 按需采集镜像、坐标与识别数据。前后核对设备身份，防止复用编号时选错屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -305,7 +305,8 @@ struct DisplayRequest: Equatable {
         } else {
             includeModes = properties.contains(.modes) || properties.contains(.rates) || properties.contains(.modeNumber)
         }
-        return .init(includeModes: includeModes, mainOnly: write == nil && target == .main)
+        return .init(includeModes: includeModes, mainOnly: write == nil && target == .main,
+                     inspectModes: properties.contains(.colorDepth))
     }
 
     @MainActor

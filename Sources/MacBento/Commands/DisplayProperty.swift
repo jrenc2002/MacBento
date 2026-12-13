@@ -1,5 +1,5 @@
 /**
- * [INPUT]: CommandDisplay 校验产品名、镜像和坐标。DisplayMode 提供模式，NSScreen 提供动态余量。
+ * [INPUT]: CommandDisplay 校验产品名、镜像和坐标。DisplayMode 提供模式，ModeInspection 提供已核对的渲染位深，NSScreen 提供动态余量。
  * [OUTPUT]: 区分系统名称和产品名。主屏直读和完整桌面共用模式列表、编号与刷新率输出。按全局逻辑坐标输出位置。镜像表示加入镜像组。
  * [POS]: 主屏直读和桌面枚举共用 ModeMetric。缺失的坐标或镜像标志不能替换为原点或关闭。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -12,7 +12,7 @@ enum DisplayProperty: Equatable {
     case name, productName, displayID, uuid, vendor, model, serial, identifiers, modes, modeNumber, rates
     case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
     case level(DDCFeature), mute, input, apple(AppleMetric)
-    case colorProfileURL, preset, presetList
+    case colorDepth, colorProfileURL, preset, presetList
 
     // MARK: - 这些属性只需要一份当前模式，不依赖设备身份或可选模式列表。
     enum ModeMetric: String {
@@ -93,6 +93,7 @@ enum DisplayProperty: Equatable {
         case "hdr": self = .hdr
         case "edrheadroom": self = .edrHeadroom
         case "potentialedrheadroom": self = .potentialEDRHeadroom
+        case "colordepth": self = .colorDepth
         case "colorprofileurl": self = .colorProfileURL
         case "xdrpreset": self = .preset
         case "xdrpresetlist": self = .presetList
@@ -216,6 +217,9 @@ enum DisplayProperty: Equatable {
         switch self {
         case .mode(let metric): return metric.value(screen.current)
         case .main: return screen.primary ? "on" : "off"
+        case .colorDepth:
+            guard let depth = screen.inspections?[screen.current]?.depth else { throw HardwareError.unsupported }
+            return String(depth)
         case .colorProfileURL:
             guard let url = DisplayProfile.currentURL(id) else { throw HardwareError.unsupported }
             return url.absoluteString

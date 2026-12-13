@@ -1,10 +1,11 @@
 /**
  * [INPUT]: 注入模拟桌面、合盖读数、设备写入和重新枚举。
- * [OUTPUT]: 验证按列表编号读写、编号漂移保护、只读主屏的快照范围、JSON 格式、重复键拒绝、逐项结果和组合写入的设备锁定。
+ * [OUTPUT]: 验证只读渲染位深、按列表编号读写、编号漂移保护、只读主屏的快照范围、JSON 格式、重复键拒绝、逐项结果和组合写入的设备锁定。
  * [POS]: Commands 离线回归。只用内存中的屏幕与读写记录，不触碰真实设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
+import IOKit.graphics
 @testable import MacBento
 
 final class JSONCommandTests: XCTestCase {
@@ -20,6 +21,36 @@ final class JSONCommandTests: XCTestCase {
         let decoded = try XCTUnwrap(try JSONSerialization.jsonObject(with: response.data) as? [String: Any])
         XCTAssertEqual(decoded["schemaVersion"] as? Int, 1)
         return try XCTUnwrap(decoded["results"] as? [[String: Any]])
+    }
+
+    @MainActor func testDepthIsReadOnlyAndUsesNumericJSON() async throws {
+        let args = ["get", "-displayWithMainStatus", "-colorDepth"]
+        let request = try XCTUnwrap(DisplayRequest(args))
+        XCTAssertFalse(request.catalogQuery.includeModes)
+        XCTAssertNil(DisplayRequest(["set", "-displayWithMainStatus", "-colorDepth=8"]))
+        XCTAssertTrue(request.catalogQuery.inspectModes)
+        let active = screen().current
+        let ten = ModeInspection(flags: UInt32(kDisplayModeDefaultFlag), encoding: kIO30BitDirectPixels)
+        let snapshot = DisplayInfo(id: 1, uuid: "one", name: "测试", builtIn: true, primary: true,
+                                   current: active, modes: [active], inspections: [active: ten])
+        let text = try await request.read(desktops: [snapshot], panel: nil)
+        XCTAssertEqual(text, "10")
+        let reply = await JSONCommand.respond(args + ["-json"], screens: { _ in [snapshot] })
+        XCTAssertTrue(reply.success)
+        XCTAssertEqual(try results(reply).first?["value"] as? Int, 10)
+        let listing = try XCTUnwrap(DisplayRequest(["get", "-displayModeList"]))
+        XCTAssertFalse(listing.catalogQuery.inspectModes)
+        let detail = await JSONCommand.respond(["get", "-displayModeList", "-json"], screens: { query in
+            XCTAssertTrue(query.inspectModes)
+            return [snapshot]
+        })
+        let rows = try XCTUnwrap(try results(detail).first?["value"] as? [[String: Any]])
+        XCTAssertEqual(rows.first?["colorDepth"] as? Int, 10)
+        XCTAssertEqual(rows.first?["default"] as? Bool, true)
+        XCTAssertEqual(rows.first?["native"] as? Bool, false)
+        let missing = await JSONCommand.respond(args + ["-json"], screens: { _ in [self.screen()] })
+        XCTAssertFalse(missing.success)
+        XCTAssertNil(try results(missing).first?["value"])
     }
 
     @MainActor func testModeNumberUsesListIndicesAndNumericJSON() async throws {
@@ -129,6 +160,7 @@ final class JSONCommandTests: XCTestCase {
         let items = try results(a)
         let modes = try XCTUnwrap(items.first?["value"] as? [[String: Any]])
         XCTAssertEqual(modes[0]["current"] as? Bool, true)
+        XCTAssertNil(modes[0]["colorDepth"])
         XCTAssertEqual(modes[0]["width"] as? Int, 1280)
         XCTAssertEqual(modes[0]["hiDPI"] as? Bool, true)
     }

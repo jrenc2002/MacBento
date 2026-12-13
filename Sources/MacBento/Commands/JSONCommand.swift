@@ -1,5 +1,5 @@
 /**
- * [INPUT]: JSONInput 给出有序命令参数。DisplayRequest 提供快照范围。LidCommand 和 SystemColorCommand 校验各自的操作。
+ * [INPUT]: JSONInput 给出有序命令参数。DisplayRequest 提供快照范围。仅结构化模式列表追加逐档报告。LidCommand 和 SystemColorCommand 校验各自的操作。
  * [OUTPUT]: JSONCommand 返回可写入标准输出的 JSONReply。模式编号以整数回显。逐项保留错误，组合命令只写入一次。
  * [POS]: CLI 的结构化入口。显示器硬件仍由 DisplayWrite 访问。组合请求重新枚举原屏，不重新解释主屏或鼠标位置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -41,7 +41,8 @@ enum JSONCommand {
                 let names = input.names
                 keys = fields.map { key, _ in names.first { $0.lowercased() == key } ?? key }
                 let load = screens ?? { DisplayCatalog.screens($0) }
-                let query = request.catalogQuery
+                var query = request.catalogQuery
+                if request.properties.contains(.modes) { query.inspectModes = true }
                 let desktops = load(query)
                 if let change = request.write {
                     let matches = try request.target.select(desktops, requireUnique: true)
