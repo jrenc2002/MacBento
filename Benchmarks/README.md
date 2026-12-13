@@ -73,6 +73,31 @@ MACBENTO_APP=dist/0.19.0/MacBento.app MACBENTO_BASELINE=dist/0.18.0/MacBento.app
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
 
+## 图片取色测量 / Image palette benchmark
+
+0.20.0 · Apple M4 · macOS 27.0
+
+用 `Packaging/Arrangement.png` 的独立副本测试读取、解码和提取五种主色。每次启动独立进程，分别处理 1 张或连续 20 张。每张都核对预览尺寸为 1316 × 1436、中心像素可读、主色一致。每组测三次。表中为中位数。
+
+The probe reads independent copies of `Packaging/Arrangement.png`, decodes each preview and extracts five dominant colors. Each fresh process samples one file or twenty in sequence. It verifies the 1316 × 1436 preview, center pixel and matching colors. Cells show medians of three runs.
+
+| 张数 / Files | 开始前 / Before MiB | 进程峰值 / Peak MiB | 结束后 / After MiB | 耗时 / Total ms |
+|---:|---:|---:|---:|---:|
+| 1 | 2.094 | 25.938 | 11.594 | 33.31 |
+| 20 | 2.250 | 34.454 | 12.720 | 396.13 |
+
+耗时从读取图片算起，包含校验。记账内存峰值含进程启动和准备文件。结束后等 500 毫秒再读内存。两组都高于初始值。测试不含界面，也未测长期空闲。
+
+Timing starts with image loading and includes validation. Peak physical footprint includes process startup and file preparation. Final readings taken after 500 ms remained above baseline in both groups. This excludes the UI and long-term idle behavior.
+
+```sh
+tmp=$(mktemp -d)
+a=Sources/MacBento
+swiftc -O -parse-as-library "$a/Capture/PinnedImage.swift" "$a/Images/ImageExport.swift" "$a/Images/ImageExportBatch.swift" \
+  "$a/Pixel/PixelColor.swift" "$a/Pixel/ImagePalette.swift" Benchmarks/images.swift -o "$tmp/images"
+for n in 1 20 20 1 1 20; do "$tmp/images" "$n" --palette || break; done
+```
+
 ## MacBento 0.19.0 色彩预设、整屏目标、音量键与电池页 / Color presets, display capture, volume keys and battery panel
 
 2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.19.0 (`8bebe8b`) · MacBento 0.18.0 (`0b21a80`) · BetterDisplay 5.3.3
@@ -269,7 +294,8 @@ Lifetime peak footprint includes process startup, file preparation and the syste
 ```sh
 tmp=$(mktemp -d)
 a=Sources/MacBento
-swiftc -O -parse-as-library "$a/Capture/PinnedImage.swift" "$a/Images/ImageExport.swift" "$a/Images/ImageExportBatch.swift" Benchmarks/images.swift -o "$tmp/images"
+swiftc -O -parse-as-library "$a/Capture/PinnedImage.swift" "$a/Images/ImageExport.swift" "$a/Images/ImageExportBatch.swift" \
+  "$a/Pixel/PixelColor.swift" "$a/Pixel/ImagePalette.swift" Benchmarks/images.swift -o "$tmp/images"
 for n in 1 20 20 1 1 20; do "$tmp/images" "$n" || break; done
 ```
 
