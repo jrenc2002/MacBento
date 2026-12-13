@@ -33,6 +33,7 @@
 - ScreenTextTests.swift 用合成桌面和内存二维码验证坐标、采集上限、取消、互斥、权限和换屏拦截。
 - TextScanTests.swift 使用内存合成图验证方向、下采样、中英文识别、无效输入及取消。
 - RecordingOptionTests.swift 用模拟权限与输入核对单次录音、点击标记、取消、默认输入切换和音轨告警。
+- AnnotationTests.swift 用合成图片核对方向、实心遮盖、标注坐标、撤销重做、文件变更和另存保护。
 - PinnedCaptureTests.swift 用合成图片和离屏窗口核对文件身份、方向、尺寸上限、复制预览、关闭释放与取消。
 - SystemRecordingTests.swift 用模拟双屏和乱序回调核对系统声音、麦克风隔离、选区、倒计时、超时及封装顺序。
 - CaptureDisplayTests.swift 验证主副屏选取、负坐标、镜像、倒计时中断、非整屏隔离及菜单默认值。

@@ -350,6 +350,12 @@ System-audio recordings use MOV at up to 30 fps. Larger frames are scaled down t
 
 Show Mouse Clicks persists across recordings. Video is silent by default. To include the default input once, check 仅本次录入麦克风 in the recording panel and start there. macOS requests permission if needed. Leaving, starting or cancelling clears the choice. Menu commands and keyboard shortcuts remain silent. The system toolbar has independent settings. MacBento checks for an audio track and keeps the file with a warning if the track is missing or unreadable. A track alone cannot confirm audible speech.
 
+**截图标注 / Screenshot markup**
+
+在“截屏与录屏”标注最近截图，或选择本机单张 PNG、JPEG、TIFF、HEIC。拖动添加箭头、方框或实心遮盖，可改色、撤销和重做。文件上限为 64 MiB 和 3600 万像素。预览最多 200 万像素。复制或另存时按原尺寸合成为 8 位 sRGB PNG，不覆盖原图。关闭即清空笔画。
+
+In Capture, annotate the last screenshot or select a local single-frame PNG, JPEG, TIFF or HEIC up to 64 MiB and 36 megapixels. Drag to draw arrows, rectangles or opaque covers. Choose a color, undo or redo. Previews use up to 2 megapixels. Copy or save a new full-size 8-bit sRGB PNG. The original stays intact. Closing the editor discards the marks.
+
 **单屏色彩预设 / Per-display color presets**
 
 在显示器的“色彩”页输入名称，点“保存当前参数”。每屏最多 32 条。保存软件调光、色温、对比度、三色增益和整体及分通道曲线。可以改名。同名替换和删除需要确认。启动时不自动套用。

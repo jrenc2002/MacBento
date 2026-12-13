@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 仅成功的文件截图替换最近记录。面板与菜单接收置顶或关闭请求。PinDecoder 串行读取指定文件。
- * [OUTPUT]: PinnedCaptures 按需创建至多三个原生浮窗。各窗口单独缩放、调透明度和复制预览。
+ * [OUTPUT]: PinnedCaptures 让标注和置顶共用最近截图的只读身份。最多三个浮窗可单独缩放、调透明度和复制预览。
  * [POS]: 截屏与录屏共用的图片置顶入口。关闭时释放视图，全部关闭后丢弃迟到的解码结果。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,7 +12,7 @@ final class PinnedCaptures: NSObject, ObservableObject, NSWindowDelegate {
     static let shared = PinnedCaptures()
     static let capacity = 3
     @Published private var windows: [NSPanel] = []
-    @Published private var recent: PinnedImage?
+    @Published private(set) var recent: PinnedImage?
     @Published private var picker: NSOpenPanel?
     @Published private var task: Task<Void, Never>?
     private let decoder = PinDecoder()

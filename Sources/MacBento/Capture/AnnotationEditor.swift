@@ -1,0 +1,208 @@
+/**
+ * [INPUT]: 点击才接收 PinnedCaptures 的最近截图或用户选择的本地文件。AnnotationFile 在后台预览、合成和另存。
+ * [OUTPUT]: AnnotationControls 打开单图编辑器。AnnotationWorkspace 在图片范围内拖动标记，按原图坐标预览和撤销。
+ * [POS]: 编辑器独占预览、历史和导出任务。关闭取消待交付的复制。仅点击复制时写入系统剪贴板。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct AnnotationControls: View {
+    let recent: PinnedImage?
+    @ObservedObject var capture: CaptureController
+    @State private var file: AnnotationFile?
+    @State private var invalid = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Label("截图标注", systemImage: "pencil.tip.crop.circle")
+                Spacer()
+                Button("标注最近截图") {
+                    if let recent { file = AnnotationFile(recent) }
+                }.disabled(recent == nil)
+                Button("选择图片…") { choose() }
+            }
+            .disabled(capture.action != nil)
+            Text("添加箭头、方框或实心遮盖。按原尺寸复制或另存 PNG，原图保持不变。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .sheet(item: $file) { AnnotationEditor(file: $0) }
+        .alert(PinError.file.rawValue, isPresented: $invalid) { Button("好") {} }
+    }
+
+    private func choose() {
+        let picker = NSOpenPanel()
+        picker.title = "选择要标注的图片"
+        picker.prompt = "标注"
+        picker.allowedContentTypes = PinnedImage.formats
+        picker.resolvesAliases = false
+        guard picker.runModal() == .OK, let url = picker.url, capture.action == nil else { return }
+        guard let source = PinnedImage(screenshot: url) else { invalid = true; return }
+        file = AnnotationFile(source)
+    }
+}
+
+private struct AnnotationEditor: View {
+    let file: AnnotationFile
+    @Environment(\.dismiss) private var dismiss
+    @State private var preview: PinnedImage.Preview?
+    @State private var history = AnnotationHistory()
+    @State private var task: Task<Void, Never>?
+    @State private var notice: String?
+    @State private var issue: String?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Label("截图标注", systemImage: "pencil.tip.crop.circle").font(.headline)
+                if let size = preview?.pixels {
+                    Text("\(String(Int(size.width))) × \(String(Int(size.height)))")
+                        .monospacedDigit().foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            if let preview {
+                AnnotationWorkspace(preview: preview, history: $history)
+                    .disabled(task != nil)
+            } else {
+                Spacer()
+                if issue == nil { ProgressView("读取图片…") }
+                Spacer()
+            }
+            HStack(spacing: 10) {
+                if task != nil {
+                    ProgressView().controlSize(.small)
+                    Text("正在合成…")
+                } else if let issue {
+                    Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                } else {
+                    Text(notice ?? "在图中拖动以添加标注。关闭会清空编辑记录。")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                HStack {
+                    Button("复制图片") { export(to: nil) }.keyboardShortcut("c")
+                    Button("另存 PNG…") { save() }.buttonStyle(.borderedProminent).keyboardShortcut("s")
+                }
+                .disabled(history.marks.isEmpty || task != nil)
+            }
+        }
+        .padding(18)
+        .frame(width: 720, height: 528)
+        .task {
+            do {
+                let value = try await file.preview()
+                try Task.checkCancellation()
+                preview = value
+            } catch {
+                if !Task.isCancelled { issue = error.localizedDescription }
+            }
+        }
+        .onChange(of: history.marks.count) {
+            notice = nil
+            issue = nil
+        }
+        .onDisappear {
+            task?.cancel()
+            task = nil
+            preview = nil
+            history = AnnotationHistory()
+        }
+    }
+
+    private func save() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = "标注截图.png"
+        panel.message = "请使用新文件名。已有图片不会被覆盖。"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        export(to: url)
+    }
+
+    private func export(to url: URL?) {
+        guard task == nil, !history.marks.isEmpty else { return }
+        issue = nil
+        task = Task { [marks = history.marks] in
+            defer { task = nil }
+            do {
+                if let url {
+                    try await file.save(marks, to: url)
+                    try Task.checkCancellation()
+                    notice = "已另存为 \(url.lastPathComponent)。"
+                } else {
+                    let png = try await file.png(marks)
+                    try Task.checkCancellation()
+                    let board = NSPasteboard.general
+                    board.clearContents()
+                    if board.setData(png, forType: .png) { notice = "已复制标注图片。" }
+                    else { issue = "无法复制图片。" }
+                }
+            } catch {
+                if !Task.isCancelled { issue = error.localizedDescription }
+            }
+        }
+    }
+}
+
+struct AnnotationWorkspace: View {
+    let preview: PinnedImage.Preview
+    @Binding var history: AnnotationHistory
+    @State private var tool = AnnotationMark.Tool.arrow
+    @State private var color = Color(.sRGB, red: 1, green: 0.22, blue: 0.16)
+    @GestureState private var dragging: AnnotationMark?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 14) {
+                Picker("标注工具", selection: $tool) {
+                    ForEach(AnnotationMark.Tool.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .labelsHidden().pickerStyle(.segmented).frame(width: 240)
+                ColorPicker("颜色", selection: $color, supportsOpacity: false)
+                Spacer()
+                Button("撤销", systemImage: "arrow.uturn.backward") { history.undo() }
+                    .keyboardShortcut("z").disabled(history.marks.isEmpty)
+                Button("重做", systemImage: "arrow.uturn.forward") { history.redo() }
+                    .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!history.canRedo)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .toolSurface(radius: 15)
+
+            // 手势只挂在按比例缩放后的图片上，排除居中留白。预览和导出共用左上角原点。
+            Image(decorative: preview.image, scale: 1)
+                .resizable().aspectRatio(preview.pixels, contentMode: .fit)
+                .overlay {
+                    GeometryReader { proxy in
+                        Canvas { graphics, size in
+                            graphics.withCGContext { context in
+                                context.scaleBy(x: size.width / preview.pixels.width,
+                                                y: size.height / preview.pixels.height)
+                                for mark in history.marks { mark.draw(in: context) }
+                                dragging?.draw(in: context)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 1)
+                            .updating($dragging) { value, state, _ in state = mark(value, in: proxy.size) }
+                            .onEnded { value in
+                                if let stroke = mark(value, in: proxy.size) { history.append(stroke) }
+                            })
+                    }
+                }
+                .clipped()
+                .accessibilityLabel("标注预览，已添加 \(history.marks.count) 个标注")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.quaternary.opacity(0.35))
+        }
+    }
+
+    private func mark(_ drag: DragGesture.Value, in size: CGSize) -> AnnotationMark? {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB),
+              let ink = PixelColor(sRGBRed: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent)
+        else { return nil }
+        return AnnotationMark(tool, color: ink, start: drag.startLocation, end: drag.location,
+                              canvas: size, pixels: preview.pixels)
+    }
+}

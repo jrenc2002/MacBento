@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 用户选择的单帧图片字节、最长边和压缩质量。Image I/O 提供方向和目标编码器。
- * [OUTPUT]: ImageExport 校验源图，按需缩小后向指定的数据接收器写入一张八位 sRGB 图片。
+ * [INPUT]: 用户选择的单帧图片字节、最长边和压缩质量。Image I/O 提供方向和目标编码器。截图标注可传入绘图操作。
+ * [OUTPUT]: ImageExport 校验源图，按需缩小，在同一张八位 sRGB 位图上叠加标注或直接交付转换结果。
  * [POS]: Images 的像素转换边界。独立位图只保留像素，文件访问与取消后的清理由 ImageExportBatch 负责。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -49,7 +49,7 @@ struct ImageExport: Sendable {
         return min(limit, side)
     }
 
-    func raster(_ bytes: Data) throws -> CGImage {
+    func raster(_ bytes: Data, overlay: ((CGContext) throws -> Void)? = nil) throws -> CGImage {
         try Task.checkCancellation()
         guard bytes.count <= PinnedImage.maxBytes else { throw PinError.size }
         guard let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
@@ -87,6 +87,7 @@ struct ImageExport: Sendable {
             context.fill(bounds)
         }
         context.draw(image, in: bounds)
+        try overlay?(context)
         guard let result = context.makeImage() else { throw ImageExportError.encode }
         return result
     }

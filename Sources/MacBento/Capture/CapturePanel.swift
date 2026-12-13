@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CaptureController 提供任务和目的地。CaptureDisplay 枚举桌面。PinnedCaptures 提供最近截图与浮窗数量。
- * [OUTPUT]: CapturePanel 通过 CaptureDisplayPicker 为截屏和录屏共选整屏目标。RecordingAudioOptions 分开选择本次系统声音与麦克风，离页取消待确认的授权。
+ * [OUTPUT]: CapturePanel 将最近截图交给标注和置顶。CaptureDisplayPicker 共选整屏目标。RecordingAudioOptions 分开选择本次系统声音与麦克风，离页取消待确认的授权。
  * [POS]: 打开页面或勾选选项均不请求权限。菜单、快捷键和系统工具栏独立于本页的单次录音选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -59,6 +59,7 @@ struct CapturePanel: View {
                     }
                     .groupToolGlass()
                     photoSettings.disabled(capture.action != nil)
+                    AnnotationControls(recent: pins.recent, capture: capture)
                     pinControls
                 }
                 Divider()

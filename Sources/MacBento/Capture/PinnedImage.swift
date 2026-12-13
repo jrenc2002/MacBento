@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收用户选择的本地图片，或 CaptureController 核验过的最近截图。Image I/O 提供真实格式、方向和尺寸。
- * [OUTPUT]: PinnedImage 为置顶和批量导出核实并读取原图。置顶只解码首帧。复制时从预览像素生成 PNG，不携带原文件的路径与附加信息。
+ * [OUTPUT]: PinnedImage 核实并读取原图。置顶只解码首帧。截图标注要求单帧并使用方向修正后的原始尺寸。PNG 复制不带路径。
  * [POS]: 置顶与图片转换共用的文件边界。登记时只记文件身份。打开后先查文件大小，再串行解码。浮窗只持有小图。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -93,7 +93,16 @@ struct PinnedImage: Sendable {
         return min(maxEdge, Int(Double(max(width, height)) * scale))
     }
 
+    struct Preview: Sendable {
+        let image: CGImage
+        let pixels: CGSize
+    }
+
     static func preview(_ data: Data) throws -> CGImage {
+        try sizedPreview(data, singleFrame: false).image
+    }
+
+    static func sizedPreview(_ data: Data, singleFrame: Bool) throws -> Preview {
         guard data.count <= maxBytes else { throw PinError.size }
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options),
@@ -104,6 +113,7 @@ struct PinnedImage: Sendable {
               let width = info[kCGImagePropertyPixelWidth] as? Int,
               let height = info[kCGImagePropertyPixelHeight] as? Int else { throw PinError.format }
         let limit = try edge(width: width, height: height)
+        if singleFrame && CGImageSourceGetCount(source) != 1 { throw ImageExportError.frames }
         let thumbnail: [CFString: Any] = [
             kCGImageSourceThumbnailMaxPixelSize: limit,
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -124,7 +134,9 @@ struct PinnedImage: Sendable {
         }
         bitmap.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let result = bitmap.makeImage() else { throw PinError.format }
-        return result
+        let swapped = (5...8).contains(info[kCGImagePropertyOrientation] as? Int ?? 1)
+        let pixels = CGSize(width: swapped ? height : width, height: swapped ? width : height)
+        return Preview(image: result, pixels: pixels)
     }
 
     static func png(_ image: CGImage) -> Data? {
