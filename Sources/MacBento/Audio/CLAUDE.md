@@ -1,7 +1,7 @@
 # Audio/
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
-CoreAudioOutput.swift: 读取稳定的设备标识，排除内部回放设备。封装属性和通知，切换媒体默认设备。
+CoreAudioOutput.swift: 读取稳定的设备标识，排除内部回放设备。按需查询默认输出名称，前后复核设备编号。封装属性和通知，切换媒体默认设备。
 SoftwareAudioSession.swift: 按输出标识绑定私有音频流，排除本进程和带物理输入的设备。核对时钟、采样率和缓冲格式，异常时释放资源。
 SoftwareAudioRack.swift: 各输出独立报告监听需求。启动和睡眠暂停时保留监听，故障时只保留路由。启动中断则释放返回的会话。
 AudioProfile.swift: 按稳定标识保存用户参数。把音量曲线、双组均衡器和动态调节合成 AudioDSP 参数，排除样本和授权状态。

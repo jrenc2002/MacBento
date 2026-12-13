@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收亮度动作、当前桌面和按需读取的焦点窗口。Workspace 提供硬件读写操作。
- * [OUTPUT]: BrightnessTarget 区分通用与内屏按键。BacklightKeys 按设备合并不同步长的连按。
+ * [OUTPUT]: BrightnessTarget 区分通用与内屏按键，向音量键提供桌面定位。BacklightKeys 按设备合并不同步长的连按。
  * [POS]: 仅合并同一设备和同一量程的请求。组合亮度从已核实的双路读数起步，不推测手动位置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -27,6 +27,11 @@ enum BrightnessTarget: String, CaseIterable {
         case .backlightUp, .backlightDown, .brighter, .dimmer, .combinedUp, .combinedDown: break
         default: return []
         }
+        return displays(screens, pointer: pointer, focus: focus, bounds: bounds)
+    }
+
+    func displays(_ screens: [DisplayInfo], pointer: () -> CGDirectDisplayID?,
+                  focus: () -> CGRect?, bounds: (CGDirectDisplayID) -> CGRect) -> [DisplayInfo] {
         switch self {
         case .pointer:
             let id = pointer()

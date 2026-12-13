@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。顶排媒体键与自定义键共用调节路径，亮度键按偏好选屏。连续选档锁定起始屏，松键后核实桌面与缩放范围。
- * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发双窗分屏、工具入口与调节键。按音量键时读取当前输出。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。图片转换和纯文本动作只打开页面，不读取文件或剪贴板。
+ * [OUTPUT]: Workspace 按后台任务决定启动时机，向模式保护传递桌面变化，分发双窗分屏、工具入口与调节键。音量键按独立偏好选择当前输出或唯一外屏。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。图片转换和纯文本动作只打开页面，不读取文件或剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -40,6 +40,8 @@ final class Workspace: ObservableObject {
     let lidMode: LidModeController
     let backlightChanges = PassthroughSubject<CGDirectDisplayID, Never>()
     private let backlightKeys = BacklightKeys()
+    let monitorAudioChanges = PassthroughSubject<(DisplayInfo, DDCFeature, DDCReading), Never>()
+    private lazy var volumeKeys = VolumeKeys()
     private let scalePreview = ScaleKeyPreview()
     private var combinedWrites = [String: UUID]()
     private var started = false
@@ -152,7 +154,7 @@ final class Workspace: ObservableObject {
         return screen?.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID
     }
 
-    // MARK: - 只在按亮度键时读取焦点。分辨率、刷新率和 HiDPI 仍由鼠标位置决定。
+    // MARK: - 仅按亮度键或音量键且指定焦点时才读取窗口。分辨率、刷新率和 HiDPI 仍由鼠标位置决定。
     private func focusedFrame() -> CGRect? {
         guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
         if app.processIdentifier == getpid() {
@@ -160,6 +162,50 @@ final class Workspace: ObservableObject {
             return WindowTile.topDown(window.frame, primaryTop: top)
         }
         return WindowAccess.focusedFrame(pid: app.processIdentifier)
+    }
+
+    private func changeVolume(_ action: ShortcutAction) {
+        let target = VolumeTarget.load()
+        let feedback = ShortcutController.shared
+        if target == .output {
+            let audio = AudioController.shared
+            audio.prepareForShortcut()
+            if action == .mute { audio.toggleMute() }
+            else if let delta = action.delta(using: .load()) { audio.adjustVolume(by: delta) }
+            feedback.showFeedback(symbol: audio.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                                  title: audio.warning ?? audio.outputName, value: audio.volume)
+            return
+        }
+        guard let display = target.display(screens: screens, pointer: pointerScreen, focus: focusedFrame,
+                                           bounds: CGDisplayBounds, output: AudioOutput.defaultName) else {
+            feedback.showFeedback(symbol: "display", title: "找不到唯一的目标外屏", value: nil)
+            return
+        }
+        let command: MonitorAudio
+        if action == .mute { command = .toggleMute }
+        else if let delta = action.delta(using: .load()) { command = .volume([delta]) }
+        else { return }
+        Task {
+            do {
+                try await volumeKeys.submit(command, to: display) { next in
+                    guard target == VolumeTarget.load() else { throw CancellationError() }
+                    return try await DisplayHardware.adjustAudio(next, on: display)
+                } report: { feature, reading in
+                    monitorAudioChanges.send((display, feature, reading))
+                    let mute = feature == .mute
+                    let muted = mute && reading.current == 1
+                    let suffix = mute ? (muted ? " · 已静音" : " · 已取消静音") : ""
+                    feedback.showFeedback(symbol: muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                                          title: display.name + suffix, value: mute ? nil : reading.fraction,
+                                          displayID: display.id)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                feedback.showFeedback(symbol: "exclamationmark.triangle", title: error.localizedDescription,
+                                      value: nil, displayID: display.id)
+            }
+        }
     }
 
     private func changeBrightness(_ action: ShortcutAction) {
@@ -349,12 +395,7 @@ final class Workspace: ObservableObject {
             restore()
             shortcuts.showFeedback(symbol: "arrow.uturn.backward", title: "已还原临时调节", value: nil)
         case .volumeUp, .volumeDown, .mute:
-            let audio = AudioController.shared
-            audio.prepareForShortcut()
-            if action == .mute { audio.toggleMute() }
-            else if let delta = action.delta(using: .load()) { audio.adjustVolume(by: delta) }
-            shortcuts.showFeedback(symbol: audio.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                                   title: audio.warning ?? audio.outputName, value: audio.volume)
+            changeVolume(action)
         case .panelUp, .panelDown, .backlightUp, .backlightDown, .brighter, .dimmer, .combinedUp, .combinedDown:
             changeBrightness(action)
         case .largerText, .moreSpace, .previousFavorite, .nextFavorite, .toggleHiDPI,

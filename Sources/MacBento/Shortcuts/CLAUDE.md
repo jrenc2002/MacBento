@@ -2,6 +2,7 @@
 > L2 | 父级: [MacBento](../CLAUDE.md)
 
 - AdjustmentSteps.swift 按总格数换算标准与微调幅度。提供折叠编辑区，保留独立偏好和默认值。
+- VolumeKeys.swift 为声音快捷键独立选择默认输出、同名外屏、指针、焦点或主屏。外屏连按只合并相邻的音量步长，保留静音顺序。失败时停止本屏队列。
 - BacklightKeys.swift 对手动亮度键按指针、焦点、主屏或全部屏幕选屏。保留内建屏专用键。仅合并同屏、同量程的连续按键。组合亮度须先启用并核实当前位置。
 - ModeSlots.swift 逐屏保存五个模式编号。只允许分配星标模式，取消星标时清空对应位置。
 - ScaleKeyPreview.swift 锁定起始屏幕、单位和筛选后的档位。长按只步进提示，松键后合并选择。桌面变化、睡眠或用户切换时释放计时和订阅。
@@ -16,9 +17,9 @@
 - MediaKeySequence.swift 识别五个顶排媒体键。保存亮度通道和声音选择。同一次长按沿用首次动作，静音不连发。
 - MediaKeys.swift 授权后仅订阅系统定义事件。所选按键交给工作区，其余原样转发。中断和关闭时释放事件源并作废待执行动作。
 - MediaKeySection.swift 在快捷键页选择亮度通道和声音接管。显示授权、接收与中断状态。只有点按请求授权才出现系统授权提示。
-- ShortcutsPanel.swift 嵌入顶排按键、菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口。说明选档时机，选择亮度目标和步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
+- ShortcutsPanel.swift 嵌入顶排按键、菜单栏图标与布局。核对打包动作后提供苹果快捷指令入口。说明选档时机，分别选择声音和亮度目标，设置共用步长，标出全局按键冲突。通过 SMAppService 配置登录启动。
 
-[亮度快捷键目标](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/target-displays/)不影响显示模式键。默认沿用鼠标指针。
+[亮度和音量快捷键目标](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/target-displays/)不影响显示模式键。默认沿用鼠标指针。
 [自定义快捷键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/shortcuts/)的录入规则适用于键盘事件。同一组合只绑定一个动作。
 [顶排媒体键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/native-keyboard-control/)单独选择。使用[会话事件源](https://developer.apple.com/documentation/coregraphics/cgevent/tapcreate%28tap%3Aplace%3Aoptions%3Aeventsofinterest%3Acallback%3Auserinfo%3A%29)筛选系统控制键。
 

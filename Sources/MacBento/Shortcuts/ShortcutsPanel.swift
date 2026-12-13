@@ -1,5 +1,5 @@
 /**
- * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 提供选屏规则。MediaKeys 提供顶排按键状态。从应用资源核实系统动作清单。
+ * [INPUT]: ShortcutController 提供组合和错误。BrightnessTarget 和 VolumeTarget 独立提供选屏规则。MediaKeys 提供顶排按键状态。从应用资源核实系统动作清单。
  * [OUTPUT]: ShortcutsPanel 提供苹果快捷指令入口、菜单布局、全局按键、连续选档说明、调节步长与启动选项。
  * [POS]: Shortcuts 的设置页。仅在用户切换时写入系统登录项，返回应用时重新读取。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -13,6 +13,7 @@ struct ShortcutsPanel: View {
     @State private var loginStatus = SMAppService.mainApp.status
     @AppStorage("MenuBarOnly") private var menuOnly = false
     @AppStorage(BrightnessTarget.key) private var target = BrightnessTarget.pointer
+    @AppStorage(VolumeTarget.key) private var volumeTarget = VolumeTarget.output
     @State private var trusted = false
     @State private var loginError: String?
     @State private var search = ""
@@ -55,11 +56,12 @@ struct ShortcutsPanel: View {
             }
             MediaKeySection(keys: .shared)
             AdjustmentStepsSection()
-            Section("亮度快捷键") {
-                Picker("调节目标", selection: $target) {
+            Section("快捷键调节目标") {
+                Picker("亮度", selection: $target) {
                     ForEach(BrightnessTarget.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                if target == .focus {
+                VolumeTargetPicker(target: $volumeTarget)
+                if target == .focus || volumeTarget == .focus {
                     if !trusted {
                         HStack {
                             Text("读取其他应用的焦点窗口需要辅助功能权限。")
@@ -75,7 +77,9 @@ struct ShortcutsPanel: View {
                 Text("组合亮度键只调节已在概览中启用组合亮度的屏幕，不同步组员。")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            .onChange(of: target, initial: true) { if target == .focus { trusted = WindowAccess.trusted } }
+            .onChange(of: target == .focus || volumeTarget == .focus, initial: true) { _, needsAccess in
+                if needsAccess { trusted = WindowAccess.trusted }
+            }
             Section {
                 Text("内建屏专用快捷键不随目标切换。内建屏已断开时，只打开重连页。")
                     .font(.callout).foregroundStyle(.secondary)
@@ -127,7 +131,7 @@ struct ShortcutsPanel: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginStatus = SMAppService.mainApp.status
-            if target == .focus { trusted = WindowAccess.trusted }
+            if target == .focus || volumeTarget == .focus { trusted = WindowAccess.trusted }
             loginError = nil
         }
     }
@@ -172,5 +176,24 @@ struct ShortcutsPanel: View {
         Label(message, systemImage: "exclamationmark.triangle")
             .font(.callout)
             .foregroundStyle(.orange)
+    }
+}
+
+struct VolumeTargetPicker: View {
+    @Binding var target: VolumeTarget
+
+    var body: some View {
+        Picker("音量与静音", selection: $target) {
+            ForEach(VolumeTarget.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        if target != .output {
+            if target == .matching {
+                Text("按 macOS 显示的名称匹配。忽略大小写和首尾空格。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Text("仅调节支持 DDC/CI 的外屏扬声器。找不到唯一外屏时，不调节其他设备。")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

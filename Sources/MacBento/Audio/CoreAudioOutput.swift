@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 CoreAudio 读取设备属性和通知，依赖 AudioToolbox 提供主音量与平衡选择器
- * [OUTPUT]: 向 AudioController 提供输出列表、属性读写和可释放的监听
+ * [OUTPUT]: 向 AudioController 提供输出列表、属性读写和可释放的监听，向外屏音量键按需提供默认输出名称
  * [POS]: 设备属性读取边界。复用音效会话的 UID 查询，排除内部回放路径。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,6 +13,21 @@ struct AudioOutput: Identifiable, Equatable {
     let uid: String?
     let name: String
     let selectable: Bool
+
+    static func defaultName() -> String? {
+        let device = AudioProperty.system(kAudioHardwarePropertyDefaultOutputDevice)
+        guard let id = device.word, id != kAudioObjectUnknown, let name = name(of: id),
+              device.word == id else { return nil }
+        return name
+    }
+
+    private static func name(of id: AudioDeviceID) -> String? {
+        var property = AudioProperty(id, kAudioObjectPropertyName, scope: kAudioObjectPropertyScopeGlobal).address
+        var name: Unmanaged<CFString>?
+        var bytes = UInt32(MemoryLayout.size(ofValue: name))
+        let result = AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, &name)
+        return result == noErr ? name?.takeRetainedValue() as String? : nil
+    }
 
     static func discover(current: AudioDeviceID) -> [Self] {
         let devices = AudioProperty.system(kAudioHardwarePropertyDevices)
@@ -31,11 +46,7 @@ struct AudioOutput: Identifiable, Equatable {
             guard id != kAudioObjectUnknown, eligible || id == current else { return nil }
             let uid = SoftwareAudioSession.uid(of: id)
             guard uid?.hasPrefix(SoftwareAudioSession.aggregateUIDPrefix) != true else { return nil }
-            var property = AudioProperty(id, kAudioObjectPropertyName, scope: kAudioObjectPropertyScopeGlobal).address
-            var name: Unmanaged<CFString>?
-            var bytes = UInt32(MemoryLayout.size(ofValue: name))
-            let result = AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, &name)
-            let title = result == noErr ? name?.takeRetainedValue() as String? : nil
+            let title = name(of: id)
             return Self(id: id, uid: uid, name: title ?? "输出设备 \(id)", selectable: eligible)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

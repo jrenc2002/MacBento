@@ -14,7 +14,7 @@ CECDevice.swift: Apple 芯片上按次读取唯一的 CEC 通道。每帧复核�
 InputPreset.swift: 以 UUID 隔离输入源存档。保留组内顺序，排除隐藏项。关闭自定后优先使用设备声明。保存和确认切换时复核旧配置，冲突时不写。
 InputPresetEditor.swift: 区分手动编号、设备声明与自定列表。仅编辑本屏草稿，保存不切换设备。切换前显示名称、编号及断开画面的提示。
 CECControls.swift: 点击后检测可用通道。展示 Mac 连接位置、按键与需确认的电视输入。桌面变化或离页时清空检测结果。
-HardwarePanel.swift: 外接屏的 CEC 检测与 DDC 读数分开。背光快捷键触发刷新。按设备能力展示自动亮度、环境光和尼特读数。亮度、音量和对比度可分组同步。读到当前输入源后才挂载列表与编辑器。
+HardwarePanel.swift: 外接屏的 CEC 检测与 DDC 读数分开。背光快捷键触发刷新。外屏音量键直接更新已读回的单项。按设备能力展示自动亮度、环境光和尼特读数。亮度、音量和对比度可分组同步。读到当前输入源后才挂载列表与编辑器。
 
 [自定输入源](https://betterdisplay.pro/guide/interface-reference/settings/displays/display/device-control/ddc/)按编号命名并分为四组。隐藏和分组只影响列表。写入沿用标准控制码 0x60。
 

@@ -76,6 +76,7 @@
 - FeedbackTests.swift 用合成桌面验证提示目标、离线回退、三种位置、极小屏幕和分段读数。
 - AdjustmentStepsTests.swift 限定总格数和两种步长。使用隔离偏好域检查默认值、越界值与单项恢复。
 - ShortcutRecordingTests.swift 按物理键码验证 F1 至 F20 可单按。区分清除、取消、导航、媒体键和菜单冲突。
+- VolumeKeyTests.swift 验证默认声音路径、外屏唯一性、惰性选屏、按键顺序、屏幕重连和失败清理。
 - MonitorAudioTests.swift 验证外屏音量限幅、量程、静音、换屏中止和读回不一致，全部使用内存通道。
 - ShortcutTests.swift 验证四种亮度目标、焦点读取时机、指针屏模式、显示器睡眠、内建屏优先、混合步长连按、组合亮度与旧按键存档。
 

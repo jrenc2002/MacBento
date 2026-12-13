@@ -346,6 +346,14 @@ Media keys use the same targets, steps and feedback as custom shortcuts. Hold Sh
 
 **亮度与音量快捷键 / Brightness and volume shortcuts**
 
+在“快捷键与启动 → 快捷键调节目标”中，音量和静音默认跟随当前声音输出。也可单独指定鼠标、焦点或主屏所在的外接显示器，或选择与声音输出同名的外屏。同名匹配使用 macOS 显示的名称，忽略大小写和首尾空格。自定快捷键和已接管的顶排按键共用此选择。
+
+外屏需要支持 DDC/CI 音量或静音。按键时只读写该项，连按时合并相邻步长。找不到唯一外屏或设备不支持时，不改其他设备。音量键不切换声音输出，不联动显示器组。硬件响应尚待外屏实测。
+
+In Shortcuts and Launch, volume and mute follow the current sound output by default. You can instead target the external display under the pointer, with the focused window, designated as main, or named after the current output. Name matching uses macOS labels, ignoring case and surrounding spaces. Custom shortcuts and enabled media keys share this setting.
+
+Monitor controls need DDC/CI volume or mute support. Each key reads and verifies its own control. Adjacent volume steps can share one write. An ambiguous or unsupported target leaves other devices alone. This neither switches sound output nor syncs display groups. Physical monitor testing is pending.
+
 录制时可单按 F1 至 F20，或配合 ⌃、⌥、⌘ 录入。按 Esc 取消，按删除键清除，按 Tab 离开。键盘顶排若默认控制媒体，请配合 Fn 发送功能键。同一组合只能绑定一个动作，不能占用系统保留组合。
 
 Record F1 through F20 alone or use Control, Option or Command with another key. Escape cancels, Delete or Forward Delete clears, and Tab leaves the recorder. Use Fn if the top row normally controls media. Each shortcut binds one action. Reserved system shortcuts remain unavailable.
@@ -358,7 +366,7 @@ In Shortcuts, expand Adjustment Steps. The default range has 64 steps, with 4 pe
 
 In Shortcuts, show feedback on the pointer, main or adjusted display. The adjusted-display option falls back to the pointer when no single display applies. Choose top center, top right or bottom center, a continuous or 16-segment bar and an optional percentage. Placement does not change the adjustment target.
 
-在“快捷键与启动”选择调节目标。默认跟随鼠标。焦点模式仅在多屏按键时查询窗口。读取其他应用窗口需要辅助功能权限。跨屏时选覆盖面积最大的屏幕。无法定位时不调节。选择所有屏幕时，按各自亮度调整一次。单屏硬件和软件亮度键沿用显示器组同步。组合亮度键不联动其他组员。分辨率、刷新率和 HiDPI 快捷键仍跟随鼠标。
+在“快捷键与启动”选择亮度目标。默认跟随鼠标。焦点模式仅在多屏按键时查询窗口。读取其他应用窗口需要辅助功能权限。跨屏时选覆盖面积最大的屏幕。无法定位时不调节。选择所有屏幕时，按各自亮度调整一次。单屏硬件和软件亮度键沿用显示器组同步。组合亮度键不联动其他组员。分辨率、刷新率和 HiDPI 快捷键仍跟随鼠标。
 
 Choose a brightness target in Shortcuts. The default follows the pointer. With multiple displays, focus mode queries the window only on a key press. Other apps’ windows require Accessibility access. The largest overlap wins. Missing focus leaves all displays unchanged. All-display mode adjusts each display once from its own level. Single-display hardware and software keys keep group synchronization. Combined brightness keys skip group synchronization. Resolution, refresh rate and HiDPI keys still follow the pointer.
 
@@ -395,12 +403,12 @@ The Sound panel, mixer sheet and menu volume controls share device listeners. Af
 **0.7.0 软件音效（实验功能）/ Software audio in 0.7.0 (experimental)**
 
 1. 在“声音”中选择某个输出旁的“调音”。可先编辑并保存参数。点击“启用音效”并确认后，应用才接入系统音频。需要 macOS 14.2 或更高版本及[系统音频录制权限](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps)。只支持可核验的独立输出设备，要求单条双声道 Float32 音频流，不接入麦克风。音频只经过本机内存。
-2. 选择硬件或软件音量。组合模式默认在低于 20% 时保留 5% 的硬件音量，用软件继续衰减。重叠区以切换点为中心。主音量和静音可以分别选择来源。菜单栏和快捷键跟随默认输出。已启动的音效始终绑定原设备。
+2. 选择硬件或软件音量。组合模式默认在低于 20% 时保留 5% 的硬件音量，用软件继续衰减。重叠区以切换点为中心。主音量和静音可以分别选择来源。菜单栏跟随默认输出。音量快捷键可单独指定外屏。已启动的音效始终绑定原设备。
 3. 调节低音和高音，或切换独立的十段均衡器。另可设置声道增益、宽度、反相、滤波、压缩器和噪声门。暂停调音仍保留音量、静音和最终限幅。电平表显示数字信号强度。
 4. **先调低硬件音量。** 停用、退出或音频路径中断后，软件衰减和静音会失效。每次启动应用后需要手动启用音效。设备切换格式后，先恢复兼容的立体声格式，再重新启动音效。
 
 1. In Audio, choose 调音 (Tune) beside an output. Edit and save settings before connecting. Only confirming Enable starts a session. Requires macOS 14.2 or later and [system audio recording permission](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps). The current implementation accepts a verified output-only device with one stereo Float32 stream. It excludes microphones and keeps samples in local memory.
-2. Select hardware or software volume. By default, combined mode holds hardware at 5% below the 20% crossover and attenuates in software. Overlap is centered on the crossover. Choose mute separately. The menu and shortcuts follow the default output. Active effects stay on the original device.
+2. Select hardware or software volume. By default, combined mode holds hardware at 5% below the 20% crossover and attenuates in software. Overlap is centered on the crossover. Choose mute separately. The menu follows the default output. Volume keys can target a monitor separately. Active effects stay on the original device.
 3. Use bass and treble or a separate ten-band EQ. Adjust channel gain, width, polarity, filters, compression and noise gating. Bypass retains volume, mute and final sample limiting. Meters show digital signal levels.
 4. **Lower hardware volume first.** Stopping, quitting or losing the audio path can remove software attenuation and mute. Enable effects manually after each launch. After a format change, restore a supported stereo format and restart the session.
 
