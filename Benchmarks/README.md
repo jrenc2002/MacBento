@@ -73,6 +73,32 @@ MACBENTO_APP=dist/0.20.0/MacBento.app MACBENTO_BASELINE=dist/0.19.0/MacBento.app
 
 Both executables receive `get -resolution` by default or `get -displayWithMainStatus -resolution` in explicit main-display mode. Keep the two workloads separate. Order alternates each round. Two warm-ups precede 20 timed runs per app. Each time includes process launch, output collection and exit. Both results must match the logical resolution. The script discards a run if the display count, primary display ID or primary resolution differs at the end.
 
+## 进程详情测量 / Process detail benchmark
+
+0.21.0 · Apple M4 · macOS 27.0
+
+每轮启动一个独立进程。给它和它启动的管道子进程各建一行。反复读取父进程，验证线程数、运行时长、父子编号和子进程名称。末次采样后反查子进程的父进程，再确认错误的启动时刻不能复用编号。管道关闭后回收子进程。
+
+Each run creates a fresh process with two rows representing itself and its pipe reader. Each parent sample verifies thread count, uptime, family IDs and child name. After the last measurement, the probe checks the reverse link and rejects a mismatched start timestamp. Closing the pipe releases the child.
+
+| 读取次数 / Reads | 1 · MiB | 2 · MiB | 3 · MiB |
+|---:|---:|---:|---:|
+| 0 | 2.079 | 2.079 | 2.079 |
+| 100 | 2.141 | 2.141 | 2.141 |
+| 1,000 | 2.141 | 2.141 | 2.141 |
+| 10,000 | 2.172 | 2.157 | 2.157 |
+
+三轮校验均通过。表中是基准进程的记账内存。每轮一万次读取后，增量中位数为 0.078 MiB。测试未加载界面或进程列表。无法据此判断整款应用长期运行的内存变化。
+
+All three runs passed. The table shows the probe’s physical footprint. The median increase after 10,000 detail reads was 0.078 MiB. This excludes the UI and list sampler. Long-term application memory usage remains unmeasured.
+
+```sh
+tmp=$(mktemp -d)
+a=Sources/MacBento/Activity
+swiftc -O -parse-as-library "$a/ProcessMeter.swift" "$a/ProcessDetail.swift" Benchmarks/detail.swift -o "$tmp/detail"
+for n in 1 2 3; do "$tmp/detail" || break; done
+```
+
 ## 图片取色测量 / Image palette benchmark
 
 0.20.0 · Apple M4 · macOS 27.0

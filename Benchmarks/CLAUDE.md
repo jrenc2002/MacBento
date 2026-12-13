@@ -4,6 +4,7 @@
 - compare.swift 按 MACBENTO_APP 路径选择主进程。同步采样 BetterDisplay 或 MACBENTO_BASELINE 指定的旧版进程，缺失值不计为零。
 - resolution.swift 对照 BetterDisplay 或 MACBENTO_BASELINE 指定的旧版。交替查询单屏或主屏。验证桌面与输出后计算耗时分布。
 - activity.swift 独立编入活动监控采样代码。默认模拟十轮页面显示与隐藏。可传入 1 至 600 轮长测。检查快照清空，仅报告进程数和自身记账内存。
+- detail.swift 只选本进程和一个管道子进程。一万次读取后反查亲属并拒绝错配的启动时刻。按四个时点报告记账内存。
 - images.swift 用仓库示例图测量单张与二十张导出的时间和进程记账内存。传入 --palette 则改测串行取色，核对预览、中心像素和主色。只写临时目录。
 - audio.c 离线合成立体声输入，校验逐块输出。只测 AudioDSP 的渲染耗时和预算占比。
 - README.md 规定同场景对比步骤、指标口径和结论边界，列出近期数据和独立采样方法。
