@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式和单位换算，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,7 +35,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.launcher, "快速启动", "找应用、计算与换算", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator 单位换算 英寸 厘米 像素等分 unit conversion"),
             ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
-                      "capture screenshot recording full display 指定屏幕 整屏目标 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
+                      "capture screenshot recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.imageExport, "图片转换", "批量压缩、缩小与转格式", "photo.stack", .purple,
                       "批量转换 图片压缩 照片 格式 缩放 尺寸 隐私 定位 EXIF PNG JPEG JPG HEIC TIFF resize convert image export"),
             ToolEntry(.textScan, "图片转文字", "框选或导入中英文图片", "text.viewfinder", .teal,
@@ -75,8 +75,8 @@ struct ToolGroup: Identifiable {
         let lid = "内建屏 合盖 铰链 屏盖 开盖 lid hinge"
         var displays = screens.map { screen in
             ToolEntry(.screen(screen.id), screen.name, screen.current.title + " · " + screen.current.rate,
-                      screen.symbol, .blue, "显示器 亮度 画面保护 模式保护 configuration protection 灵活缩放 色彩预设 调光 color presets 刷新率 分辨率 诊断 display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
-                      + (screen.builtIn ? lid + " XDR" : "外接屏 HDMI-CEC 电视遥控 电视电源 唤醒电视 电视待机 电源联动 tv power 输入源"))
+                      screen.symbol, .blue, "显示器 亮度 画面保护 模式保护 configuration protection 灵活缩放 放大率 已配置 档位 magnification 色彩预设 调光 color presets 刷新率 分辨率 诊断 display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
+                      + (screen.builtIn ? lid + " XDR" : "外接屏 传输色彩 信号格式 色彩格式 signal format RGB YCbCr HDMI-CEC 电视遥控 电视电源 唤醒电视 电视待机 电源联动 tv power 输入源"))
         }
         if let panel {
             displays.append(ToolEntry(.screen(panel.target.id), panel.target.name, panel.state.rawValue,

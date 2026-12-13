@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证画面保护、拖动分屏、单位换算、进程详情、选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证系统声音、传输色彩、放大率、画面保护、拖动分屏、单位换算、进程详情、选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -107,6 +107,9 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(found("CPU 进程"), [.activity])
         XCTAssertEqual(found("截屏"), [.capture])
         XCTAssertEqual(found("录屏"), [.capture])
+        for term in ["录屏 系统声音", "system audio recording", "录屏 麦克风", "microphone"] {
+            XCTAssertEqual(found(term), [.capture])
+        }
         XCTAssertEqual(found("图片 OCR"), [.textScan])
         XCTAssertEqual(found("屏幕识别"), [.textScan, .qrCode])
         XCTAssertEqual(found("框选 扫码"), [.qrCode])
@@ -162,6 +165,12 @@ final class MenuTests: XCTestCase {
                         primary: builtIn, current: mode, modes: [mode])
         }
         let groups = ToolGroup.catalog(screens: screens, panel: nil)
+        for term in ["传输色彩", "signal format", "YCbCr"] {
+            XCTAssertEqual(groups.compactMap { $0.matching(term) }.flatMap(\.entries).map(\.id), [.screen(2)])
+        }
+        for term in ["放大率", "已配置", "magnification"] {
+            XCTAssertEqual(groups.compactMap { $0.matching(term) }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
+        }
         XCTAssertEqual(groups.compactMap { $0.matching("色彩预设") }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
         XCTAssertEqual(groups.compactMap { $0.matching("画面保护") }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
         XCTAssertEqual(groups.compactMap { $0.matching("XDR") }.flatMap(\.entries).map(\.id), [.screen(1)])
