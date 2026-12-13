@@ -54,7 +54,7 @@
 - AdvancedProtectionTests.swift 验证画面保护独立启动、旧版记录兼容、按能力跳过、单项撤下及模式试用期间的改值。
 - ModeProtectionTests.swift 验证两项保护独立选择、精确像素与刷新率、按屏保存、过期确认、试用回退、设备变化和启动停用。
 - ConfiguredModeTests.swift 核对按放大率取整、横竖屏的已安装尺寸和密度。未命中不回退到全部档位。
-- ModeInspectionTests.swift 验证重复刷新率搜索、渲染位数与系统标志合并、同档冲突、跨组多选和设备身份变化。
+- ModeInspectionTests.swift 仅在指定参考位数时核对主屏。离线验证重复刷新率搜索、渲染位数与系统标志合并、同档冲突、跨组多选和设备身份变化。
 - DisplayModeTests.swift 验证生成的横竖屏模式可双向切换。区分摄像头区域，保留密度、搜索与收藏筛选。
 - MenuLayoutTests.swift 用隔离偏好和离屏窗口验证菜单折叠高度、恢复入口、图标、设备读取与关闭释放。
 - ImageExportTests.swift 离屏核对首次显示的格式按钮宽度。用临时文件与合成图验证方向、透明度、原始信息移除、编码器、缩放、重名保护和中途取消。

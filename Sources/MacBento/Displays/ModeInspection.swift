@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 模式浏览器打开时读取 CoreGraphics 可用模式、IOKit 标志与旧版渲染像素编码。
+ * [INPUT]: 按需读取 CoreGraphics 模式描述的每通道位数与 RGB 编码。IOKit 标志单独读取。
  * [OUTPUT]: ModeInspection 按完整模式合并同档报告。只保留一致的每通道位数和共有标志。
  * [POS]: 显示模式的只读补充信息。独立于外屏传输格式，不改变收藏、试用或恢复使用的身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -44,6 +44,33 @@ struct ModeInspection: Equatable {
         }
     }
 
+    // MARK: - 旧 pixelEncoding 会将十位 RGB 报成八位。仅接受同一模式描述中互相印证的两个字段。
+    init(_ source: CGDisplayMode) {
+        self.init(flags: source.ioFlags, report: String(describing: source))
+    }
+
+    init(flags: UInt32, report: String) {
+        let lines = report.split(separator: "\n")
+        func field(_ key: String) -> Substring? {
+            var value: Substring?
+            for line in lines {
+                let item = line.drop(while: { $0 == " " || $0 == "\t" })
+                guard item.hasPrefix(key) else { continue }
+                let suffix = item.dropFirst(key.count)
+                guard value == nil, suffix.hasPrefix(" = "), suffix.last == ";" else { return nil }
+                value = suffix.dropFirst(3).dropLast()
+            }
+            return value
+        }
+        guard let bits = field("BitsPerSample").flatMap({ Int($0) }),
+              let rgb = field("PixelEncoding"), rgb.first == "\"", rgb.last == "\"" else {
+            self.init(flags: flags, encoding: nil)
+            return
+        }
+        self.init(flags: flags, encoding: String(rgb.dropFirst().dropLast()))
+        if depth != bits { depth = nil }
+    }
+
     mutating func merge(_ other: Self) {
         if flags != other.flags || depth != other.depth || other.ambiguous { ambiguous = true }
         flags &= other.flags
@@ -53,7 +80,7 @@ struct ModeInspection: Equatable {
     static func read(_ screen: DisplayInfo) -> [DisplayMode: Self] {
         read(screen, identity: DisplayCatalog.identity) { id in
             DisplayCatalog.available(id).map { source in
-                (DisplayMode(source), Self(flags: source.ioFlags, encoding: source.pixelEncoding as String?))
+                (DisplayMode(source), Self(source))
             }
         }
     }

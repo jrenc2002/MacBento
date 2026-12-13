@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 模拟内外屏的可用模式、系统标志、渲染像素编码和重连时的设备身份。
+ * [INPUT]: 模拟内外屏档位、渲染编码与重连。设 MACBENTO_TEST_MAIN_BPC 时另读主屏当前模式。
  * [OUTPUT]: 验证同类多选、跨类交集、未知值、同尺寸冲突与刷新时的身份核对。
- * [POS]: 模式浏览器离线测试。只读模拟列表，不改显示器，也不访问剪贴板。
+ * [POS]: 模式浏览器单元测试和可选的主屏只读验证。不会切换模式。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import XCTest
@@ -17,6 +17,16 @@ final class ModeInspectionTests: XCTestCase {
         .init(width: width, height: height, pixelWidth: width * 2, pixelHeight: height * 2, milliHz: rate)
     }
 
+    @MainActor
+    func testCurrentMainModeMatchesIndependentlyVerifiedChannelDepth() throws {
+        let reference = ProcessInfo.processInfo.environment["MACBENTO_TEST_MAIN_BPC"]
+        try XCTSkipIf(reference == nil, "须先独立核实本机主屏的每通道渲染位数")
+        let bits = try XCTUnwrap(reference.flatMap(Int.init))
+        let panel = try XCTUnwrap(DisplayCatalog.screens().first(where: \.primary))
+        let current = try XCTUnwrap(ModeInspection.read(panel)[panel.current])
+        XCTAssertEqual(current.depth, bits)
+    }
+
     func testEncodingReportsPerChannelOnlyForKnownFormats() {
         for (encoding, bits) in [(IO16BitDirectPixels, 5), (IO32BitDirectPixels, 8),
                                  (kIO30BitDirectPixels, 10), (kIO64BitDirectPixels, 16),
@@ -25,6 +35,25 @@ final class ModeInspectionTests: XCTestCase {
         }
         for encoding in [nil, "", "unknown", IOYUV422Pixels, IO8BitIndexedPixels] {
             XCTAssertNil(ModeInspection(flags: safe, encoding: encoding).depth)
+        }
+    }
+
+    func testModeRecordRequiresMatchingDepthAndRGBInSameReport() {
+        let ten = "    BitsPerSample = 10;\n"
+        let rgb = "    PixelEncoding = \"\(kIO30BitDirectPixels)\";\n"
+        let eight = "\tBitsPerSample = 8;\n"
+        let byte = "PixelEncoding = \"\(IO32BitDirectPixels)\";\n"
+        for (report, bits) in [(ten + rgb, 10), (byte + eight, 8)] {
+            let item = ModeInspection(flags: native | safe, report: "Mode [{\n" + report + "}]")
+            XCTAssertEqual(item.depth, bits)
+            XCTAssertTrue(item.isNative)
+        }
+        for report in ["", ten, rgb, eight + rgb, ten + byte, ten + rgb + byte, ten + rgb + ten,
+                       "TotalBitsPerSample = 10;\n" + rgb, "BitsPerSample = 1.0;\n" + rgb,
+                       ten + "PixelEncoding = unknown;\n", ten + String(rgb.dropLast(2))] {
+            let item = ModeInspection(flags: standard, report: report)
+            XCTAssertNil(item.depth)
+            XCTAssertTrue(item.isDefault)
         }
     }
 
