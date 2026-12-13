@@ -55,7 +55,7 @@ final class ConfiguredModeTests: XCTestCase {
             XCTAssertEqual(filter.results(in: all, favorites: []), [a,b])
             filter.favoritesOnly = true
             XCTAssertEqual(filter.results(in: all, favorites: [a.id, low.id, extra.id]), [a])
-            filter.milliHz = 120000
+            filter.rates = [120000]
             XCTAssertTrue(filter.results(in: all, favorites: [a.id]).isEmpty)
         }
     }

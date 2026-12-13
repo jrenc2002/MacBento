@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 仅在显式启用时用 VirtualAutomation 驱动独立 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。JSONCommand 对照主屏与全部桌面读取结果，在已核验虚拟屏上设置并读回模式。
+ * [INPUT]: 仅在显式启用时用 VirtualAutomation 驱动独立 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。ModeInspection 读取虚拟屏标志。JSONCommand 对照主屏与全部桌面读取结果，在已核验虚拟屏上设置并读回模式。
  * [OUTPUT]: 核对快捷指令连接状态、屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、文本与 JSON 命令、快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。仅生成采集参数，不启动录制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -134,6 +134,21 @@ final class LiveVirtualTests: XCTestCase {
         var search = ModeFilter()
         search.query = "203% HiDPI"
         let results = search.results(in: desktop.modes, favorites: [], nativeWidth: basis.width)
+        let reports = ModeInspection.read(desktop)
+        XCTAssertTrue(Set(profile.modes.map { Int($0.width) }).isSubset(of: Set(reports.keys.map(\.width))))
+        var combined = search
+        combined.aspects = ["16:9", "16:10"]
+        combined.rates = [59_940, 60_000]
+        let depths = Set(reports.values.compactMap(\.depth))
+        combined.depths = depths
+        let checked = combined.results(in: desktop.modes, favorites: [], nativeWidth: basis.width,
+                                       inspections: reports)
+        let expectedReports = results.filter { mode in
+            combined.aspects.contains(ModeFilter.ratio(mode)) && combined.rates.contains(mode.milliHz)
+                && (depths.isEmpty || reports[mode]?.depth != nil)
+        }
+        XCTAssertEqual(checked, expectedReports)
+        print("Mode inspection verified", reports.count, "distinct modes", depths.sorted(), "bits per channel")
         let nearby = try XCTUnwrap(results.first { $0.width == 1261 && $0.height == 709 && $0.milliHz == 60000 })
         print("Fine steps", fine.sizes.count, "selected", nearby.id)
         let next = try XCTUnwrap(hidpi.first {

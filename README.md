@@ -600,9 +600,9 @@ At 12 matching sizes or more, both sliders show percentages and resolution. With
 
 Type `125% HiDPI` in Overview → Browse Modes to match magnification rounded to a whole percent. Use `125.0%` for one decimal place. This requires a verified native width. Enable 仅已配置 (Configured only) to intersect available modes with the installed MacBento scaling file. Toggle it off and on to reload. Drafts are excluded.
 
-- 在“概览”点“浏览模式”。输入桌面尺寸或渲染尺寸，按清晰度、宽高比、刷新率和收藏筛选。点星标直接收藏。点“试用 15 秒”才会切换。
+- 在“概览”点“浏览模式”。输入桌面尺寸或渲染尺寸。宽高比、刷新率和渲染位深可多选。每组命中任一值，组间取交集。点“全部”清除该组。详情显示当前或选中模式的系统标志。位深来自旧版渲染接口，读数缺失或冲突时显示横线。实际外屏信号另见“传输色彩”。点星标直接收藏。点“试用 15 秒”才会切换。
 - 在“快捷键与启动”设置上一个或下一个收藏、切换 HiDPI、提高或降低刷新率。按键作用于指针所在的屏幕。独立的睡眠快捷键作用于全部显示器。
-- In Overview, choose Browse Modes. Search by desktop or rendering size. Combine pixel density, aspect ratio, refresh rate and favorites. Star a mode without switching. Use the 15-second preview to try it.
+- In Overview, choose Browse Modes. Search by desktop or rendering size. Select multiple aspect ratios, refresh rates or rendering depths. Match any value in a group and all groups together. Choose 全部 (All) to clear a group. The summary shows system flags for the current or selected mode. A dash means the legacy rendering API returned missing or conflicting depths. See the link format panel for external signal data. Star a mode without switching. Use the 15-second preview to try it.
 - Bind previous and next favorite, HiDPI toggle and refresh rate controls in Shortcuts. They target the screen under the pointer. A separate shortcut requests sleep for all displays.
 
 **0.4.0 新增 / New in 0.4.0**

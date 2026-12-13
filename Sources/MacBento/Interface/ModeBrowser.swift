@@ -1,6 +1,6 @@
 /**
- * [INPUT]: Workspace 按屏幕身份提供完整模式和收藏。ScalingAudit 按需核对已安装尺寸。ModeTrial 负责试用及超时恢复。
- * [OUTPUT]: ModeBrowser 提供原生表格与收藏操作。ModeFilter 对桌面与渲染尺寸、放大率、已配置模式和收藏取交集。
+ * [INPUT]: Workspace 按屏幕身份提供完整模式和收藏。ModeInspection 提供渲染位深和标志。ScalingAudit 按需核对已安装尺寸。ModeTrial 负责试用及超时恢复。
+ * [OUTPUT]: ModeBrowser 提供原生表格与收藏操作。ModeFilter 合并多种宽高比、刷新率和位深，再与放大率、配置和收藏求交。
  * [POS]: 概览页的精确模式入口。筛选和选中行只改变本地状态，用户点试用后才请求切换。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,14 +13,17 @@ struct ModeFilter: Equatable {
 
     var query = ""
     var density = Density.all
-    var aspect: String?
-    var milliHz: Int?
+    var aspects: Set<String> = []
+    var rates: Set<Int> = []
+    var depths: Set<Int> = []
     var favoritesOnly = false
 
     var configured: Set<DisplayMode>?
 
-    func results(in modes: [DisplayMode], favorites: Set<String>, nativeWidth: Int? = nil) -> [DisplayMode] {
-        let terms = query.lowercased()
+    func results(in modes: [DisplayMode], favorites: Set<String>, nativeWidth: Int? = nil,
+                 inspections: [DisplayMode: ModeInspection] = [:]) -> [DisplayMode] {
+        if self == ModeFilter() { return modes }
+        let terms = query.isEmpty ? [] : query.lowercased()
             .replacingOccurrences(of: "％", with: "%")
             .replacingOccurrences(of: #"(?<=[0-9])\s*[x×*]\s*(?=[0-9])"#, with: "x", options: .regularExpression)
             .split(whereSeparator: \.isWhitespace)
@@ -44,8 +47,11 @@ struct ModeFilter: Equatable {
             }
             if favoritesOnly && !favorites.contains(mode.id) { return false }
             if density != .all && (density == .high) != mode.hiDPI { return false }
-            if let milliHz, milliHz != mode.milliHz { return false }
-            if let aspect, aspect != Self.ratio(mode) { return false }
+            if !rates.isEmpty && !rates.contains(mode.milliHz) { return false }
+            if !aspects.isEmpty && !aspects.contains(Self.ratio(mode)) { return false }
+            if !depths.isEmpty {
+                guard let depth = inspections[mode]?.depth, depths.contains(depth) else { return false }
+            }
             guard !words.isEmpty else { return true }
             let dimensions = "\(mode.width)x\(mode.height) \(mode.pixelWidth)x\(mode.pixelHeight)"
             let rate = mode.rate.replacingOccurrences(of: " ", with: "").lowercased()
@@ -79,13 +85,21 @@ struct ModeBrowser: View {
     @Environment(\.dismiss) private var dismiss
     @State private var filter = ModeFilter()
     @State private var selectedID: DisplayMode.ID?
+    @State private var inspections: [DisplayMode: ModeInspection] = [:]
+
+    private struct Snapshot: Equatable {
+        let id: CGDirectDisplayID
+        let uuid: String
+        let modes: [DisplayMode]
+        let current: DisplayMode
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let display = workspace.screens.first(where: { $0.uuid == displayUUID }) {
                 let favorites = workspace.favorites[displayUUID] ?? []
                 let visible = filter.results(in: display.modes, favorites: favorites,
-                                             nativeWidth: display.scaleReference?.nativeWidth)
+                                             nativeWidth: display.scaleReference?.nativeWidth, inspections: inspections)
                 let selected = visible.first { $0.id == selectedID }
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
@@ -97,11 +111,15 @@ struct ModeBrowser: View {
                     TextField("尺寸、刷新率或 125%", text: $filter.query)
                         .textFieldStyle(.roundedBorder).frame(width: 200)
                 }
-                filters(display.modes)
-                    .onChange(of: display.modes) {
+                ModeSelectors(modes: display.modes, inspections: inspections, filter: $filter)
+                    .onChange(of: Snapshot(id: display.id, uuid: display.uuid, modes: display.modes,
+                                           current: display.current), initial: true) {
+                        inspections = ModeInspection.read(display)
                         if filter.configured != nil { filter.configured = configuredModes(display) }
                     }
                 modeTable(visible, display: display, favorites: favorites)
+                let focused = selected ?? display.current
+                ModeSummary(mode: focused, current: focused == display.current, inspection: inspections[focused])
                 HStack {
                     Text("\(visible.count) / \(display.modes.count) 个模式")
                         .monospacedDigit().foregroundStyle(.secondary)
@@ -126,7 +144,7 @@ struct ModeBrowser: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 620, idealWidth: 720, minHeight: 340, idealHeight: 500)
+        .frame(minWidth: 700, idealWidth: 800, minHeight: 396, idealHeight: 544)
     }
 
     // 仅在勾选后读取。身份、角度或文件无法核实时，空集合保持筛选有效。
@@ -140,27 +158,6 @@ struct ModeBrowser: View {
               CGDisplayRotation(display.id) == angle, DisplayCatalog.identity(display.id) == display.uuid
         else { return [] }
         return audit.matchingModes(in: display.modes, rotated: rotated)
-    }
-
-    // MARK: - 从完整列表取筛选值。刷新率按千分之一赫兹区分，零保留为自动。
-    private func filters(_ modes: [DisplayMode]) -> some View {
-        let ratios = Set(modes.map(ModeFilter.ratio)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-        let rates = Dictionary(grouping: modes, by: \.milliHz).compactMap { $0.value.first }
-            .sorted { $0.milliHz < $1.milliHz }
-        return HStack(spacing: 12) {
-            Picker("像素密度", selection: $filter.density) {
-                ForEach(ModeFilter.Density.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.labelsHidden().pickerStyle(.segmented).fixedSize()
-            Picker("宽高比", selection: $filter.aspect) {
-                Text("全部比例").tag(String?.none)
-                ForEach(ratios, id: \.self) { Text($0).tag(Optional($0)) }
-            }.labelsHidden()
-            Picker("刷新率", selection: $filter.milliHz) {
-                Text("全部刷新率").tag(Int?.none)
-                ForEach(rates) { Text($0.rate).tag(Optional($0.milliHz)) }
-            }.labelsHidden()
-            Toggle("仅收藏", isOn: $filter.favoritesOnly).toggleStyle(.checkbox)
-        }
     }
 
     private func modeTable(_ modes: [DisplayMode], display: DisplayInfo, favorites: Set<String>) -> some View {
@@ -180,6 +177,10 @@ struct ModeBrowser: View {
                 .width(min: 65, ideal: 78)
             TableColumn("刷新率") { mode in Text(mode.rate).monospacedDigit() }
                 .width(min: 88, ideal: 100)
+            TableColumn("渲染位深") { mode in
+                Text(inspections[mode]?.depth.map { "\($0) 位" } ?? "—")
+                    .help("每个颜色通道的渲染位数。横线表示没有一致读数。")
+            }.width(min: 67, ideal: 72)
             TableColumn("收藏") { mode in
                 let saved = favorites.contains(mode.id)
                 Button { workspace.toggleFavorite(display, mode: mode) } label: {

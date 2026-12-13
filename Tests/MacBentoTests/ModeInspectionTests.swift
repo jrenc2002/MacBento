@@ -1,0 +1,104 @@
+/**
+ * [INPUT]: 模拟内外屏的可用模式、系统标志、渲染像素编码和重连时的设备身份。
+ * [OUTPUT]: 验证同类多选、跨类交集、未知值、同尺寸冲突与刷新时的身份核对。
+ * [POS]: 模式浏览器离线测试。只读模拟列表，不改显示器，也不访问剪贴板。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import XCTest
+import IOKit.graphics
+@testable import MacBento
+
+final class ModeInspectionTests: XCTestCase {
+    private let safe = UInt32(kDisplayModeValidFlag | kDisplayModeSafeFlag)
+    private let standard = UInt32(kDisplayModeDefaultFlag)
+    private let native = UInt32(kDisplayModeNativeFlag)
+
+    private func mode(_ width: Int, _ height: Int, _ rate: Int) -> DisplayMode {
+        .init(width: width, height: height, pixelWidth: width * 2, pixelHeight: height * 2, milliHz: rate)
+    }
+
+    func testEncodingReportsPerChannelOnlyForKnownFormats() {
+        for (encoding, bits) in [(IO16BitDirectPixels, 5), (IO32BitDirectPixels, 8),
+                                 (kIO30BitDirectPixels, 10), (kIO64BitDirectPixels, 16),
+                                 (kIO16BitFloatPixels, 16), (kIO32BitFloatPixels, 32)] {
+            XCTAssertEqual(ModeInspection(flags: safe, encoding: encoding).depth, bits)
+        }
+        for encoding in [nil, "", "unknown", IOYUV422Pixels, IO8BitIndexedPixels] {
+            XCTAssertNil(ModeInspection(flags: safe, encoding: encoding).depth)
+        }
+    }
+
+    func testDuplicateGeometryCannotInventDepthOrSafety() {
+        var item = ModeInspection(flags: safe | native | standard, encoding: IO32BitDirectPixels)
+        XCTAssertTrue(item.isNative && item.isDefault)
+        XCTAssertFalse(item.hasWarning)
+        item.merge(.init(flags: safe | standard, encoding: kIO30BitDirectPixels))
+        XCTAssertNil(item.depth)
+        XCTAssertFalse(item.isNative)
+        XCTAssertTrue(item.isDefault)
+        XCTAssertTrue(item.ambiguous)
+        item.merge(.init(flags: UInt32(kDisplayModeValidFlag), encoding: IO32BitDirectPixels))
+        XCTAssertTrue(item.hasWarning)
+        XCTAssertNil(item.depth)
+        XCTAssertFalse(item.isDefault)
+        XCTAssertTrue(ModeInspection(flags: 0, encoding: nil).hasWarning)
+        XCTAssertTrue(ModeInspection(flags: UInt32(kDisplayModeSafeFlag), encoding: nil).hasWarning)
+    }
+
+    func testMultipleSelectionsIntersectAcrossGroupsWithoutLosingAutomaticRates() {
+        let hd = mode(1920, 1080, 59_940), equal = mode(1920, 1080, 60_000)
+        let wide = mode(1440, 900, 0), square = mode(900, 900, 0)
+        let modes = [hd, equal, wide, square]
+        let records = [
+            hd: ModeInspection(flags: safe | standard, encoding: kIO30BitDirectPixels),
+            equal: ModeInspection(flags: safe, encoding: IO32BitDirectPixels),
+            wide: ModeInspection(flags: safe | native, encoding: IO32BitDirectPixels)
+        ]
+        var filter = ModeFilter()
+        func found() -> [DisplayMode] {
+            filter.results(in: modes, favorites: [wide.id], inspections: records)
+        }
+        XCTAssertEqual(found(), modes)
+        filter.rates = [59_940, 0]
+        XCTAssertEqual(found(), [hd, wide, square])
+        filter.aspects = ["16:9", "16:10"]
+        XCTAssertEqual(found(), [hd, wide])
+        filter.depths = [10]
+        XCTAssertEqual(found(), [hd])
+        filter.depths.insert(8)
+        XCTAssertEqual(found(), [hd, wide])
+        filter.favoritesOnly = true
+        XCTAssertEqual(found(), [wide])
+        filter.configured = [hd]
+        XCTAssertTrue(found().isEmpty)
+        filter = ModeFilter()
+        filter.depths = [8, 10]
+        XCTAssertEqual(found(), [hd, equal, wide])
+        XCTAssertTrue(filter.results(in: modes, favorites: []).isEmpty)
+    }
+
+    func testInspectionChecksIdentityBeforeAndAfterReading() {
+        let original = mode(1920, 1080, 60_000)
+        let panel = DisplayInfo(id: 5, uuid: "same", name: "test", builtIn: false, primary: true,
+                                current: original, modes: [original])
+        var identity = "different"
+        var reads = 0
+        func inspect() -> [DisplayMode: ModeInspection] {
+            ModeInspection.read(panel, identity: { _ in identity }, fetch: { _ in
+                reads += 1
+                if reads == 1 { identity = "other" }
+                return [(original, ModeInspection(flags: self.safe, encoding: IO32BitDirectPixels)),
+                        (original, ModeInspection(flags: self.safe, encoding: kIO30BitDirectPixels))]
+            })
+        }
+        XCTAssertTrue(inspect().isEmpty)
+        XCTAssertEqual(reads, 0)
+        identity = "same"
+        XCTAssertTrue(inspect().isEmpty)
+        identity = "same"
+        let records = inspect()
+        XCTAssertEqual(records.count, 1)
+        XCTAssertTrue(records[original]?.ambiguous == true)
+        XCTAssertNil(records[original]?.depth)
+    }
+}

@@ -84,7 +84,7 @@ final class DisplayModeTests: XCTestCase {
         let unstarred = DisplayMode(width: 1440, height: 900, pixelWidth: 2880, pixelHeight: 1800, milliHz: 59_940)
         let others = [mode(1280, 1, 59_940), mode(1280, 2, 60_000), mode(1600, 2, 59_940)]
         let modes = others + [selected, unstarred]
-        let filter = ModeFilter(density: .high, aspect: "16:10", milliHz: 59_940, favoritesOnly: true)
+        let filter = ModeFilter(density: .high, aspects: ["16:10"], rates: [59_940], favoritesOnly: true)
         XCTAssertEqual(filter.results(in: modes, favorites: Set((others + [selected]).map(\.id))), [selected])
         XCTAssertTrue(filter.results(in: modes, favorites: ["stale"]).isEmpty)
         XCTAssertEqual(ModeFilter().results(in: modes, favorites: []), modes)
@@ -102,6 +102,6 @@ final class DisplayModeTests: XCTestCase {
         XCTAssertEqual(ratio(0, 0), "未知")
         let automatic = mode(1280, 2, 0)
         let modes = [mode(1280, 2, 60_000), automatic]
-        XCTAssertEqual(ModeFilter(milliHz: 0).results(in: modes, favorites: []), [automatic])
+        XCTAssertEqual(ModeFilter(rates: [0]).results(in: modes, favorites: []), [automatic])
     }
 }
