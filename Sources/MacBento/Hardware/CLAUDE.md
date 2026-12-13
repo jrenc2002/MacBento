@@ -7,8 +7,8 @@ BacklightSample.swift: 按屏幕 UUID 记住组合选项。菜单仅读取有效
 DDC.swift: 校验地址、长度、控制码和校验和。任意控制码只允许查询，写入限定在已知功能。
 DDCCapabilities.swift: 按偏移拼接能力字符串。仅从 VCP 的 60 子项提取输入源，保留设备声明原文。
 MonitorConnection.swift: 按硬件标识唯一匹配显示通道和系统端口 EDID。CEC 单独要求唯一外接屏并提取 AV 注册编号。封装 Apple 芯片与 Intel 的总线差异。
-MonitorAudio.swift: 以设备量程合并步长。静音只接受 1 或 2。读写前后核对屏幕，结果以读回为准。
-DisplayHardware.swift: 外屏音量键只在清醒的实体屏上读写单项。切换输入源前后复核 UUID。默认快照只读五项。CEC 复用硬件队列，按任务取消电源请求。整机睡眠前最多等一秒，过期请求不得触发。
+MonitorAudio.swift: 按键合并音量步长。MonitorCommand 共享原量程和读回规则。自动化使用绝对百分比与静音开关。静音只接受 1 或 2。
+DisplayHardware.swift: 外屏音量键与自动化共用单项读取队列。快捷指令只访问清醒独立外屏。进入队列后、写入前复核取消状态。切换输入源前后复核 UUID。默认快照只读五项。CEC 复用硬件队列，按任务取消电源请求。整机睡眠前最多等一秒，过期请求不得触发。
 CEC.swift: 校验 HDMI 物理地址与已有播放地址。合成音量键、输入和定向电源请求。为直连电视提供 EDID 摘要。先排除旧发送标志。通道确认不推断电视状态。
 CECDevice.swift: Apple 芯片上按次读取唯一的 CEC 通道。每帧复核屏幕、完整 EDID、端口与播放地址。电源指令还须核实直连、独立桌面与有效期。系统接口缺失时停用。
 CECPowerSession.swift: 按 UUID、EDID 摘要和方向绑定联动授权。只在有规则时订阅整机睡眠和唤醒。睡眠前锁定目标，唤醒一秒后只认本周期原设备。变更授权或退出时取消等待。

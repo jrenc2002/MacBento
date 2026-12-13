@@ -130,6 +130,7 @@ Expand 文字对比度 (Text Contrast) in the color picker. Choose foreground or
 
 - 读取 Mac 铰链角度、合盖状态和电池电量。角度优先于电源标志。读数缺失时，动作返回错误。
 - 获取或设置指定显示器的硬件亮度。设置范围为 0 至 100，返回实际读回的百分比。不会同步显示器组或调整软件亮度。
+- 搜索“外接显示器”读取或设置音量、静音与对比度。只列出已唤醒的独立实体外屏。需要显示器支持对应的 DDC/CI 功能。音量和对比度接受 0 至 100，返回实际档位的百分比。静音开关不会反复翻转。不会切换系统音频设备或联动其他组员。
 - 先在“虚拟显示器”保存配置，再搜索“获取虚拟屏连接状态”或“设置虚拟屏连接”。开关可接收上次读数。新建时核对首选模式。断开前请退出镜像，并保留一块已唤醒的独立实体屏。重复连接保留现有模式和关联规则。
 - 获取或切换显示模式。先保存当前模式，再选择一块屏幕的目标尺寸和刷新率。最后把保存的模式传回“切换显示模式”即可还原。设置立即生效，核验失败时尝试恢复。没有 15 秒倒计时。
 - 获取或设置 HDR 和显示器旋转角度。先保存当前开关或角度，稍后可把它传回设置动作。设置立即生效。系统不支持该功能时，动作会报告错误。
@@ -143,6 +144,7 @@ Open 快捷键与启动 (Shortcuts and Launch) and choose 打开快捷指令 (Op
 
 - Read hinge angle, lid state or battery percentage. The angle takes priority over the power flag. Missing data returns an error.
 - Get or set hardware brightness on one display. The setter accepts 0 to 100 and returns the verified percentage. Software dimming and group sync stay unchanged.
+- Search for 外接显示器 to read or set volume, mute or contrast. Only awake, independent physical monitors appear. Each monitor needs DDC/CI support for that control. Volume and contrast accept 0 to 100 and return the actual hardware percentage. Mute sets an explicit state. The system audio device and group members remain unchanged.
 - Save a profile in Virtual Displays, then search for 获取虚拟屏连接状态 (Get Virtual Display Connection) or 设置虚拟屏连接 (Set Virtual Display Connection). Pass the saved status back to the setter to restore it. New connections verify the preferred mode. Stop mirroring and keep an independent physical display awake before disconnecting. Repeated connections preserve the current mode and linking rules.
 - Get or switch a display mode. Save the current mode, select a screen size and refresh rate, then pass the saved mode back to Switch Display Mode to restore it. Changes take effect immediately without a 15-second countdown. Failed verification triggers a restoration attempt.
 - Get or set HDR and display rotation. Save the current switch value or angle and pass it back to the setter later. Changes take effect immediately. Unsupported controls return an error.

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection、CECDevice 和设备实际返回的量程。
- * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 按需发送，整机睡眠时限时等待待机指令。切换输入源和外屏声音前复核身份。
+ * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 按需发送，整机睡眠时限时等待待机指令。输入源、外屏音量、静音与对比度写入前复核身份。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -151,18 +151,32 @@ enum DisplayHardware {
     }
 
     @MainActor static func adjustAudio(_ command: MonitorAudio, on screen: DisplayInfo) async throws -> DDCReading {
+        try await monitor(.audio(command), on: screen)
+    }
+
+    @MainActor static func monitor(_ command: MonitorCommand, on screen: DisplayInfo) async throws -> DDCReading {
         let id = screen.id
         guard !screen.builtIn, AdvancedDisplayAPI.isVirtual(id) == false else { throw HardwareError.unavailable }
-        return try await perform {
-            func current() -> Bool {
-                DisplayCatalog.isOnline(id) && CGDisplayIsBuiltin(id) == 0 && CGDisplayIsActive(id) == 1
-                    && CGDisplayIsAsleep(id) == 0 && DisplayCatalog.identity(id) == screen.uuid
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        return try await withTaskCancellationHandler {
+            try await perform {
+                func current() -> Bool {
+                    guard DisplayCatalog.isOnline(id), CGDisplayIsBuiltin(id) == 0, CGDisplayIsActive(id) == 1,
+                          CGDisplayIsAsleep(id) == 0, DisplayCatalog.identity(id) == screen.uuid else { return false }
+                    if case .audio = command { return true }
+                    return CGDisplayIsInMirrorSet(id) == 0
+                }
+                guard current() else { throw HardwareError.noDevice }
+                if cancelled.withLock({ $0 }) { throw CancellationError() }
+                let monitor = try MonitorConnection(display: id)
+                return try command.apply(current: current, read: {
+                    try monitor.read(command.feature)
+                }, write: { value in
+                    if cancelled.withLock({ $0 }) { throw CancellationError() }
+                    try monitor.write(value, to: command.feature)
+                })
             }
-            guard current() else { throw HardwareError.noDevice }
-            let monitor = try MonitorConnection(display: id)
-            return try command.apply(current: current, read: { try monitor.read(command.feature) },
-                                     write: { try monitor.write($0, to: command.feature) })
-        }
+        } onCancel: { cancelled.withLock { $0 = true } }
     }
 
     static func setMuted(_ muted: Bool, for id: CGDirectDisplayID) async throws {
