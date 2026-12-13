@@ -299,9 +299,9 @@ Show Mouse Clicks persists across recordings. Video is silent by default. To inc
 
 **截图标注 / Screenshot markup**
 
-在“截屏与录屏”标注最近截图，或选择本机单张 PNG、JPEG、TIFF、HEIC。拖动添加箭头、方框或实心遮盖，可改色、撤销和重做。文件上限为 64 MiB 和 3600 万像素。预览最多 200 万像素。复制或另存时按原尺寸合成为 8 位 sRGB PNG，不覆盖原图。关闭即清空笔画。
+在“截屏与录屏”标注最近截图，或选择本机单张 PNG、JPEG、TIFF、HEIC。拖动绘制箭头、方框或实心遮盖。选“文字”输入最多 80 字的单行标签，或选“序号”自动编号。点按或拖动放置，可选字号和底色。撤销和重做时同步更新序号。文件上限为 64 MiB 和 3600 万像素。预览最多 200 万像素。复制或另存时按原尺寸合成为 8 位 sRGB PNG，不覆盖原图。关闭即清空笔画。
 
-In Capture, annotate the last screenshot or select a local single-frame PNG, JPEG, TIFF or HEIC up to 64 MiB and 36 megapixels. Drag to draw arrows, rectangles or opaque covers. Choose a color, undo or redo. Previews use up to 2 megapixels. Copy or save a new full-size 8-bit sRGB PNG. The original stays intact. Closing the editor discards the marks.
+In Capture, annotate the last screenshot or select a local single-frame PNG, JPEG, TIFF or HEIC up to 64 MiB and 36 megapixels. Drag to draw arrows, rectangles or opaque covers. Type a single-line label of up to 80 characters or choose automatic step numbers. Click or drag to place labels. Pick a size and background color. Undo and redo keep the step sequence in sync. Previews use up to 2 megapixels. Copy or save a new full-size 8-bit sRGB PNG. The original stays intact. Closing the editor discards the marks.
 
 **单屏色彩预设 / Per-display color presets**
 

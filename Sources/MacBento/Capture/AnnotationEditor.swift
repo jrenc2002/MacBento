@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 点击才接收 PinnedCaptures 的最近截图或用户选择的本地文件。AnnotationFile 在后台预览、合成和另存。
- * [OUTPUT]: AnnotationControls 打开单图编辑器。AnnotationWorkspace 在图片范围内拖动标记，按原图坐标预览和撤销。
+ * [INPUT]: 点击才接收 PinnedCaptures 的最近截图或用户选择的本地文件。AnnotationHistory 提供下一序号，AnnotationFile 负责合成。
+ * [OUTPUT]: AnnotationControls 打开单图编辑器。AnnotationWorkspace 支持拖动形状、点按文字和序号。输入时将复制与撤销键留给文本框。
  * [POS]: 编辑器独占预览、历史和导出任务。关闭取消待交付的复制。仅点击复制时写入系统剪贴板。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,7 +24,7 @@ struct AnnotationControls: View {
                 Button("选择图片…") { choose() }
             }
             .disabled(capture.action != nil)
-            Text("添加箭头、方框或实心遮盖。按原尺寸复制或另存 PNG，原图保持不变。")
+            Text("添加箭头、方框、实心遮盖、文字或序号。按原尺寸复制或另存 PNG，原图保持不变。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .sheet(item: $file) { AnnotationEditor(file: $0) }
@@ -51,6 +51,7 @@ private struct AnnotationEditor: View {
     @State private var task: Task<Void, Never>?
     @State private var notice: String?
     @State private var issue: String?
+    @State private var typing = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -64,7 +65,7 @@ private struct AnnotationEditor: View {
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             if let preview {
-                AnnotationWorkspace(preview: preview, history: $history)
+                AnnotationWorkspace(preview: preview, history: $history) { typing = $0 }
                     .disabled(task != nil)
             } else {
                 Spacer()
@@ -78,12 +79,12 @@ private struct AnnotationEditor: View {
                 } else if let issue {
                     Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 } else {
-                    Text(notice ?? "在图中拖动以添加标注。关闭会清空编辑记录。")
+                    Text(notice ?? "拖动绘制形状，点按放置文字或序号。关闭后清空记录。")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 HStack {
-                    Button("复制图片") { export(to: nil) }.keyboardShortcut("c")
+                    Button("复制图片") { export(to: nil) }.keyboardShortcut(typing ? nil : KeyboardShortcut("c"))
                     Button("另存 PNG…") { save() }.buttonStyle(.borderedProminent).keyboardShortcut("s")
                 }
                 .disabled(history.marks.isEmpty || task != nil)
@@ -149,26 +150,56 @@ private struct AnnotationEditor: View {
 struct AnnotationWorkspace: View {
     let preview: PinnedImage.Preview
     @Binding var history: AnnotationHistory
+    var editingChanged: (Bool) -> Void = { _ in }
+    @FocusState private var typing: Bool
     @State private var tool = AnnotationMark.Tool.arrow
     @State private var color = Color(.sRGB, red: 1, green: 0.22, blue: 0.16)
+    @State private var caption = ""
+    @State private var labelSize = AnnotationMark.LabelSize.regular
     @GestureState private var dragging: AnnotationMark?
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 Picker("标注工具", selection: $tool) {
                     ForEach(AnnotationMark.Tool.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
-                .labelsHidden().pickerStyle(.segmented).frame(width: 240)
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
                 ColorPicker("颜色", selection: $color, supportsOpacity: false)
+                    .labelsHidden().help("标注颜色")
                 Spacer()
                 Button("撤销", systemImage: "arrow.uturn.backward") { history.undo() }
-                    .keyboardShortcut("z").disabled(history.marks.isEmpty)
+                    .keyboardShortcut(typing ? nil : KeyboardShortcut("z")).disabled(history.marks.isEmpty)
                 Button("重做", systemImage: "arrow.uturn.forward") { history.redo() }
-                    .keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!history.canRedo)
+                    .keyboardShortcut(typing ? nil : KeyboardShortcut("z", modifiers: [.command, .shift]))
+                    .disabled(!history.canRedo)
             }
             .padding(.horizontal, 12).padding(.vertical, 9)
             .toolSurface(radius: 15)
+
+            if tool.isLabel {
+                HStack(spacing: 10) {
+                    if tool == .text {
+                        TextField("输入单行文字，再点按图片", text: $caption)
+                            .focused($typing).onAppear { typing = true }
+                        if !caption.isEmpty && AnnotationMark.validCaption(caption) == nil {
+                            Label("请输入单行文字，最多 \(AnnotationMark.maxCharacters) 字", systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orange).fixedSize()
+                        } else {
+                            Text("最多 \(AnnotationMark.maxCharacters) 字").foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Label("下一序号 \(history.nextStep)", systemImage: "number.circle")
+                            .monospacedDigit()
+                        Spacer()
+                    }
+                    Picker("字号", selection: $labelSize) {
+                        ForEach(AnnotationMark.LabelSize.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented).fixedSize()
+                }
+                .padding(.horizontal, 4)
+            }
 
             // 手势只挂在按比例缩放后的图片上，排除居中留白。预览和导出共用左上角原点。
             Image(decorative: preview.image, scale: 1)
@@ -184,10 +215,13 @@ struct AnnotationWorkspace: View {
                             }
                         }
                         .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 1)
+                        .gesture(DragGesture(minimumDistance: tool.isLabel ? 0 : 1)
                             .updating($dragging) { value, state, _ in state = mark(value, in: proxy.size) }
                             .onEnded { value in
-                                if let stroke = mark(value, in: proxy.size) { history.append(stroke) }
+                                if let stroke = mark(value, in: proxy.size) {
+                                    history.append(stroke)
+                                    typing = false
+                                }
                             })
                     }
                 }
@@ -196,6 +230,7 @@ struct AnnotationWorkspace: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.quaternary.opacity(0.35))
         }
+        .onChange(of: typing) { editingChanged(typing) }
     }
 
     private func mark(_ drag: DragGesture.Value, in size: CGSize) -> AnnotationMark? {
@@ -203,6 +238,7 @@ struct AnnotationWorkspace: View {
               let ink = PixelColor(sRGBRed: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent)
         else { return nil }
         return AnnotationMark(tool, color: ink, start: drag.startLocation, end: drag.location,
-                              canvas: size, pixels: preview.pixels)
+                              canvas: size, pixels: preview.pixels, caption: caption,
+                              step: tool == .step ? history.nextStep : 1, labelSize: labelSize)
     }
 }

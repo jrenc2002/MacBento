@@ -1,23 +1,50 @@
 /**
- * [INPUT]: 预览内拖动的两端、原始像素尺寸和 PixelColor。PinnedImage 核对文件身份，ImageExport 按方向解码单帧。
- * [OUTPUT]: AnnotationMark 将拖动换算为原图坐标。AnnotationHistory 只保存矢量参数。AnnotationFile 按需合成 PNG。
+ * [INPUT]: 图片上的点按与拖动、原图尺寸、文字和 PixelColor。Core Text 排版，PinnedImage 与 ImageExport 核验单帧。
+ * [OUTPUT]: AnnotationMark 在原图坐标绘制形状和标签。AnnotationHistory 按可见序号推导下一项。AnnotationFile 按需合成 PNG。
  * [POS]: 截图标注的绘图和文件边界。预览与导出复用同一条绘图路径，导出仅在原尺寸位图上合成一次。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import CoreGraphics
+import CoreText
 
 struct AnnotationMark: Equatable, Sendable {
     enum Tool: String, CaseIterable, Sendable {
-        case arrow = "箭头", box = "方框", cover = "实心遮盖"
+        case arrow = "箭头", box = "方框", cover = "实心遮盖", text = "文字", step = "序号"
+
+        var isLabel: Bool { self == .text || self == .step }
+    }
+
+    enum LabelSize: String, CaseIterable, Sendable {
+        case small = "小", regular = "中", large = "大"
+
+        fileprivate var scale: CGFloat {
+            switch self {
+            case .small: 0.75
+            case .regular: 1
+            case .large: 1.5
+            }
+        }
     }
 
     private let tool: Tool
     private let color: PixelColor
     private let start, end: CGPoint
+    private let title: String
+    private let labelSize: LabelSize
     let pixels: CGSize
+    fileprivate var isStep: Bool { tool == .step }
 
-    init?(_ tool: Tool, color: PixelColor, start: CGPoint, end: CGPoint, canvas: CGSize, pixels: CGSize) {
+    static let maxCharacters = 80
+    static func validCaption(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.prefix(maxCharacters + 1).count <= maxCharacters,
+              trimmed.rangeOfCharacter(from: .newlines) == nil else { return nil }
+        return trimmed
+    }
+
+    init?(_ tool: Tool, color: PixelColor, start: CGPoint, end: CGPoint, canvas: CGSize, pixels: CGSize,
+          caption: String = "", step: Int = 1, labelSize: LabelSize = .regular) {
         guard canvas.width > 0, canvas.height > 0, pixels.width > 0, pixels.height > 0,
               canvas.width.isFinite, canvas.height.isFinite, pixels.width.isFinite, pixels.height.isFinite,
               (0...canvas.width).contains(start.x), (0...canvas.height).contains(start.y),
@@ -27,7 +54,18 @@ struct AnnotationMark: Equatable, Sendable {
                     y: min(max(point.y, 0), canvas.height) / canvas.height * pixels.height)
         }
         let a = pixel(start), b = pixel(end)
-        guard a != b, tool == .arrow || (a.x != b.x && a.y != b.y) else { return nil }
+        switch tool {
+        case .text:
+            guard let text = Self.validCaption(caption) else { return nil }
+            title = text
+        case .step:
+            guard step > 0 else { return nil }
+            title = String(step)
+        default:
+            guard a != b, tool == .arrow || (a.x != b.x && a.y != b.y) else { return nil }
+            title = ""
+        }
+        self.labelSize = labelSize
         self.tool = tool
         self.color = color
         self.pixels = pixels
@@ -48,6 +86,8 @@ struct AnnotationMark: Equatable, Sendable {
         let dx = end.x - start.x, dy = end.y - start.y
         let box = CGRect(origin: start, size: CGSize(width: dx, height: dy)).standardized
         switch tool {
+        case .text, .step:
+            drawLabel(in: context)
         case .cover:
             context.fill(box.integral)
         case .box:
@@ -68,12 +108,45 @@ struct AnnotationMark: Equatable, Sendable {
             context.fillPath()
         }
     }
+
+    // MARK: - 标签以松手处为中心。原图边缘先平移，整张图仍放不下才同比缩小。
+    private func drawLabel(in context: CGContext) {
+        let em = max(16, min(pixels.width, pixels.height) / 26) * labelSize.scale
+        guard let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, em, nil) else { return }
+        let luminance = color.relativeLuminance + 0.05
+        let darkText = luminance / 0.05 >= 1.05 / luminance
+        let text = NSAttributedString(string: title, attributes: [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: darkText ? 0 : 1, alpha: 1)
+        ])
+        let line = CTLineCreateWithAttributedString(text)
+        let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        let glyphs = ink.isEmpty ? CTLineGetBoundsWithOptions(line, []) : ink
+        let height = max(em * 1.65, glyphs.height + em * 0.55)
+        let width = max(height, glyphs.width + em * 0.9)
+        let scale = min(1, pixels.width / width, pixels.height / height)
+        let x = min(max(end.x, width * scale / 2), pixels.width - width * scale / 2)
+        let y = min(max(end.y, height * scale / 2), pixels.height - height * scale / 2)
+        context.translateBy(x: x, y: y)
+        // Core Text 使用向上为正的坐标。文字矩阵不随图形状态栈还原。
+        context.scaleBy(x: scale, y: -scale)
+        let frame = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
+        let radius = isStep ? height / 2 : em * 0.3
+        context.addPath(CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil))
+        context.fillPath()
+        let matrix = context.textMatrix
+        context.textMatrix = .identity
+        context.textPosition = CGPoint(x: -glyphs.midX, y: -glyphs.midY)
+        CTLineDraw(line, context)
+        context.textMatrix = matrix
+    }
 }
 
 struct AnnotationHistory {
     private(set) var marks: [AnnotationMark] = []
     private var undone: [AnnotationMark] = []
     var canRedo: Bool { !undone.isEmpty }
+    var nextStep: Int { marks.lazy.filter(\.isStep).count + 1 }
 
     mutating func append(_ mark: AnnotationMark) {
         marks.append(mark)
