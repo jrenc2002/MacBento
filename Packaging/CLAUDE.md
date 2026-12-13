@@ -14,6 +14,10 @@
 - DisplayBadge.png 展示桌面编号与镜像副屏编号。
 - TVRemote.png 用模拟物理地址展示音量键和电视输入选项。
 - ImageExport.png 展示本机构建提供的图片格式和缩小选项。
+- WindowPair.png 以两款示例应用展示排列、交换和成对还原。
+- BatteryAlerts.png 以模拟电池会话展示两项默认关闭的提醒。
+- ScaleLimits.png 展示已展开的滑块与快捷键范围。示例只限定宽度。
+- MediaKeys.png 展示顶排亮度、音量和静音键默认交由系统接收。
 - Tiling.png 展示网格选区、分屏布局与窗口间距。仅供 README 使用。
 - Scale.png 用模拟 4K 面板展示界面放大率和等比例档位。
 - ScalingAudit.png 用示例配置展示 HiDPI 与标准模式的核验结果。

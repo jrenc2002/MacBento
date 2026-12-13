@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.17.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.18.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -20,6 +20,14 @@ Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reu
 显示器工具以 [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) 为功能对照。MacBento 独立开发，尚未覆盖全部功能。
 
 The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
+
+| 双窗分屏 / Tile two windows | 电量提醒 / Battery alerts |
+|---|---|
+| ![左右、上下、交换和成对还原 / Pair layouts, swap and restore](Packaging/WindowPair.png) | ![默认关闭的电量提醒 / Optional charge thresholds](Packaging/BatteryAlerts.png) |
+
+| 缩放范围 / Scale limits | 顶排媒体键 / Media keys |
+|---|---|
+| ![按屏设置缩放范围 / Per-display slider limits](Packaging/ScaleLimits.png) | ![顶排亮度和音量键 / Native brightness and volume keys](Packaging/MediaKeys.png) |
 
 | 快速分屏 / Quick tiling | 活动监控 / Activity |
 |---|---|
