@@ -1,7 +1,7 @@
 /**
- * [INPUT]: WindowVisibility 报告可见性。BatteryAlerts 和 AwakeSession 分别提供电量事件和防休眠状态。ProcessInfo 提供系统状态。BatteryDetail 按需读取。SleepAssertionControls 独立请求进程列表。CECPowerRules 列出可取消的电视联动。
- * [OUTPUT]: BatteryPanel 嵌入电量提醒、防休眠设置和防休眠请求列表。阈值与步进按钮分列。分开系统健康状况和带时间的驱动读数。
- * [POS]: Power 原生详情页。隐藏或离页时清空详情与请求列表。仅已开启的提醒保留电源事件源。
+ * [INPUT]: WindowVisibility 报告可见性。BatteryAlerts 和 AwakeSession 分别提供电量事件和防休眠状态。ProcessInfo 提供系统状态。BatteryDetail 与 BatteryTrendSession 共用当次电量。SleepAssertionControls 独立请求进程列表。CECPowerRules 列出可取消的电视联动。
+ * [OUTPUT]: BatteryPanel 嵌入按需趋势、电量提醒、防休眠设置和请求列表。分开系统健康状况和带时间的驱动读数。
+ * [POS]: Power 原生详情页。隐藏或离页时停止采样，清空趋势、详情与请求列表。仅已开启的提醒保留电源事件源。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -19,6 +19,7 @@ struct BatteryPanel: View {
     }
 
     @State private var visible = false
+    @StateObject private var trend = BatteryTrendSession()
     private var reading: BatterySnapshot { alerts.reading }
     @State private var detail: BatteryDetail?
     @State private var lowPowerMode: Bool?
@@ -53,6 +54,9 @@ struct BatteryPanel: View {
                 }
             }
 
+            if visible && reading.hasBattery {
+                BatteryTrendControls(history: trend.history, toggle: toggleTrend)
+            }
             if reading.hasBattery || !alerts.enabled.isEmpty {
                 BatteryAlertControls(alerts: alerts)
             }
@@ -79,7 +83,12 @@ struct BatteryPanel: View {
         .formStyle(.grouped)
         .background(WindowVisibility(change: setVisible))
         .onDisappear { setVisible(false) }
-        .onChange(of: reading.hasBattery) { _, present in if !present { detail = nil } }
+        .onChange(of: reading.hasBattery) { _, present in
+            if !present {
+                trend.stop()
+                detail = nil
+            }
+        }
         .background {
             if visible {
                 Color.clear
@@ -101,6 +110,7 @@ struct BatteryPanel: View {
         if value {
             refreshDetails()
         } else {
+            trend.stop()
             detail = nil
             lowPowerMode = nil
             thermalState = nil
@@ -117,6 +127,19 @@ struct BatteryPanel: View {
         detail = BatteryDetail.read(for: reading)
         lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         thermalState = ProcessInfo.processInfo.thermalState
+    }
+
+    // 同一次驱动读数也更新下方详情。采样任务只持有电量来源与详情绑定，不持有页面。
+    private func toggleTrend() {
+        guard visible, reading.hasBattery, trend.history == nil else { trend.stop(); return }
+        trend.start { [alerts, details = $detail] in
+            alerts.refresh()
+            let snapshot = alerts.reading
+            guard snapshot.hasBattery else { return nil }
+            let current = BatteryDetail.read(for: snapshot)
+            details.wrappedValue = current
+            return BatteryTrend.Point(percent: snapshot.percent, detail: current)
+        }
     }
 
     // MARK: - 状态随系统通知更新。容量与功率保留读取时间，避免将旧估算当成实时负载。

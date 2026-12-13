@@ -268,9 +268,9 @@ Enabling alerts can request notification permission. The first reading after lau
 
 **电池容量与功率 / Battery capacity and power**
 
-“电池状态”在窗口变为可见和手动刷新时读取剩余、满充与设计容量。满充与设计容量的比值独立于系统报告的健康状况。电池端功率按电压与电流估算。电流与供电状态冲突时不估算。适配器标称功率单独显示。
+“电池状态”在窗口变为可见和手动刷新时读取剩余、满充与设计容量。满充与设计容量的比值独立于系统报告的健康状况。电池端功率按电压与电流估算。电流与供电状态冲突时不估算。适配器标称功率单独显示。展开“电池趋势”后每 10 秒记录电量和电池端估算功率。正值为充电，负值为放电，缺测处留空。只在内存保留最近 10 分钟，收起、离页或隐藏窗口即清空。
 
-Battery reads remaining, full and design capacity when the panel becomes visible or you refresh it manually. The full-to-design capacity ratio is separate from system health. Battery power is estimated from voltage and current only when the current agrees with the power state. The adapter rating appears separately.
+Battery reads remaining, full and design capacity when the panel becomes visible or you refresh it manually. The full-to-design capacity ratio is separate from system health. Battery power is estimated from voltage and current only when the current agrees with the power state. The adapter rating appears separately. Expand 电池趋势 (Battery trends) to sample charge level and estimated battery power every 10 seconds. Positive values indicate charging, negative values indicate discharge and gaps indicate missing readings. Up to 10 minutes stay in memory. Collapsing the section, leaving the page or hiding the window clears the history.
 
 **按需启动与活动监控 / On-demand launch and Activity**
 

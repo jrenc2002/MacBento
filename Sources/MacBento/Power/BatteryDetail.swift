@@ -1,7 +1,7 @@
 /**
  * [INPUT]: AppleSmartBattery 上报原始容量、电压、电流和循环次数。IOKit.ps 返回适配器功率。
  * [OUTPUT]: BatteryDetail 保留本次读数，按满充和设计容量计算比例。供电状态和电流同向才估算电池功率。
- * [POS]: Power 详情边界。与菜单电量、系统健康状态分离。不缓存驱动对象，不导出设备身份。
+ * [POS]: Power 详情与趋势共用的驱动边界。与菜单电量、系统健康状态分离。不缓存驱动对象，不导出设备身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -81,7 +81,7 @@ struct BatteryDetail {
         return Int(current)
     }
 
-    // MARK: - 只在打开页面和点击刷新时调用。本机缺失的字段保留为空。
+    // MARK: - 只在页面可见时读取。点击刷新与展开趋势使用相同入口。本机缺失的字段保留为空。
     @MainActor static func read(for snapshot: BatterySnapshot) -> Self? {
         guard snapshot.hasBattery else { return nil }
         let device = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))

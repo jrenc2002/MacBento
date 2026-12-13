@@ -17,6 +17,7 @@
 - SleepAssertionTests.swift 验证有效电源请求的归类、计数、空结果和隐私字段过滤。
 - BatteryVisibilityTests.swift 在离屏窗口挂载完整电池页，模拟可见性变化，检查按需订阅与释放。
 - BatteryAlertTests.swift 离屏核对两行阈值控件高度。用模拟投递和供电变化核对按需订阅、上下限、首次基线、波动、缺测和权限失效。
+- BatteryTrendTests.swift 用模拟电压、电流和连续时钟核对功率方向、独立缺测、时间缺口、十分钟上限及采样会话按需释放。
 - PowerDetailTests.swift 验证容量来源、比例、带符号电流、功率方向及读数冲突时的缺测提示。
 - AwakeSessionTests.swift 用内存电源句柄验证默认不申请、限时取消、全局和按屏重叠、身份重复、错误恢复、菜单与退出。
 - InputPresetTests.swift 验证十进制和十六进制编号、手动与声明列表、分组和隐藏、按屏保存、冲突及过期确认。
