@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式、单位换算和时间戳，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分画中画方案、虚拟屏复制、进程跳转、检测图、录屏画质、外屏硬件动作、虚拟屏自动化、分项同步、指针定位、截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 为侧栏与首页提供统一入口。中英文关键词把工具动作指向所属页面，渲染位深指向在线屏幕。ToolsPanel 展示搜索结果或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -31,7 +31,7 @@ struct ToolGroup: Identifiable {
     static let utilities = [
         ToolGroup(id: "常用工具", entries: [
             ToolEntry(.tiling, "快速分屏", "平铺、跨屏和还原窗口", "rectangle.split.2x1", .blue,
-                      "window tile snap halves thirds grid pair swap drag to tile 拖动分屏 拖边 边角 平铺预览 双窗 双窗口 双窗分屏 交换 并排 网格 框选 分屏 左右 上下 四角 三等分 居中"),
+                      "window tile snap areas halves thirds grid pair swap drag to tile 拖动分屏 拖动预设 自定边角 拖边 边角 平铺预览 双窗 双窗口 双窗分屏 交换 并排 网格 框选 分屏 左右 上下 四角 三等分 居中"),
             ToolEntry(.launcher, "快速启动", "找应用、计算与换算", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator 单位换算 英寸 厘米 像素等分 unit conversion 时间换算 时间戳 timestamp unix"),
             ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
@@ -40,8 +40,8 @@ struct ToolGroup: Identifiable {
                       "批量转换 图片压缩 照片 格式 缩放 尺寸 隐私 定位 EXIF PNG JPEG JPG HEIC TIFF resize convert image export"),
             ToolEntry(.textScan, "图片转文字", "框选或导入中英文图片", "text.viewfinder", .teal,
                       "OCR 图片识别 屏幕识别 框选屏幕 screen region 截图 文字 中英文 剪贴板 text recognition"),
-            ToolEntry(.plainText, "纯文本工具", "清格式、去重与合并", "textformat", .cyan,
-                      "剪贴板 清除格式 去空格 去重 空行 断行 大小写 字数 行数 格式转换 plain text clipboard"),
+            ToolEntry(.plainText, "纯文本工具", "去重、JSON 与编解码", "textformat", .cyan,
+                      "剪贴板 清除格式 去空格 去重 空行 断行 大小写 字数 行数 格式转换 plain text clipboard JSON 格式化 压缩 校验 URL Base64 编码 解码 format minify validate encode decode"),
             ToolEntry(.pixel, "屏幕取色", "屏幕、图片与主色", "eyedropper", .pink,
                       "HEX RGB HSL 颜色 转换 color picker 吸管 图片取色 色板 主色 像素 palette magnifier"),
             ToolEntry(.qrCode, "二维码", "生成、框选与识别", "qrcode", .indigo,
@@ -51,7 +51,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.layout, "排列与镜像", "调整位置、主屏和镜像", "rectangle.3.group", .indigo,
                       "arrange layout mirror 主显示器 布局"),
             ToolEntry(.groups, "显示器组", "同步多块屏幕的设置", "rectangle.connected.to.line.below", .teal,
-                      "group sync receivers sources 亮度 背光 分组 分项同步 独立来源 同步来源 接收屏幕"),
+                      "group sync receivers sources delta 同步变化量 亮度差 亮度 背光 分组 分项同步 独立来源 同步来源 接收屏幕"),
             ToolEntry(.virtual, "虚拟显示器", "创建和连接虚拟屏幕", "plus.rectangle.on.rectangle", .purple,
                       "virtual display duplicate 虚拟屏复制 复制为新配置 aspect ratio 自定宽高比 比例倍数 匹配实体屏 hidpi 分辨率"),
             ToolEntry(.stream, "画中画与串流", "浮窗、裁剪和视频滤镜", "pip", .pink,
@@ -75,7 +75,7 @@ struct ToolGroup: Identifiable {
         let lid = "内建屏 合盖 铰链 屏盖 开盖 lid hinge"
         var displays = screens.map { screen in
             ToolEntry(.screen(screen.id), screen.name, screen.current.title + " · " + screen.current.rate,
-                      screen.symbol, .blue, "显示器 亮度 画面保护 模式保护 configuration protection 灵活缩放 放大率 已配置 档位 magnification 色彩预设 调光 color presets 刷新率 分辨率 诊断 坏点 灰阶 屏幕检测 屏幕测试 检测图 dead pixel monitor test display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
+                      screen.symbol, .blue, "显示器 亮度 画面保护 模式保护 configuration protection 灵活缩放 放大率 已配置 档位 magnification 色彩预设 调光 color presets 刷新率 分辨率 模式筛选 渲染位深 bit depth mode filters 诊断 坏点 灰阶 屏幕检测 屏幕测试 检测图 dead pixel monitor test display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
                       + (screen.builtIn ? lid + " XDR" : "外接屏 传输色彩 信号格式 色彩格式 signal format RGB YCbCr HDMI-CEC 电视遥控 电视电源 唤醒电视 电视待机 电源联动 tv power 输入源"))
         }
         if let panel {
