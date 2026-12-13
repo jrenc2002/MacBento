@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式、单位换算和时间戳，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分虚拟屏自动化、分项同步、指针定位、截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分检测图、录屏画质、外屏硬件动作、虚拟屏自动化、分项同步、指针定位、截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,7 +35,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.launcher, "快速启动", "找应用、计算与换算", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator 单位换算 英寸 厘米 像素等分 unit conversion 时间换算 时间戳 timestamp unix"),
             ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
-                      "capture screenshot markup annotation 箭头 方框 实心遮盖 截图标注 标注图片 recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
+                      "capture screenshot markup annotation 箭头 方框 实心遮盖 截图标注 标注图片 recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 录屏画质 帧率上限 画面上限 720p 1080p 1440p 2160p fps recording quality 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.imageExport, "图片转换", "批量压缩、缩小与转格式", "photo.stack", .purple,
                       "批量转换 图片压缩 照片 格式 缩放 尺寸 隐私 定位 EXIF PNG JPEG JPG HEIC TIFF resize convert image export"),
             ToolEntry(.textScan, "图片转文字", "框选或导入中英文图片", "text.viewfinder", .teal,
@@ -67,7 +67,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
                       "network remote tv 电视 遥控"),
             ToolEntry(.shortcuts, "快捷键与启动", "菜单栏、按键和登录项", "command", .blue,
-                      "hotkey shortcuts media keys 键盘 顶排 媒体键 亮度键 静音键 音量键 外屏扬声器 DDC/CI 音量与静音 调节目标 volume keys startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化 虚拟屏连接 切换虚拟屏 virtual connection hdr 旋转 角度 rotation")
+                      "hotkey shortcuts media keys 键盘 顶排 媒体键 亮度键 静音键 音量键 外屏扬声器 DDC/CI 音量与静音 调节目标 volume keys startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化 外屏静音 对比度 monitor contrast mute 虚拟屏连接 切换虚拟屏 virtual connection hdr 旋转 角度 rotation")
         ])
     ]
 
@@ -75,7 +75,7 @@ struct ToolGroup: Identifiable {
         let lid = "内建屏 合盖 铰链 屏盖 开盖 lid hinge"
         var displays = screens.map { screen in
             ToolEntry(.screen(screen.id), screen.name, screen.current.title + " · " + screen.current.rate,
-                      screen.symbol, .blue, "显示器 亮度 画面保护 模式保护 configuration protection 灵活缩放 放大率 已配置 档位 magnification 色彩预设 调光 color presets 刷新率 分辨率 诊断 display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
+                      screen.symbol, .blue, "显示器 亮度 画面保护 模式保护 configuration protection 灵活缩放 放大率 已配置 档位 magnification 色彩预设 调光 color presets 刷新率 分辨率 诊断 坏点 灰阶 屏幕检测 屏幕测试 检测图 dead pixel monitor test display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
                       + (screen.builtIn ? lid + " XDR" : "外接屏 传输色彩 信号格式 色彩格式 signal format RGB YCbCr HDMI-CEC 电视遥控 电视电源 唤醒电视 电视待机 电源联动 tv power 输入源"))
         }
         if let panel {
