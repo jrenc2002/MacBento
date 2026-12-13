@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证画面保护、拖动分屏、单位换算、进程详情、选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -120,6 +120,12 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(found("去重 空行"), [.plainText])
         XCTAssertEqual(found("plain text"), [.plainText])
         XCTAssertEqual(found("计算器"), [.launcher])
+        XCTAssertEqual(found("单位换算"), [.launcher])
+        XCTAssertEqual(found("unit conversion"), [.launcher])
+        XCTAssertEqual(found("拖动分屏"), [.tiling])
+        XCTAssertEqual(found("拖边"), [.tiling])
+        XCTAssertEqual(found("子进程"), [.activity])
+        XCTAssertEqual(found("进程详情"), [.activity])
         XCTAssertEqual(found("二维码 PNG"), [.qrCode])
         XCTAssertEqual(found("QR 识别"), [.qrCode])
         XCTAssertEqual(found("电量 监控"), [.battery])
@@ -157,6 +163,8 @@ final class MenuTests: XCTestCase {
         }
         let groups = ToolGroup.catalog(screens: screens, panel: nil)
         XCTAssertEqual(groups.compactMap { $0.matching("色彩预设") }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
+        XCTAssertEqual(groups.compactMap { $0.matching("画面保护") }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
+        XCTAssertEqual(groups.compactMap { $0.matching("XDR") }.flatMap(\.entries).map(\.id), [.screen(1)])
         XCTAssertEqual(groups.compactMap { $0.matching("电视电源") }.flatMap(\.entries).map(\.id), [.screen(2)])
         XCTAssertEqual(groups.compactMap { $0.matching("合盖") }.flatMap(\.entries).map(\.id), [.screen(1)])
     }
