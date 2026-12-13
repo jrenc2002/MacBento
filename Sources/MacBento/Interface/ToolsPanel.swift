@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式、单位换算和时间戳，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 为侧栏与首页提供统一入口。中英文关键词把工具动作指向所属页面，渲染位深指向在线屏幕。ToolsPanel 展示搜索结果或计算卡片。
+ * [OUTPUT]: ToolGroup 为侧栏与首页提供统一入口。中英文关键词把工具动作指向所属页面，分辨率收藏与渲染位深指向在线屏幕。ToolsPanel 展示搜索结果或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,7 +35,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.launcher, "快速启动", "找应用、计算与换算", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator 单位换算 英寸 厘米 像素等分 unit conversion 时间换算 时间戳 timestamp unix"),
             ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
-                      "capture screenshot markup annotation 箭头 方框 实心遮盖 截图标注 标注图片 recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 录屏画质 帧率上限 画面上限 720p 1080p 1440p 2160p fps recording quality 倒计时 剪贴板 图片置顶 浮窗 pin"),
+                      "capture screenshot markup annotation text labels step numbers 文字标注 自动序号 箭头 方框 实心遮盖 截图标注 标注图片 recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 录屏画质 帧率上限 画面上限 720p 1080p 1440p 2160p fps recording quality 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.imageExport, "图片转换", "批量压缩、缩小与转格式", "photo.stack", .purple,
                       "批量转换 图片压缩 照片 格式 缩放 尺寸 隐私 定位 EXIF PNG JPEG JPG HEIC TIFF resize convert image export"),
             ToolEntry(.textScan, "图片转文字", "框选或导入中英文图片", "text.viewfinder", .teal,
@@ -43,13 +43,13 @@ struct ToolGroup: Identifiable {
             ToolEntry(.plainText, "纯文本工具", "去重、JSON 与编解码", "textformat", .cyan,
                       "剪贴板 清除格式 去空格 去重 空行 断行 大小写 字数 行数 格式转换 plain text clipboard JSON 格式化 压缩 校验 URL Base64 编码 解码 format minify validate encode decode"),
             ToolEntry(.pixel, "屏幕取色", "屏幕、图片与主色", "eyedropper", .pink,
-                      "HEX RGB HSL 颜色 转换 color picker 吸管 图片取色 色板 主色 像素 palette magnifier"),
+                      "HEX RGB HSL CSS SwiftUI AppKit unit rgb swatches saved colors 常用颜色 命名色 颜色 转换 color picker 吸管 图片取色 色板 主色 像素 palette magnifier"),
             ToolEntry(.qrCode, "二维码", "生成、框选与识别", "qrcode", .indigo,
                       "二维码 扫码 识别 屏幕识别 框选屏幕 screen region 生成 图片 链接 网址 剪贴板 qr code png")
         ]),
         ToolGroup(id: "工作区", entries: [
             ToolEntry(.layout, "排列与镜像", "调整位置、主屏和镜像", "rectangle.3.group", .indigo,
-                      "arrange layout mirror 主显示器 布局"),
+                      "arrange layout mirror align displays layout preview 主显示器 布局 参照屏对齐 布局预览 重命名布局"),
             ToolEntry(.groups, "显示器组", "同步多块屏幕的设置", "rectangle.connected.to.line.below", .teal,
                       "group sync receivers sources delta 同步变化量 亮度差 亮度 背光 分组 分项同步 独立来源 同步来源 接收屏幕"),
             ToolEntry(.virtual, "虚拟显示器", "创建和连接虚拟屏幕", "plus.rectangle.on.rectangle", .purple,
@@ -75,7 +75,7 @@ struct ToolGroup: Identifiable {
         let lid = "内建屏 合盖 铰链 屏盖 开盖 lid hinge"
         var displays = screens.map { screen in
             ToolEntry(.screen(screen.id), screen.name, screen.current.title + " · " + screen.current.rate,
-                      screen.symbol, .blue, "显示器 亮度 画面保护 模式保护 configuration protection 灵活缩放 放大率 已配置 档位 magnification 色彩预设 调光 color presets 刷新率 分辨率 模式筛选 渲染位深 bit depth mode filters 诊断 坏点 灰阶 屏幕检测 屏幕测试 检测图 dead pixel monitor test display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
+                      screen.symbol, .blue, "显示器 亮度 画面保护 模式保护 configuration protection 灵活缩放 放大率 已配置 档位 magnification 色彩预设 调光 color presets 刷新率 分辨率 模式筛选 分辨率收藏 系统模式 mode slots 渲染位深 bit depth mode filters 诊断 坏点 灰阶 屏幕检测 屏幕测试 检测图 dead pixel monitor test display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
                       + (screen.builtIn ? lid + " XDR" : "外接屏 传输色彩 信号格式 色彩格式 signal format RGB YCbCr HDMI-CEC 电视遥控 电视电源 唤醒电视 电视待机 电源联动 tv power 输入源"))
         }
         if let panel {

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证工具搜索、计算与菜单行为。覆盖双语关键词、内外屏入口、分屏动作、合盖独立开关、屏幕断开、缩放对齐与手动调节。
+ * [OUTPUT]: 验证工具搜索、计算与菜单行为。覆盖布局预览、常用颜色、标注、模式编号等双语关键词、内外屏入口、分屏动作、合盖独立开关、屏幕断开、缩放对齐与手动调节。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -108,6 +108,9 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(found("截屏"), [.capture])
         XCTAssertEqual(found("录屏"), [.capture])
         let tools: [(Page, [String])] = [
+            (.layout, ["参照屏对齐", "布局预览", "重命名布局", "align displays", "layout preview"]),
+            (.pixel, ["常用颜色", "命名色", "CSS", "SwiftUI", "AppKit", "swatches"]),
+            (.capture, ["文字标注", "自动序号", "step numbers", "text labels"]),
             (.groups, ["同步变化量", "亮度差", "delta sync"]),
             (.tiling, ["自定边角", "拖动预设", "snap areas"]),
             (.plainText, ["JSON 格式化", "JSON 压缩", "JSON 校验", "Base64", "URL 编码", "URL 解码", "minify JSON"]),
@@ -189,7 +192,7 @@ final class MenuTests: XCTestCase {
         for term in ["传输色彩", "signal format", "YCbCr"] {
             XCTAssertEqual(groups.compactMap { $0.matching(term) }.flatMap(\.entries).map(\.id), [.screen(2)])
         }
-        for term in ["渲染位深", "bit depth", "模式筛选", "放大率", "已配置", "magnification", "坏点", "灰阶", "屏幕检测", "dead pixel", "monitor test"] {
+        for term in ["分辨率收藏", "系统模式", "mode slots", "渲染位深", "bit depth", "模式筛选", "放大率", "已配置", "magnification", "坏点", "灰阶", "屏幕检测", "dead pixel", "monitor test"] {
             XCTAssertEqual(groups.compactMap { $0.matching(term) }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
         }
         XCTAssertEqual(groups.compactMap { $0.matching("色彩预设") }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
