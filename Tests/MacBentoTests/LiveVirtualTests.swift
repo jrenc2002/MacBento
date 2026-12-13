@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。
- * [OUTPUT]: 核对屏幕分类、物理尺寸与 HiDPI 档位，验证模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效。
+ * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。
+ * [OUTPUT]: 核对屏幕分类、物理尺寸与 HiDPI 档位，验证模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。仅生成采集参数，不启动录制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -92,6 +92,14 @@ final class LiveVirtualTests: XCTestCase {
         }
         try await waitFor("整屏目标") { captureTarget()?.frame.size.width == CGFloat(preferred.width) }
         let target = try XCTUnwrap(captureTarget())
+        let area = CGRect(x: target.frame.minX + 40, y: target.frame.minY + 28, width: 180, height: 72)
+        let selection = try ScreenRegion(area: area, displays: CaptureDisplay.current())
+        XCTAssertEqual(selection.local, CGRect(x: 40, y: 28, width: 180, height: 72))
+        XCTAssertEqual(selection.display, target)
+        let rotation = ReadRotationIntent()
+        rotation.display = ShortcutDisplay(desktop)
+        let originalRotation = try await rotation.perform()
+        XCTAssertEqual(originalRotation.value?.degrees, Int32(CGDisplayRotation(id).rounded()))
         let source = CapturePlan.Origin.panel(microphone: false)
         let movie = CapturePlan(.recordScreen, delay: 3, clipboard: false, origin: source, display: target)
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("unused.mov")
@@ -115,6 +123,9 @@ final class LiveVirtualTests: XCTestCase {
         try await waitFor("切换") { live()?.current == next }
         try await waitFor("整屏边界变化") { captureTarget()?.frame.size.width == CGFloat(next.width) }
         XCTAssertThrowsError(try arguments()) { XCTAssertEqual($0 as? CaptureError, .displayChanged) }
+        XCTAssertFalse(selection.display.available(in: CaptureDisplay.current()))
+        let secondRotation = try await rotation.perform()
+        XCTAssertEqual(secondRotation.value, originalRotation.value)
         trial.revert()
         try await waitFor("还原") { live()?.current == desktop.current }
         try await waitFor("整屏目标还原") { captureTarget() == target }
@@ -169,6 +180,13 @@ final class LiveVirtualTests: XCTestCase {
         autoreleasepool { store.disconnect(profile.id) }
         try await waitFor("断开") { !DisplayCatalog.isOnline(id) && live() == nil }
         XCTAssertNil(captureTarget())
+        XCTAssertFalse(selection.display.available(in: CaptureDisplay.current()))
+        do {
+            _ = try await rotation.perform()
+            XCTFail("断开后不应改读其他屏幕")
+        } catch HardwareError.noDevice {
+            // 断开后保留原来的唯一身份。系统只有一块屏幕时也不能改用主屏。
+        }
         XCTAssertThrowsError(try arguments()) { XCTAssertEqual($0 as? CaptureError, .displayChanged) }
         let state = try await DisplayProperty.connected.read(desktop)
         XCTAssertEqual(state, "off")
