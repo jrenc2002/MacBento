@@ -5,13 +5,13 @@
 - LidCommand.swift 从同一份合盖快照输出角度、判定结果及电源标志。缺测时保留未知，不推断开盖。
 - DisplayCommand.swift 区分结构化请求与普通命令。普通主屏模式只读一次，跳过桌面枚举。混合查询、组合筛选和写入保留完整选屏。
 - JSONInput.swift 识别 json -request 与 -json。按输入顺序解码两层对象，先拒绝重复键、非法参数名、混合入口与冲突操作。
-- JSONCommand.swift 将有序参数交给已有命令校验。复用桌面查询范围。逐项读取，组合写入仅提交一次。重新枚举时按原编号与 UUID 读回。
+- JSONCommand.swift 将有序参数交给已有命令校验。复用桌面查询范围。逐项读取，组合写入仅提交一次。重新枚举时按原设备编号与 UUID 读回。模式编号与请求值使用整数。
 - JSONReply.swift 汇总逐项状态和传统文本，区分请求校验失败与执行失败。模式列表从已选屏快照生成。
 - ScalingCommand.swift 用 ScalingTarget 查询直连屏。复用 ScalingAudit 输出已安装尺寸的可用性。指定草稿时区分宽度步长与放大率间隔，只导出 XML。
-- DisplayRequest.swift 区分仅主屏读取和完整枚举。按系统名称、类型和硬件条件取交集。向 JSON 命令提供已验证的属性和写入确认规则。优先采用校验过的系统 EDID。内屏缺少 EDID 时查询系统记录的产品名。坐标、镜像与睡眠按需核对在线身份。写入要求唯一桌面。HDR 和旋转交给 DisplayTrial 读回确认。切换输入源时将原屏身份带入硬件队列。
-- ModeCommand.swift 命令行指定尺寸、HiDPI 或刷新率。系统快捷指令按完整模式匹配。核对身份与读回后才更新已启用的保护项。读回不符时复用原模式对象。
+- DisplayRequest.swift 区分仅主屏读取和完整枚举。按编号读写始终读取模式列表。按系统名称、类型和硬件条件取交集。向 JSON 命令提供已验证的属性和写入确认规则。优先采用校验过的系统 EDID。内屏缺少 EDID 时查询系统记录的产品名。坐标、镜像与睡眠按需核对在线身份。写入要求唯一桌面。HDR 和旋转交给 DisplayTrial 读回确认。切换输入源时将原屏身份带入硬件队列。
+- ModeCommand.swift 命令行可按当前列表编号切换，或指定尺寸、HiDPI 和刷新率。写入前重建列表，编号对应的完整模式变动时中止。系统快捷指令按完整模式匹配。核对身份与读回后才更新已启用的保护项。读回不符时复用原模式对象。
 - DisplayLevel.swift 将 min、max 和 offset 转换为硬件比例，文本和 JSON 共用量程和选值规则。角度只接收偏移标记。
-- DisplayProperty.swift 用 ModeMetric 统一模式输出。区分镜像组成员、主屏和布局坐标。按需读取产品名、色彩、背光、HDR、DDC 和 EDID。查询余量不点亮测试像素。
+- DisplayProperty.swift 用 ModeMetric 统一模式输出。模式编号来自本次桌面枚举。区分镜像组成员、主屏和布局坐标。按需读取产品名、色彩、背光、HDR、DDC 和 EDID。查询余量不点亮测试像素。
 - DisplayQuery.swift 复用显示器快照与硬件读数。命令行和 MCP 输出相同的 JSON 数据。
 - DisplayMCP.swift 按行收发标准输入输出。仅公开 DisplayQuery 定义的查询，不开放写入和网络端口。
 - README.md 解释脚本、结构化请求与输出、缩放方案 JSON、兼容命令和 MCP 的参数、量纲与限制。

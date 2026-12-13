@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CommandDisplay 校验产品名、镜像和坐标。DisplayMode 提供模式，NSScreen 提供动态余量。
- * [OUTPUT]: 区分系统名称和产品名。按全局逻辑坐标输出位置。镜像表示加入镜像组。
+ * [OUTPUT]: 区分系统名称和产品名。按桌面列表返回当前模式编号。按全局逻辑坐标输出位置。镜像表示加入镜像组。
  * [POS]: 主屏直读和桌面枚举共用 ModeMetric。缺失的坐标或镜像标志不能替换为原点或关闭。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,7 +9,7 @@ import Foundation
 
 enum DisplayProperty: Equatable {
     case mode(ModeMetric), rotation, hdr, edrHeadroom, potentialEDRHeadroom, main, connected, asleep, placement, mirror
-    case name, productName, displayID, uuid, vendor, model, serial, identifiers, modes, rates
+    case name, productName, displayID, uuid, vendor, model, serial, identifiers, modes, modeNumber, rates
     case edid, osEDID, report, ddc(UInt8), capabilities, rawCapabilities, inputs
     case level(DDCFeature), mute, input, apple(AppleMetric)
     case colorProfileURL, preset, presetList
@@ -103,6 +103,7 @@ enum DisplayProperty: Equatable {
         case "placement": self = .placement
         case "identifiers", "displaylist": self = .identifiers
         case "displaymodelist": self = .modes
+        case "displaymodenumber": self = .modeNumber
         case "refreshratelist": self = .rates
         case "edid", "i2cedid": self = .edid
         case "osedid": self = .osEDID
@@ -216,6 +217,9 @@ enum DisplayProperty: Equatable {
                 throw HardwareError.unsupported
             }
             return value ? "on" : "off"
+        case .modeNumber:
+            guard let index = screen.modes.firstIndex(of: screen.current) else { throw HardwareError.unsupported }
+            return String(index)
         case .modes:
             return screen.modes.enumerated().map { index, mode in
                 let scale = mode.hiDPI ? " HiDPI" : ""

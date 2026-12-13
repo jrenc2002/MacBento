@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 仅在显式启用时用 VirtualAutomation 驱动独立 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。ModeInspection 读取虚拟屏标志。JSONCommand 对照主屏与全部桌面读取结果，在已核验虚拟屏上设置并读回模式。
- * [OUTPUT]: 核对快捷指令连接状态、屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、文本与 JSON 命令、快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
+ * [OUTPUT]: 核对快捷指令连接状态、屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、按编号写入并读回、文本与 JSON 命令、快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。仅生成采集参数，不启动录制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -246,6 +246,20 @@ final class LiveVirtualTests: XCTestCase {
             })
             try await waitFor("JSON 命令读回") { live()?.current == mode }
             print("JSON verified", mode.id)
+        }
+        // 列表下标只在当前桌面有效。先重新列出本次连接的虚拟屏，再按它的编号读回。
+        for mode in [next, desktop.current] {
+            let source = try XCTUnwrap(live())
+            let index = try XCTUnwrap(source.modes.firstIndex(of: mode))
+            let target = ["-type=VirtualScreen", "-displayID=\(id)", "-UUID=\(desktop.uuid)"]
+            let numbered = try XCTUnwrap(DisplayRequest(["set"] + target + ["-displayModeNumber=\(index)"]))
+            _ = try await numbered.execute()
+            try await waitFor("模式编号读回") { live()?.current == mode }
+            let read = try XCTUnwrap(DisplayRequest(["get"] + target + ["-displayModeNumber"]))
+            let number = try await read.execute()
+            let actual = try XCTUnwrap(live())
+            XCTAssertEqual(Int(number), actual.modes.firstIndex(of: mode))
+            print("Mode number verified", number, mode.id)
         }
         // 直接执行快捷指令动作，使用同一台已核验虚拟屏的模式选项。
         let query = ModeEntityQuery()

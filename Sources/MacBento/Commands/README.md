@@ -218,6 +218,7 @@ Names can match several desktops. Add `-displayID` or `-UUID` to narrow the sele
 | `name`, `UUID`, `displayID`, `vendor`, `model`, `serial` | 设备标识。也可用 `get -identifier=name` / Device identifiers. Also accepts `get -identifier=name` |
 | `productName` | 显示器产品名。也可用 `get -identifier=productName` / Display product name. Also accepts `get -identifier=productName` |
 | `identifiers` | 逗号分隔的设备对象。`get -identifiers` 列出活动桌面和系统仍能识别的离线内建屏 / Comma-separated objects include active desktops and a missing built-in panel if macOS still identifies it |
+| `displayModeNumber` | 本次列表的当前模式编号，从零开始 / Zero-based index of the current mode in this list |
 | `displayModeList`, `refreshRateList` | 系统公开的模式或当前尺寸的刷新率 / Available modes or rates at the current size |
 | `colorProfileURL` | 当前色彩配置的文件地址 / File URL of the current color profile |
 | `xdrPreset`, `xdrPresetList` | 当前参考模式名称、可用编号和名称。设备不支持时返回错误 / Active preset name and available preset IDs and names. Unsupported displays return an error |
@@ -278,6 +279,10 @@ Select exactly one active desktop. Resolution uses logical dimensions. Set any o
 命令不选择近似值。无法唯一匹配时不写入。系统读回与目标一致才返回 `{"confirmed":true}`。读回不符时，命令核对目标身份后尝试恢复并复查原模式。若设备已更换，不再写入。命令行不显示倒计时确认窗。读回确认只核对系统报告，无法验证面板画面。
 
 The command requires a unique exact match. It returns `{"confirmed":true}` only after the system reports the requested mode. A mismatch triggers an identity check, a rollback attempt if needed and a second read. A replacement display receives no further writes. The CLI has no timed confirmation dialog. Readback verifies the system report and cannot verify the visible image.
+
+用 `get -displayWithMainStatus -displayModeNumber` 获取当前编号。也可在 JSON 中读取整数编号。用 `set -UUID=… -displayModeNumber=N` 单独切换。将 N 换成本次 MacBento 列表中的编号。不要混用尺寸、刷新率或密度参数。编号不跨设备或重连保存。每次先查列表，命令会在写入前再次核对目标行。换屏或重新连接后，旧编号会指向不同模式。
+
+Use `get -displayWithMainStatus -displayModeNumber` for the current index. JSON reports it as an integer. To switch, replace N in `set -UUID=… -displayModeNumber=N` with an index from the current MacBento list. This option takes no size, rate or density flags. Query again after any reconnection. Indices can change between invocations. The command checks the selected row again just before writing.
 
 ## HDR 与旋转 / HDR and rotation
 

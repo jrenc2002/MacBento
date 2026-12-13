@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 注入模拟桌面、合盖读数、设备写入和重新枚举。
- * [OUTPUT]: 验证只读主屏的快照范围、JSON 格式、重复键拒绝、逐项结果和组合写入的设备锁定。
+ * [OUTPUT]: 验证按列表编号读写、编号漂移保护、只读主屏的快照范围、JSON 格式、重复键拒绝、逐项结果和组合写入的设备锁定。
  * [POS]: Commands 离线回归。只用内存中的屏幕与读写记录，不触碰真实设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,61 @@ final class JSONCommandTests: XCTestCase {
         let decoded = try XCTUnwrap(try JSONSerialization.jsonObject(with: response.data) as? [String: Any])
         XCTAssertEqual(decoded["schemaVersion"] as? Int, 1)
         return try XCTUnwrap(decoded["results"] as? [[String: Any]])
+    }
+
+    @MainActor func testModeNumberUsesListIndicesAndNumericJSON() async throws {
+        let first = DisplayMode(width: 960, height: 600, pixelWidth: 1920, pixelHeight: 1200, milliHz: 60_000)
+        let active = screen().current
+        let last = DisplayMode(width: 1440, height: 900, pixelWidth: 2880, pixelHeight: 1800, milliHz: 0)
+        var current = active
+        let snapshot = { DisplayInfo(id: 1, uuid: "one", name: "测试", builtIn: false, primary: true,
+                                     current: current, modes: [first, active, last]) }
+        let text = try XCTUnwrap(DisplayRequest(["get", "-displayModeNumber"]))
+        XCTAssertTrue(text.catalogQuery.includeModes)
+        let value = try await text.read(desktops: [snapshot()], panel: nil)
+        XCTAssertEqual(value, "1")
+        let reply = await JSONCommand.respond(["get", "-displayModeNumber", "-displayModeList", "-json"],
+                                              screens: { _ in [snapshot()] })
+        let list = try results(reply)
+        XCTAssertEqual(list.first?["value"] as? Int, 1)
+        let modes = try XCTUnwrap(list.last?["value"] as? [[String: Any]])
+        XCTAssertEqual(modes.filter { $0["current"] as? Bool == true }.first?["modeNumber"] as? Int, 1)
+        let args = json(#"{"commands":["set","get"],"parameters":{"displayWithMainStatus":null,"displayModeNumber":"2"}}"#)
+        var writes = 0
+        let changed = await JSONCommand.respond(args, screens: { query in
+            XCTAssertTrue(query.includeModes)
+            XCTAssertFalse(query.mainOnly)
+            return [snapshot()]
+        }, write: { change, display in
+            guard case let .mode(command) = change else { return XCTFail("必须走模式试用校验") }
+            try command.apply(to: display, available: [last, first, last], matches: { true },
+                              read: { current }, write: { current = $0; writes += 1; return true })
+        })
+        XCTAssertTrue(changed.success)
+        XCTAssertEqual(writes, 1)
+        XCTAssertEqual(current, last)
+        let entries = try results(changed)
+        XCTAssertEqual(entries.first?["requestedValue"] as? Int, 2)
+        XCTAssertEqual(entries.last?["value"] as? Int, 2)
+    }
+
+    func testModeNumberRejectsUnknownMixedOrShiftedRows() throws {
+        let prefix = ["set", "-displayWithMainStatus"]
+        for n in ["-1", "+0", "0.5", "", "０", "99999999999999999999"] {
+            XCTAssertNil(DisplayRequest(prefix + ["-displayModeNumber=" + n]))
+        }
+        XCTAssertNil(DisplayRequest(["set", "-displayModeNumber=0"]))
+        for other in ["-resolution=1280x720", "-hiDPI=on", "-refreshRate=60Hz", "-displayModeNumber=1"] {
+            XCTAssertNil(DisplayRequest(prefix + ["-displayModeNumber=0", other]))
+        }
+        let extra = DisplayMode(width: 800, height: 600, pixelWidth: 800, pixelHeight: 600, milliHz: 60_000)
+        for n in [0, 1] {
+            let cmd = try XCTUnwrap(ModeCommand([("displaymodenumber", String(n))]))
+            let panel = screen()
+            XCTAssertThrowsError(try cmd.apply(to: panel, available: [extra, panel.current],
+                                                matches: { true }, read: { panel.current },
+                                                write: { _ in XCTFail("编号已变，禁止写入"); return false }))
+        }
     }
 
     @MainActor func testOnlyUnqualifiedMainReadsSkipOtherDesktops() async throws {

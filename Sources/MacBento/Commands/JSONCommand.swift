@@ -1,6 +1,6 @@
 /**
  * [INPUT]: JSONInput 给出有序命令参数。DisplayRequest 提供快照范围。LidCommand 和 SystemColorCommand 校验各自的操作。
- * [OUTPUT]: JSONCommand 返回可写入标准输出的 JSONReply。逐项保留错误，组合命令只写入一次。
+ * [OUTPUT]: JSONCommand 返回可写入标准输出的 JSONReply。模式编号以整数回显。逐项保留错误，组合命令只写入一次。
  * [POS]: CLI 的结构化入口。显示器硬件仍由 DisplayWrite 访问。组合请求重新枚举原屏，不重新解释主屏或鼠标位置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -118,7 +118,9 @@ enum JSONCommand {
 
     private static func requested(_ change: DisplayWrite, _ original: String?) -> Any? {
         switch change {
-        case .mode: return original
+        case .mode(let mode):
+            if let number = mode.number { return number }
+            return original
         case .adjustment(.rotation(let value, _)): return value
         case .adjustment(.hdr(let value)), .mute(let value), .autoBrightness(let value): return value
         case .input(let number): return number

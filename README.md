@@ -734,6 +734,10 @@ For an online internal panel, `get -builtIn=on -connected -asleep` returns `on,o
 
 Use these commands to enable HDR, set an absolute angle or turn relative to the current angle. Each requires a supported independent display. MacBento checks two consecutive readings after each write.
 
+`get -displayModeNumber` 查询主屏在本次模式列表中的编号。按编号切换前，请先[重查对应屏幕的列表](Sources/MacBento/Commands/README.md)。
+
+Use `get -displayModeNumber` for the main display’s current list index. Recheck the target display’s [mode list](Sources/MacBento/Commands/README.md) before switching by index.
+
 `set -UUID=… -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz` 立即切换指定屏幕。可省略任意一项以保留当前值。命令行不显示试用窗口。读回不符时尝试恢复原模式。
 
 This command immediately switches the specified display. Omit individual mode options to keep their current values. The CLI has no preview window. It attempts to restore the previous mode if verification fails.

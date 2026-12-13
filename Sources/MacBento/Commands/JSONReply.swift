@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收通过校验的设备、逐项结果和原始文本。系统读数与模式列表来自同一快照。
- * [OUTPUT]: JSONReply 汇总每项状态和类型化值，同时保留原命令输出及成功标志。
+ * [OUTPUT]: JSONReply 汇总每项状态、数值模式编号和类型化值，同时保留原命令输出及成功标志。
  * [POS]: JSON 命令的序列化边界，不再查询设备。失败项带原因，不把缺测当成零或关闭。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -70,7 +70,7 @@ struct JSONReply {
         switch property {
         case .mode(.hiDPI), .main, .asleep, .connected, .mirror, .mute, .hdr, .apple(.auto):
             value = text == "on"
-        case .displayID, .vendor, .model, .serial, .rotation, .input, .ddc:
+        case .modeNumber, .displayID, .vendor, .model, .serial, .rotation, .input, .ddc:
             if let number = Int(text) { value = number }
             if case let .ddc(code) = property { fields["qualifiers"] = ["vcp": Int(code)] }
         case .apple(.nits), .apple(.ambient), .potentialEDRHeadroom, .edrHeadroom:

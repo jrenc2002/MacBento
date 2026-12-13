@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 命令行给出部分模式条件，快捷指令给出包含渲染像素的完整模式。DisplayCatalog 枚举实际选项。
- * [OUTPUT]: ModeCommand 核对模式与设备身份后切换。读回不符时恢复旧模式。成功后仅更新已启用的保护项。
+ * [INPUT]: 命令行给出列表编号或部分模式条件，快捷指令给出包含渲染像素的完整模式。DisplayCatalog 枚举实际选项。
+ * [OUTPUT]: ModeCommand 按编号时先复核排序，核对模式与设备身份后切换。读回不符时恢复旧模式。成功后仅更新已启用的保护项。
  * [POS]: 两个自动化入口共用匹配、提交和还原路径。离线测试只注入读写闭包。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,6 +24,7 @@ struct ModeCommand: Equatable {
     private(set) var size: Size?
     private(set) var hiDPI: Bool?
     private(set) var milliHz: Int?
+    private(set) var number: Int?
     private var exact: DisplayMode?
 
     init(exact: DisplayMode) { self.exact = exact }
@@ -33,6 +34,10 @@ struct ModeCommand: Equatable {
         for (key, text) in fields {
             guard let text else { return nil }
             switch key {
+            case "displaymodenumber" where fields.count == 1:
+                guard !text.isEmpty, text.utf8.allSatisfy({ (48...57).contains($0) }),
+                      let index = UInt32(text) else { return nil }
+                number = Int(index)
             case "resolution" where size == nil:
                 guard let parsed = Size(text) else { return nil }
                 size = parsed
@@ -63,6 +68,11 @@ struct ModeCommand: Equatable {
 
     // MARK: - 省略条件沿用当前值。刷新率单独变化时还要保留实际渲染尺寸。
     func select(current: DisplayMode, available: [DisplayMode]) throws -> DisplayMode {
+        if let number {
+            let ordered = DisplayCatalog.orderedModes(available, current: current)
+            guard ordered.indices.contains(number) else { throw Failure.unavailable }
+            return ordered[number]
+        }
         if let exact {
             guard exact == current || available.contains(exact) else { throw Failure.unavailable }
             return exact
@@ -114,6 +124,9 @@ struct ModeCommand: Equatable {
                read: () -> DisplayMode?, write: (DisplayMode) -> Bool) throws -> DisplayMode {
         let original = screen.current
         let selected = try select(current: original, available: available)
+        if let number {
+            guard screen.modes.indices.contains(number), screen.modes[number] == selected else { throw Failure.changed }
+        }
         guard read() == original, matches() else { throw Failure.changed }
         guard selected != original else { return selected }
         let accepted = write(selected)

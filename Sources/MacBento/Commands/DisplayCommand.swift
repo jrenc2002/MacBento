@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式的属性。另行分派 JSON、缩放、合盖、色彩与 MCP。
- * [OUTPUT]: 主屏文本查询共用一份快照。导出保留原始 XML。JSON 命令将错误写入结构化响应，普通命令仍使用标准错误。
+ * [OUTPUT]: 主屏文本查询共用一份快照。帮助列出编号查询与切换。导出保留原始 XML。JSON 命令将错误写入结构化响应，普通命令仍使用标准错误。
  * [POS]: 无窗口入口。带额外条件的主屏请求仍交给桌面枚举。MCP 只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -96,7 +96,8 @@ enum DisplayCommand {
       --cli set DISPLAY brightness|contrast|volume 0..100
       --cli set DISPLAY input 1..255
       get [TARGET] -resolution -hiDPI -refreshRate
-      get [TARGET] -displayModeList | -refreshRateList
+      get [TARGET] -displayModeList | -displayModeNumber | -refreshRateList
+      set TARGET -displayModeNumber=N            按本次列表编号切换 / Select a current list index
       set TARGET -resolution=1920x1080 -hiDPI=on -refreshRate=60Hz
       get [TARGET] -hdr -rotation -identifier=name
       get [TARGET] -placement -main -mirror       位置、主屏与镜像组 / Placement, main and mirror status
