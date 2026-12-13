@@ -374,6 +374,16 @@ In Advanced, check the panel’s potential headroom. Above 1×, click 检测 3 �
 
 The reference at 1× is SDR white. This ratio alone cannot determine luminance in nits. The test leaves backlight settings untouched and reads no desktop content. The passive query `--cli read main edrHeadroom potentialEDRHeadroom` draws no highlight.
 
+**外屏传输色彩 / External display signal format**
+
+在“高级 → 传输色彩”查当前连接的格式。试用需 Apple 芯片、macOS 27、独立直连外屏和可用的非公开接口。当前格式必须可还原。可选项取系统列表和驱动候选的交集，保持当前传输曲线。切换前请核对编码、位深与电平范围。
+
+确认试用后，显示器会短暂重连，存在黑屏风险。连续两次读回一致后才可保留。15 秒未确认则尝试还原。屏幕或格式被其他程序更改时停止覆盖。更改仅在本次运行中生效。外屏实际写入和恢复尚未实测。[格式说明](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/color-mode/)
+
+Under Advanced → 传输色彩, inspect the active connection format. Trials require Apple silicon, macOS 27, a directly connected independent monitor and working private interfaces. The original format must be available for rollback. Choices preserve the transfer function and require agreement between the system and driver. Check encoding, bit depth and signal range before starting.
+
+A trial may briefly interrupt video or leave the display blank. Keeping a change requires two matching readings. Without confirmation, the app attempts rollback after 15 seconds. A conflicting change stops further writes. The configuration is limited to this session. Switching and recovery on an external monitor remain unverified. [Format guide](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/color-mode/)
+
 **内建 XDR 亮度试用 / Built-in XDR brightness trial**
 
 ![模拟界面，未连接 XDR 测试屏 / Sample interface without a physical XDR test panel](Packaging/XDRTrial.png)
@@ -709,7 +719,7 @@ This command immediately switches the specified display. Omit individual mode op
 - 软件音效已用合成音频测试。权限弹窗、实际回放、设备兼容性与端到端延迟尚未实测。没有将音效与显示器的 DDC 音量联动。
 - 顶排媒体键已用合成系统事件验证。未在授权后的真实键盘上验证拦截和连按。电量提醒使用模拟权限和通知，未实发。
 - 分屏用合成窗口验证，截屏和录屏已验证参数、选区和模拟授权。用合成影片核验音轨。未测试真实麦克风与权限弹窗。未移动其他应用的窗口，未采集真实桌面。图片识别用内存中的中英文测试图验证。
-- 实体屏只可切换系统实际提供的档位。尚缺持续 XDR 超亮、强制切换信号色彩格式、全桌面三维色表、完整电视协议、复杂自动化与多语言界面等功能。
+- 实体屏只可切换系统实际提供的档位。尚缺持续 XDR 超亮、跨传输曲线的色彩格式切换、全桌面三维色表、完整电视协议、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
 - Only manually entered private addresses are used. Yamaha and Philips use plain HTTP. LG and Samsung default to verified encrypted connections, with an optional plaintext mode for legacy devices. Pairing credentials use Keychain. Use a trusted LAN.
 - ICC generation requires a matrix RGB profile. Apps bypassing ColorSync and some HDR content skip these adjustments.
@@ -718,7 +728,7 @@ This command immediately switches the specified display. Omit individual mode op
 - Audio tests use synthetic samples. The permission prompt, real playback, hardware compatibility and end-to-end latency remain unverified. Display DDC volume is separate from the software audio path.
 - Media keys use synthetic system events in tests. Real keyboard interception and repeats after authorization remain unverified. Battery alerts use simulated authorization and delivery in tests.
 - Tiling tests use simulated windows. Capture tests cover arguments, region geometry, simulated permission and synthetic movies with and without audio. Microphone capture and live permission prompts remain unverified. Moving other apps’ windows and recording a real desktop remain unverified. Text recognition was tested on a synthetic Chinese and English image.
-- Physical displays can switch only to modes exposed by macOS. Remaining gaps include sustained XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, broader TV protocols, advanced automation and localization.
+- Physical displays can switch only to modes exposed by macOS. Remaining gaps include sustained XDR brightness expansion, switching between transfer functions through signal formats, desktop-wide 3D LUTs, broader TV protocols, advanced automation and localization.
 
 ## 实机测试 / Live test
 

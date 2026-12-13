@@ -1,6 +1,6 @@
 /**
  * [INPUT]: EDRProbeTarget 锁定屏幕与模式。EDRSurface 提供亮点。ToneCurve 和 ColorSync 提供原曲线与配置。IOKit 提供低电量警告。试用期间复用铰链传感器，确认屏盖打开。
- * [OUTPUT]: XDRTrial 提供单次限时试用、停止结果与占用状态。复用 DisplayTrial 互斥。颜色或配置写入前先交还色表。
+ * [OUTPUT]: XDRTrial 提供单次限时试用、停止结果与占用状态。通过 DisplayTrial 与传输色彩等显示试用互斥。颜色或配置写入前先交还色表。
  * [POS]: Color 的实验路径。只有试用期间持有亮点、计时和系统订阅。不改硬件背光，不保存增益。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -139,7 +139,7 @@ final class XDRTrial: ObservableObject {
             let panel = try target.active()
             let request = try target.change(gain: gain)
             let marker = try EDRSurface(screen: panel)
-            guard DisplayTrial.shared.reserveXDR() else {
+            guard DisplayTrial.shared.reserve(.xdr) else {
                 marker.close()
                 throw XDRIssue.occupied
             }
@@ -210,7 +210,7 @@ final class XDRTrial: ObservableObject {
             surface = nil
             screen = nil
             change = nil
-            DisplayTrial.shared.releaseXDR()
+            DisplayTrial.shared.release(.xdr)
             Self.current = nil
             seconds = 0
         }

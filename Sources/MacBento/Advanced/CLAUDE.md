@@ -8,10 +8,14 @@
 - BuiltInRecovery.swift 用屏盖位置和屏幕状态区分断开、合盖和镜像。重连前再次核对设备身份。
 - DisplayAdjustment.swift 只允许 HDR 与四分之一圈旋转。用同一桌面连续两次读数确认，设备或改值冲突时不再写入。
 - AdvancedProtection.swift 与模式保护共用按屏记录。[画面保护](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/configuration-protection/)先恢复旋转，再恢复 HDR。确认后只恢复刚撤下的项目。能力缺失时仍可停用。
-- DisplayTrial.swift 协调自动化、画面保护、XDR 与手动试用互斥。XDR 释放后沿用现有恢复通知。自动试用前撤下单项，原编号或 UUID 失效时停止还原。复用显示器睡眠请求。核实手动重连和试用结果。仅自动恢复本次运行断开的显示器。
-- AdvancedPanel.swift 用原生表单呈现能力和错误。分别接入画面保护、模拟合盖与按屏防休眠。仅为理论余量高于标准白色的屏幕显示 EDRProbe。已识别的独立内建 XDR 屏另有色表试用。摄像头区域开关复用模式试用。离线后保留独立确认窗。
+- DisplayTrial.swift 协调自动化、画面保护、XDR、传输色彩与手动试用互斥。按类型占用和释放，沿用恢复通知。自动试用前撤下单项，原编号或 UUID 失效时停止还原。复用显示器睡眠请求。核实手动重连和试用结果。仅自动恢复本次运行断开的显示器。
+- AdvancedPanel.swift 用原生表单呈现能力和错误。传输色彩与候选格式复用同一轮信号读数。分别接入画面保护、模拟合盖与按屏防休眠。仅为理论余量高于标准白色的屏幕显示 EDRProbe。已识别的独立内建 XDR 屏另有色表试用。摄像头区域开关复用模式试用。离线后保留独立确认窗。
 - CameraArea.swift 核对原生尺寸、摄像头两侧区域及安全模式。只接受同宽、同密度、同刷新率的唯一配对。
-- DisplaySignal.swift 从系统指定的 IOKit 路径读取当前时序。过滤虚拟与不安全的颜色组合，仅列出候选格式。
+- DisplaySignal.swift 从系统指定的 IOKit 路径读取当前时序。过滤虚拟与不安全的颜色组合。可辨识项另供传输色彩复核。
+- SignalMode.swift 按索引读取 SkyLight 选中行。归一两种范围及采样编号。只允许同一传输曲线下可还原的交集，读回两次再允许保留。
+- SignalTarget.swift 仅在 macOS 27 的 Apple 芯片上解析四项接口。复用直连驱动与独立桌面核验。应用级配置提交前重查时序、原值和候选。
+- SignalTrial.swift 试用独占 DisplayTrial。独立窗口倒计时十五秒。撤销时只还原本次写入的格式。试用结束即释放计时和窗口。
+- SignalSection.swift 复用本轮检测的设备路径与时序。显示选中格式、可试用项和限制原因。重检清空待选项。用户确认后才开启试用。
 
 断开前再次检查实体屏。仅在应用生命周期内提交断开操作。
 [基础款 M3 的内建屏](https://github.com/waydabber/BetterDisplay/issues/4723) 保持连接，防止无法重新点亮。
@@ -25,5 +29,8 @@
 
 [连接格式](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/color-mode/) 与渲染位深分开。仅将 DPTimingModeId 用作时序编号。
 [IOAV 编码](https://forums.macrumors.com/threads/diy-5k-monitor-success.2253100/page-21?post=32158478) 中，DynamicRange 表示电平范围，EOTF 表示传递曲线。候选评分不证明当前选中状态。
+
+[SkyLight 读数](https://github.com/Evariops/PixelsMatters/blob/ab2881c745f6980d4b2b7fba2fc2e515883fe35c/Sources/Monitors/System/PrivateAPI.swift)给出当前索引。
+[应用级提交](https://github.com/nerln/punto/blob/bddc60770aa04ba786d9394eb2242d162c16cc04/Sources/VirtualDisplayBridge/NativeOutputBridge.m)复用系统事务，按值传入四个字。接口未公开。未实测外屏切换。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

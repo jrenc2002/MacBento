@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取设备、信号和摄像头区域。EDRProbe 按需检测余量。仅识别到独立内建 XDR 时提供色表试用。Workspace 提供模拟合盖、内屏与模式试用。AwakeSession 按 UUID 保存防休眠规则。
+ * [INPUT]: 读取设备、信号和摄像头区域。SignalSection 核对直连外屏当前传输色彩。EDRProbe 按需检测余量。仅识别到独立内建 XDR 时提供色表试用。Workspace 提供模拟合盖、内屏与模式试用。AwakeSession 按 UUID 保存防休眠规则。
  * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
  * [POS]: Advanced 的原生界面。按设备暴露操作和画面保护，在任一在线屏幕上提供重新连接入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -43,6 +43,9 @@ struct AdvancedPanel: View {
                 EDRProbe(display: display)
                 if supportsXDR { XDRSection(display: display) }
             }
+            if let display, !display.builtIn {
+                SignalSection(display: display, signal: signal, revision: signalRevision)
+            }
             if let signal { signalSection(signal) }
             connection
             Section("睡眠") {
@@ -72,8 +75,10 @@ struct AdvancedPanel: View {
         .onChange(of: display?.current) { cameraArea = display.flatMap(CameraArea.inspect) }
         .task(id: signalRevision) {
             guard let path = AdvancedDisplayAPI.signalPath(displayID), !trial.busy else { return }
-            let result = await Task.detached(priority: .utility) { DisplaySignal.read(at: path) }.value
-            guard !Task.isCancelled, AdvancedDisplayAPI.signalPath(displayID) == path else { return }
+            let revision = signalRevision
+            let result = await Task.detached(priority: .utility) { DisplaySignal.read(at: path, revision: revision) }.value
+            guard !Task.isCancelled, revision == signalRevision,
+                  AdvancedDisplayAPI.signalPath(displayID) == path else { return }
             signal = result
         }
         .onChange(of: trial.busy) { if !trial.busy { refresh() } }
@@ -150,7 +155,7 @@ struct AdvancedPanel: View {
         } header: {
             Text("信号格式")
         } footer: {
-            Text("仅显示当前分辨率和刷新率下的候选格式。暂时无法确认或切换当前传输的色彩格式。")
+            Text("这里列出驱动声明的候选格式。可读取当前格式的外屏会另外显示“传输色彩”。")
         }
     }
 

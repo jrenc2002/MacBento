@@ -1,20 +1,23 @@
 /**
  * [INPUT]: 接收 CoreDisplay 为当前屏幕给出的设备路径，依赖 IOKit 读取时序编号与候选颜色表。
- * [OUTPUT]: DisplaySignal 提供当前物理信号。SignalFormat 描述该时序下驱动列出的颜色组合。
- * [POS]: Advanced 的只读传输诊断。分开呈现当前时序和候选格式，避免将渲染位深当作连线位深。
+ * [OUTPUT]: DisplaySignal 提供检测轮次、设备路径和当前物理时序。SignalFormat 给出驱动候选格式及可比对的 SkyLight 描述。
+ * [POS]: Advanced 的只读传输诊断。SignalTarget 将候选表用于交叉核验。仅凭它无法判断当前选中项。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import IOKit
 
 struct DisplaySignal: Sendable {
+    let revision: Int?
+    let path: String?
+    let timingID: Int?
     let width, height: Int
     let refresh: Double?
     let transport: String?
     let candidates: [SignalFormat]
 
     // MARK: - 只查目标路径。时序在读取期间变化时丢弃旧表。
-    static func read(at path: String) -> Self? {
+    static func read(at path: String, revision: Int? = nil) -> Self? {
         guard path.hasPrefix("IOService:/") else { return nil }
         let entry = IORegistryEntryCopyFromPath(kIOMainPortDefault, path as CFString)
         guard entry != 0 else { return nil }
@@ -29,15 +32,19 @@ struct DisplaySignal: Sendable {
               let height = property("DisplayHeight") as? Int else { return nil }
         let transport = property("Transport") as? [String: String]
         guard property("DPTimingModeId") as? Int == id else { return nil }
-        return Self(active: active, width: width, height: height, transport: transport)
+        return Self(active: active, width: width, height: height, transport: transport, revision: revision, path: path)
     }
 
-    init?(active: [String: Any], width: Int, height: Int, transport: [String: String]?) {
+    init?(active: [String: Any], width: Int, height: Int, transport: [String: String]?,
+          revision: Int? = nil, path: String? = nil) {
         guard width > 0, height > 0,
               let horizontal = active["HorizontalAttributes"] as? [String: Any],
               let vertical = active["VerticalAttributes"] as? [String: Any],
               horizontal["Active"] as? Int == width,
               vertical["Active"] as? Int == height else { return nil }
+        self.revision = revision
+        self.path = path
+        timingID = active["ID"] as? Int
         self.width = width
         self.height = height
         let rates = ["PreciseSyncRate", "SyncRate"].compactMap { vertical[$0] as? Int }
@@ -74,6 +81,7 @@ struct DisplaySignal: Sendable {
 // MARK: - IOAV 的 DynamicRange 表示信号电平。高动态范围由 EOTF 表达。
 struct SignalFormat: Sendable, Identifiable {
     let id: Int
+    let link: SignalMode?
     let encoding, depth, range, transfer, color: String
     let compressed: Bool
 
@@ -81,6 +89,7 @@ struct SignalFormat: Sendable, Identifiable {
         guard let codec = row["PixelEncoding"] as? Int, let bits = row["Depth"] as? Int, bits > 0,
               let levels = row["DynamicRange"] as? Int, let curve = row["EOTF"] as? Int else { return nil }
         self.id = id
+        link = SignalMode.ioAV(depth: bits, levels: levels, transfer: curve, encoding: codec)
         self.compressed = compressed
         encoding = Self.encodings[codec] ?? "编码 \(codec)"
         depth = "\(bits) 位"
