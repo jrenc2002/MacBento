@@ -5,7 +5,7 @@
 
 **macOS 14+ · SwiftUI + AppKit · MIT · 0.29.0**
 
-[免费下载完整版 / Download the free universal app](https://github.com/jrenc2002/MacBento/releases/download/v0.29.0/MacBento-universal.zip) · [SHA-256](https://github.com/jrenc2002/MacBento/releases/download/v0.29.0/MacBento-universal.zip.sha256) · [更新说明 / Release notes](https://github.com/jrenc2002/MacBento/releases/tag/v0.29.0)
+**[免费下载 DMG 安装包 / Download the free DMG](https://github.com/jrenc2002/MacBento/releases/download/v0.29.0/MacBento-universal.dmg)** · [DMG SHA-256](https://github.com/jrenc2002/MacBento/releases/download/v0.29.0/MacBento-universal.dmg.sha256) · [备用 ZIP / ZIP archive](https://github.com/jrenc2002/MacBento/releases/download/v0.29.0/MacBento-universal.zip) · [ZIP SHA-256](https://github.com/jrenc2002/MacBento/releases/download/v0.29.0/MacBento-universal.zip.sha256) · [更新说明 / Release notes](https://github.com/jrenc2002/MacBento/releases/tag/v0.29.0)
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -49,9 +49,9 @@ These native views use sample data. The Activity panel samples the process list 
 
 [全部版本 / All releases](https://github.com/jrenc2002/MacBento/releases) · [性能测试 / Benchmarks](Benchmarks/README.md) · [MIT 许可 / License](LICENSE)
 
-0.29.0 正式版（构建 32）免费开源。通用包已用 Developer ID 签名并通过苹果公证。解压后退出旧版，将 `MacBento.app` 拖入“应用程序”再打开。从临时签名的预览版升级后，系统可能要求重新授权。自行构建请用带 macOS 14.2 或更新版本 SDK 的 Xcode。已验证 Swift 6.4.2。
+0.29.0 正式版（构建 32）免费开源。DMG 和应用均已用 Developer ID 签名并通过苹果公证。退出旧版，双击打开 DMG，将 MacBento 拖入右侧的“应用程序”（Applications）文件夹。再从“应用程序”打开 MacBento。若下载 ZIP，请先解压。从临时签名的预览版升级后，系统可能要求重新授权。自行构建请用带 macOS 14.2 或更新版本 SDK 的 Xcode。已验证 Swift 6.4.2。
 
-Version 0.29.0 (build 32) is free and open source. The universal app is Developer ID signed and notarized by Apple. Unzip the download, quit the previous version, drag `MacBento.app` into Applications and open it. macOS may request permissions again when upgrading from an ad hoc preview. To build locally, use Xcode with the macOS 14.2 SDK or later. Tested with Swift 6.4.2.
+Version 0.29.0 (build 32) is free and open source. The DMG and the universal app are Developer ID signed and notarized by Apple. Quit the old version, open the DMG and drag MacBento into the Applications folder on the right. Launch it from Applications. If you downloaded the ZIP, unzip it first. macOS may request permissions again when upgrading from an ad hoc preview. To build locally, use Xcode with the macOS 14.2 SDK or later. Tested with Swift 6.4.2.
 
 ```sh
 git clone https://github.com/jrenc2002/MacBento.git
