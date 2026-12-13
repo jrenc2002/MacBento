@@ -68,6 +68,7 @@
 
 - VirtualTests.swift 验证首选模式反馈隔离、物理尺寸、同比例范围、横竖切换、关联条件与手动接管。
 - LiveVirtualTests.swift 显式启用后创建临时虚拟屏。核对分类、毫米尺寸、自动缩放、模式保护、命令行和快捷指令切换与断开后的桌面。只生成采集参数，验证变更尺寸和断开会拒绝旧目标。
+- ColorIntentTests.swift 验证调色指令的重连、同名替换、坏档隔离、身份验证和越界拦截。按需读取当前屏幕的软件状态。
 - ShortcutIntentTests.swift 验证苹果快捷指令的屏幕重连、模式搜索和写入验证。可选实机读取合盖与当前模式。
 
 - DiagnosticsTests.swift 验证产品名截断、CTA 音频、色彩、两份 EDID 差异与覆盖导出。

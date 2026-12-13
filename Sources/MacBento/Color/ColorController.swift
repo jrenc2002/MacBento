@@ -1,6 +1,6 @@
 /**
  * [INPUT]: ColorPresetChange 校验单屏预设。ModeRecovery 复核指向的桌面。ProfileQuickChoice 解析收藏。ToneCurve 与 ProfileSelection 读写显示状态。
- * [OUTPUT]: ColorController.shared 按屏暂停曲线，应用或撤销预设，限时试用 ICC。菜单和按键可试用指定或相邻收藏。截屏时可隐藏调光遮罩。
+ * [OUTPUT]: ColorController.current 供未加载工作区的应用退出时检查。shared 按屏暂停曲线，应用或撤销预设，限时试用 ICC。菜单和按键可试用指定或相邻收藏。截屏时可隐藏调光遮罩。
  * [POS]: Color 的主线程状态源。独立确认窗和色彩页共用连续时钟与原配置。退出时按 UUID 核对试用并撤回。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,7 +26,13 @@ final class ShadeVisibility {
 
 @MainActor
 final class ColorController: ObservableObject {
-    static let shared = ColorController()
+    private(set) static var current: ColorController?
+    static var shared: ColorController {
+        if let current { return current }
+        let controller = ColorController()
+        current = controller
+        return controller
+    }
 
     private struct Session {
         let uuid: CFUUID?

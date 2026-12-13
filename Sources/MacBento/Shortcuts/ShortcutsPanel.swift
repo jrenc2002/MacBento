@@ -45,8 +45,10 @@ struct ShortcutsPanel: View {
                         }
                     } label: {
                         Text("在动作搜索中输入 MacBento")
-                        Text("读取屏盖、电量、亮度和显示模式。调整背光、分辨率、夜览和原彩显示。")
+                        Text("读取屏盖、电量、亮度和显示模式。调整背光、软件亮度、分辨率、调色、夜览和原彩显示。")
                     }
+                    Text("先在“色彩”页保存预设，再用“应用屏幕色彩预设”或“撤销屏幕色彩预设”。")
+                        .font(.callout).foregroundStyle(.secondary)
                     Text("切换模式会立即生效。可先获取当前显示模式，保存为变量，稍后再切回。")
                         .font(.callout).foregroundStyle(.secondary)
                 } else {

@@ -40,7 +40,8 @@ xcrun appintentsmetadataprocessor --toolchain-dir "${swiftc%/usr/bin/swiftc}" \
 # --- 即使没有读到任何动作，部分版本的提取器仍会返回成功。 ---
 data="$work/Metadata.appintents/extract.actionsdata"
 for action in ReadBrightness SetBrightness ReadDisplayMode SetDisplayMode SetNightShift SetTrueTone \
-              ReadHingeAngle ReadLidClosed ReadBatteryPercent; do
+              ReadSoftwareBrightness SetSoftwareBrightness ReadToneEnabled SetToneEnabled \
+              ApplyColorPreset UndoColorPreset ReadHingeAngle ReadLidClosed ReadBatteryPercent; do
     if [[ $(plutil -extract "actions.${action}Intent.isDiscoverable" raw "$data") != true ]]; then
         echo "缺少快捷指令动作 / Missing Shortcuts action: ${action}Intent" >&2
         exit 1
