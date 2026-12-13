@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收命令行 min、max、value 和 offset，以及硬件通道的归一化读数。
- * [OUTPUT]: DisplayLevel 转换脚本量程和设备比例，区分绝对值、增量与查询边界。
+ * [OUTPUT]: DisplayLevel 转换脚本量程和设备比例，向文本与 JSON 输出提供同一套有效边界与选值规则。
  * [POS]: 单屏连续控制共用此规则。角度只允许使用偏移标记，不能改量程。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,8 +20,9 @@ struct DisplayLevel: Equatable {
     private var includeValue = false
     private(set) var offset = false
 
-    private var minimum: Double { lower.bound ?? 0 }
-    private var maximum: Double { upper.bound ?? 1 }
+    var minimum: Double { lower.bound ?? 0 }
+    var maximum: Double { upper.bound ?? 1 }
+    var showsValue: Bool { includeValue || (lower != .requested && upper != .requested) }
     private var span: Double { maximum - minimum }
     var valid: Bool { span.isFinite && span > 0 }
     var allowsAngle: Bool { lower == .omitted && upper == .omitted && !includeValue }
@@ -62,7 +63,7 @@ struct DisplayLevel: Equatable {
     func output(fraction: Double) -> String {
         let value = minimum + fraction * span
         var result = [Double]()
-        if includeValue || (lower != .requested && upper != .requested) { result.append(value) }
+        if showsValue { result.append(value) }
         if lower == .requested { result.append(minimum) }
         if upper == .requested { result.append(maximum) }
         return result.map { String(format: "%.15g", $0) }.joined(separator: ",")

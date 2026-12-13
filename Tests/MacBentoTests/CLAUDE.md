@@ -115,6 +115,7 @@
 - DisplaySelectionTests.swift 用内屏多语言词典和合成 EDID 区分产品名与桌面名称。验证选屏交集、镜像标志、负坐标与只读约束。
 - SignalTrialTests.swift 使用合成链路验证格式交集、双读、超时还原、冲突停止和 XDR 互斥。
 - DisplayAdjustmentTests.swift 用内存读写验证 HDR 与旋转语法、方向环绕、取消、目标变化与恢复复查。
+- JSONCommandTests.swift 验证请求去重、按序读取、逐项状态和错误、组合写入与换屏保护。
 - CommandTests.swift 验证主屏直读、已安装缩放状态与离线 XML、模式组合与回退、合盖与睡眠、选屏、色彩、余量只读和 MCP 边界。
 - DisplayActionTests.swift 用合成读数验证完整模式、可变刷新率、背光量化误差和读写期间换屏。
 

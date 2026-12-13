@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 通过 AdvancedDisplayAPI 读取设备类别和系统 EDID。用 EDIDRecord 校验产品名。只有内屏缺少 EDID 时查询系统产品名。
- * [OUTPUT]: DisplayRequest 取条件交集。产品名筛选只用于查询。写入仍要求唯一桌面。HDR 与旋转须读回确认。输入源切换把 UUID 交给硬件队列。
+ * [OUTPUT]: DisplayRequest 取条件交集。JSON 输出沿用已验证的属性名和顺序。产品名筛选只用于查询。写入仍要求唯一桌面。HDR 与旋转须读回确认。输入源切换把 UUID 交给硬件队列。
  * [POS]: 按需采集镜像、坐标与识别数据。前后核对设备身份，防止复用编号时选错屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -155,6 +155,15 @@ enum DisplayWrite: Equatable {
         }
     }
 
+    var verifiesResult: Bool {
+        switch self {
+        case .mode, .adjustment: true
+        default: false
+        }
+    }
+
+    var successText: String { verifiesResult ? #"{"confirmed":true}"# : #"{"submitted":true}"# }
+
     @MainActor func submit(to screen: DisplayInfo) async throws {
         guard DisplayCatalog.identity(screen.id) == screen.uuid else { throw HardwareError.noDevice }
         switch self {
@@ -189,7 +198,7 @@ struct DisplayRequest: Equatable {
         write = nil
     }
 
-    init?(_ args: [String]) {
+    init?(_ args: [String], onFields: ([(String, String?)]) -> Void = { _ in }) {
         guard let operation = args.first, operation == "get" || operation == "set" else { return nil }
         var selectors = [DisplayTarget]()
         var properties = [DisplayProperty]()
@@ -261,6 +270,7 @@ struct DisplayRequest: Equatable {
             self.target = target
             self.properties = []
             self.write = write
+            onFields(fields)
             return
         }
 
@@ -284,6 +294,7 @@ struct DisplayRequest: Equatable {
         self.target = target ?? (properties == [.identifiers] ? .all : .main)
         self.properties = properties
         self.write = nil
+        onFields(fields)
     }
 
     @MainActor
@@ -293,10 +304,7 @@ struct DisplayRequest: Equatable {
         if let write {
             let screens = try target.select(desktops, requireUnique: true)
             try await write.submit(to: screens[0])
-            switch write {
-            case .mode, .adjustment: return #"{"confirmed":true}"#
-            default: return #"{"submitted":true}"#
-            }
+            return write.successText
         }
         let panel = target.needsPanel ? AdvancedDisplayAPI.missingBuiltIn(among: desktops) : nil
         return try await read(desktops: desktops, panel: panel)

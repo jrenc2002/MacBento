@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口和菜单事件。
- * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 独立恢复防休眠规则、已启用的拖动分屏、电视联动和电量提醒。按需创建合盖控制器、工作区和主窗口。快捷指令读取试用状态。退出时等待系统声音录屏封装，撤回传输色彩和 XDR 试用，再恢复调色。
+ * [OUTPUT]: Launcher 分派普通命令和 JSON 请求，非法输入也保留无窗口路径。DisplayDelegate 独立恢复防休眠规则、已启用的拖动分屏、电视联动和电量提醒。按需创建合盖控制器、工作区和主窗口。快捷指令读取试用状态。退出时等待系统声音录屏封装，撤回传输色彩和 XDR 试用，再恢复调色。
  * [POS]: 桌面变更只订阅一次。工作区接管原有控制器和恢复记录。注册快捷键前先安装主菜单。退出时释放已开启的顶排媒体键。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,7 +11,7 @@ import Combine
 enum Launcher {
     @MainActor static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
-        if let flag = args.first, ["--cli", "--mcp", "--help", "get", "set", "toggle", "help"].contains(flag) {
+        if let flag = args.first, ["--cli", "--mcp", "--help", "json", "-json", "--json", "get", "set", "toggle", "help"].contains(flag) {
             exit(await DisplayCommand.run(args))
         }
         launch()

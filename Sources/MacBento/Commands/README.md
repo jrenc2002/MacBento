@@ -31,17 +31,37 @@ Replace `DISPLAY` with an ID or UUID from `--cli list`. IDs can change after rec
 ### 主屏当前模式 / Current mode of the main display
 
 `get` 省略目标或仅指定 `-displayWithMainStatus` 时，与 `--cli read main` 共用同一条读取路径。
-只查 `resolution`、`pixelResolution`、`hiDPI`、`refreshRate` 中的一项或多项时，命令只读取一次主屏当前模式，跳过桌面枚举。
+普通文本命令只查 `resolution`、`pixelResolution`、`hiDPI`、`refreshRate` 中的一项或多项时，命令只读取一次主屏当前模式，跳过桌面枚举。
 结果保留属性顺序和重复项。加入其他属性或额外选屏条件时，命令仍会枚举桌面。
 
 `get` with no selector or only `-displayWithMainStatus` uses the same lookup as `--cli read main`.
-Queries limited to `resolution`, `pixelResolution`, `hiDPI` and `refreshRate` read the current main display mode once and skip desktop enumeration.
+Plain text queries limited to `resolution`, `pixelResolution`, `hiDPI` and `refreshRate` read the current main display mode once and skip desktop enumeration.
 Output preserves order and repeated fields. Additional properties or selectors keep the full desktop lookup.
 
 ```sh
 "$MACBENTO" get -displayWithMainStatus -resolution
 "$MACBENTO" --cli read main resolution pixelResolution hiDPI refreshRate
 ```
+
+## 结构化请求与输出 / Structured requests and responses
+
+使用 [BetterDisplay JSON 语法](https://betterdisplay.pro/guide/integration/json-input/)传入一个请求。也可在普通命令后加一次 `-json`。这两个入口都返回结构化结果。参数名省略前导连字符。值只能是字符串，无值标记用 `null`。不要重复参数、嵌套命令或在对象之外添加选择器。
+
+Send one request using the [BetterDisplay JSON syntax](https://betterdisplay.pro/guide/integration/json-input/) or append one bare `-json` flag to an ordinary command. Both produce structured results. Omit leading hyphens in parameter names. Use strings for values and `null` for flags. Duplicate parameters, nested commands and extra selectors outside the object are rejected.
+
+```sh
+"$MACBENTO" json -request='{"requestID":"demo","commands":["get"],"parameters":{"displayWithMainStatus":null,"resolution":null,"hiDPI":null}}'
+"$MACBENTO" get -displayWithMainStatus -resolution -hiDPI -json
+"$MACBENTO" get -lidAngle -lidClosed -json
+```
+
+支持本页已有的 `get`、`set`、`toggle`，以及 `["set","get"]`。组合操作先写一次再读回。屏幕写入要求唯一目标。读回时原屏编号和 UUID 必须都匹配。硬件已提交不代表硬件已接受。此入口不创建虚拟屏，不接受远程调用，也不执行任意命令。
+
+Supported operations are the existing `get`, `set` and `toggle` commands and `["set","get"]`. The latter submits once and reads back. Display writes require one target. Readback requires the original display ID and UUID. A submitted hardware request does not guarantee application. This entry point does not create virtual displays, accept remote requests or execute arbitrary commands.
+
+响应按原参数顺序列出每块屏幕的 `results`。检查 `summary` 中的成功、失败和跳过项，再读取 `legacy.payload` 的文本。请求可带 `requestID` 或 `uuid`。MacBento 使用 macOS 的显示器编号和 UUID，不提供其他应用的 `tagID`。即使失败也向标准输出写 JSON。退出码 0 表示全部成功，1 表示执行失败，2 表示请求无效。
+
+The response lists each display’s `results` in parameter order. Check `summary` for successes, failures and skipped items before using the text in `legacy.payload`. Requests may include `requestID` or `uuid`. MacBento uses macOS display IDs and UUIDs and has no external app `tagID`. Output goes to stdout even on failure. Exit codes are 0 for full success, 1 for execution failure and 2 for an invalid request.
 
 ## 缩放预览 / Scaling preview
 

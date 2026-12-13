@@ -664,6 +664,10 @@ Choose a playing output, enter a name and click 保存当前画面设置 (Save p
 
 ## 自动化 / Automation
 
+可在普通命令末尾添加 `-json`，也可传入 `json -request='{"commands":["get"],"parameters":{"displayWithMainStatus":null,"resolution":null}}'`。两种写法都返回逐项结果。支持单条读取、设置、切换及写入后读回。见[结构化请求与输出](Sources/MacBento/Commands/README.md)。
+
+Append `-json` to an ordinary command or supply `json -request` with the object above. Both return itemized results. Supported operations include get, set, toggle and a set followed by a readback. See [structured requests and responses](Sources/MacBento/Commands/README.md).
+
 ```sh
 app=dist/MacBento.app/Contents/MacOS/MacBento
 "$app" --help

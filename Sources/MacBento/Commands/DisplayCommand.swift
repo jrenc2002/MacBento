@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式的属性。另行分派缩放、合盖、色彩与 MCP。
- * [OUTPUT]: 帮助列出 HDR、角度和读回规则。区分系统名称和产品名。主屏模式查询共用一份快照。导出保留原始 XML。错误只送到标准错误。
+ * [INPUT]: 从 DisplayRequest 识别只需主屏当前模式的属性。另行分派 JSON、缩放、合盖、色彩与 MCP。
+ * [OUTPUT]: 主屏文本查询共用一份快照。导出保留原始 XML。JSON 命令将错误写入结构化响应，普通命令仍使用标准错误。
  * [POS]: 无窗口入口。带额外条件的主屏请求仍交给桌面枚举。MCP 只使用 DisplayQuery。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -82,6 +82,8 @@ enum DisplayCommand {
     MacBento — 用法 / Usage
       --cli resolution                            主屏逻辑分辨率 / Main display resolution
       --cli list                                  列出显示器 / List displays
+      json -request='{"commands":["get"],"parameters":{"displayWithMainStatus":null,"resolution":null}}'
+      get [TARGET] -resolution -json              结构化结果 / Structured response
       --cli lid                                   合盖诊断 JSON / Lid diagnostic JSON
       get -lidAngle -lidClosed                    铰链角度和合盖状态 / Hinge degrees and lid state
       get -builtIn=on -asleep                     在线内屏的睡眠状态 / Online built-in display sleep state
@@ -143,6 +145,11 @@ enum DisplayCommand {
     }
 
     static func run(_ arguments: [String]) async -> Int32 {
+        if JSONCommand.handles(arguments) {
+            let reply = await JSONCommand.respond(arguments)
+            print(String(decoding: reply.data, as: UTF8.self))
+            return reply.success ? 0 : (reply.issue == nil ? 1 : 2)
+        }
         guard let action = CommandAction(arguments) else {
             let reason = "命令不受支持或参数无效。Unsupported command or invalid arguments.\n"
             FileHandle.standardError.write(Data((reason + help + "\n").utf8))
