@@ -1,6 +1,6 @@
 /**
  * [INPUT]: WindowVisibility 报告可见性。ActivitySession 提供快照和趋势。ActivityDetailPage 交付身份已核验的亲属。
- * [OUTPUT]: ActivityPanel 提供整机概览与暂停开关。ActivityProcessTable 保留筛选和排序。ActivityNavigation 只记录进程身份。
+ * [OUTPUT]: ActivityPanel 提供整机概览与暂停。ActivityProcessTable 保留筛选和排序。ActivityNavigation 只记录进程身份。ActivityPlot 为整机和进程绘制趋势。
  * [POS]: 活动监控的唯一入口。返回时按启动时刻复核进程。页面隐藏即释放快照和返回记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -112,7 +112,7 @@ struct ActivityProcessTable: View {
                             ProcessLine(row: row).frame(height: 42).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityHint("查看线程、运行时长和父子进程")
+                        .accessibilityHint("查看进程趋势、线程、运行时长和父子进程")
                         .overlay(alignment: .bottom) { Divider().opacity(0.5) }
                     }
                     if rows.isEmpty {
@@ -219,25 +219,48 @@ private struct ActivitySummary: View {
                 Text(value).font(.system(.title, design: .rounded, weight: .semibold)).monospacedDigit()
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }.lineLimit(1).layoutPriority(1)
-            Canvas { context, size in
-                guard !values.isEmpty else { return }
-                let plot = CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
-                guard !plot.isEmpty else { return }
-                let step = plot.width / 29
-                let origin = 30 - values.count
-                var path = Path()
-                for (i, ratio) in values.enumerated() {
-                    let point = CGPoint(x: plot.minX + CGFloat(i + origin) * step, y: plot.minY + (1 - ratio) * plot.height)
-                    if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                }
-                if let point = path.currentPoint {
-                    context.fill(Path(ellipseIn: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6)),
-                                 with: .color(tint))
-                }
-                context.stroke(path, with: .color(tint), lineWidth: 2)
-            }.frame(height: 52).padding(.trailing, 3).accessibilityHidden(true)
+            ActivityPlot(values: values, tint: tint) { $0 }
+                .frame(height: 52).padding(.trailing, 3)
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(tint.opacity(0.075), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+// MARK: - 横轴按采样轮次对齐。缺测切断线段，孤立读数仍显示为点。
+struct ActivityPlot<Value>: View {
+    let values: [Value]
+    let tint: Color
+    let ratio: (Value) -> Double?
+
+    var body: some View {
+        Canvas { context, size in
+            let plot = CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
+            guard !plot.isEmpty, !values.isEmpty else { return }
+            let step = plot.width / CGFloat(ActivityFrame.trendLimit - 1)
+            let origin = ActivityFrame.trendLimit - values.count
+            var path = Path()
+            var connected = false
+            var dots = Path()
+            for (i, value) in values.enumerated() {
+                guard let level = ratio(value), level.isFinite else {
+                    connected = false
+                    continue
+                }
+                let point = CGPoint(x: plot.minX + CGFloat(i + origin) * step,
+                                    y: plot.maxY - min(1, max(0, level)) * plot.height)
+                if connected { path.addLine(to: point) } else { path.move(to: point) }
+                let latest = i == values.count - 1
+                if latest || !connected {
+                    let radius: CGFloat = latest ? 3 : 1.5
+                    dots.addEllipse(in: CGRect(x: point.x - radius, y: point.y - radius,
+                                               width: radius * 2, height: radius * 2))
+                }
+                connected = true
+            }
+            context.stroke(path, with: .color(tint), lineWidth: 2)
+            context.fill(dots, with: .color(tint))
+        }
+        .accessibilityHidden(true)
     }
 }

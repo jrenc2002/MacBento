@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 窗口可见性与刷新间隔决定读数时机。后台采样器串行读取整机和进程计数。
- * [OUTPUT]: ActivitySession 发布当次快照和有限的整机趋势。ActivityFrame 标记每轮采样时刻，按 CPU、内存或磁盘读写排序。
+ * [OUTPUT]: ActivitySession 发布快照和整机趋势。ActivityFrame 标记采样时刻，定义趋势长度及 CPU、内存与磁盘读写排序。
  * [POS]: 活动监控页独占的会话。应用启动、菜单和工具搜索均不创建采样器。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@ import Combine
 import Foundation
 
 struct ActivityFrame: Sendable {
+    static let trendLimit = 30
     let system: SystemReading
     let processes: [ProcessReading]
     let sampledAt = ContinuousClock.now
@@ -113,7 +114,7 @@ final class ActivitySession: ObservableObject {
     }
 
     static func push(_ value: Double, into series: inout [Double]) {
-        if series.count == 30 { series.removeFirst() }
+        if series.count == ActivityFrame.trendLimit { series.removeFirst() }
         series.append(min(1, max(0, value)))
     }
 }

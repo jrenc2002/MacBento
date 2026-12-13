@@ -225,13 +225,13 @@ Battery reads remaining, full and design capacity when the panel becomes visible
 
 Enable menu-bar-only launch under Shortcuts. Mode protection, layout protection, automatic virtual display connections, native media keys and global shortcuts load the workspace at startup. If only simulated lid closure is enabled, its controller runs independently. Opening tools loads display modes and window menus while keeping the same controller and pending restorations. Manual-only virtual displays and empty shortcut lists do not trigger background startup.
 
-点击进程行可查看运行时长、线程总数、运行中线程、父进程和最多 16 个子进程。只使用核对过的短名称，不读路径或命令参数。进程退出、编号复用或权限受限时不沿用旧详情。点按已核验的父进程或子进程名称即可跳转。按 Esc 逐层返回。暂停时仅展示已有读数。返回列表保留搜索和排序。
+点击进程行可查看运行时长、线程总数、运行中线程、父进程和最多 16 个子进程。只使用核对过的短名称，不读路径或命令参数。进程退出、编号复用或权限受限时不沿用旧详情。点按已核验的父进程或子进程名称即可跳转。按 Esc 逐层返回。暂停时仅展示已有读数。返回列表保留搜索和排序。打开详情才记录当前进程的 CPU、记账内存和磁盘读写速率。每项曲线按最近 30 次采样的峰值缩放。缺测处留空。暂停时冻结，换进程或隐藏详情即清空。
 
 打开“活动监控”才创建采样器。默认每 5 秒更新，可改为 2 或 10 秒。暂停时仅保留画面。切页、最小化、窗口完全被遮住或关闭时，取消采样并清空快照。只保留上一轮差分计数、一份进程列表和每条趋势最近的 30 个点。每行记录占 64 字节，另计名称等动态数据。可读进程数低于计数表容量一半时，按实际数量重建。不会写入磁盘或结束其他进程。
 
 整机 CPU 按全部核心计算。进程 CPU 以一个满载核心为 100%。整机内存用匿名页减可回收页，再加有线页与压缩器实际占用页估算。进程列显示系统记账内存。磁盘总览显示启动数据卷可用容量。进程表复用同一次系统查询，按实际间隔计算每秒读写字节数。该读数汇总所有卷。网速汇总运行中的 `en` 数字接口。首轮和缺失读数显示为横线。
 
-Select a process for uptime, total and running threads, the parent and up to 16 children. Only verified short names appear. Paths and arguments stay private. Old details are discarded on exit, PID reuse or failed access. Click a verified parent or child name to inspect it. Press Esc to step back. While paused, navigation uses only the frozen sample. Returning to the list keeps the filter and sort order.
+Select a process for uptime, total and running threads, the parent and up to 16 children. Only verified short names appear. Paths and arguments stay private. Old details are discarded on exit, PID reuse or failed access. Click a verified parent or child name to inspect it. Press Esc to step back. While paused, navigation uses only the frozen sample. Returning to the list keeps the filter and sort order. Opening details starts a history of CPU, physical footprint and disk read and write rates for that process. Each chart scales to its own peak over the last 30 samples. Missing rates leave gaps. Pausing freezes the charts. Switching processes or hiding details clears them.
 
 Opening Activity creates the sampler. It refreshes every 5 seconds by default, with 2 and 10 seconds available. Pause retains the visible values. Switching pages, minimizing, fully covering or closing the window cancels sampling and clears the snapshot. Only the previous counters, one process list and 30 points per trend are kept in memory. Each row occupies 64 bytes plus dynamic storage such as names. The counter table shrinks when readable processes fall below half its capacity. The monitor saves no logs and cannot terminate processes.
 

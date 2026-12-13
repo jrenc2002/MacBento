@@ -1,7 +1,7 @@
 /**
- * [INPUT]: ActivityProcessTable 提供当前帧和返回记录。ProcessDetail 只为已复核的亲属提供名称。
- * [OUTPUT]: ActivityDetailRequest 把亲属编号绑定到采样帧。ActivityDetailPage 按进程与帧读取。ActivityDetailView 提供跳转和逐层返回。
- * [POS]: 详情与排行共享采样节拍。换进程或换帧取消旧任务。暂停时仅在原快照上跳转。
+ * [INPUT]: ActivityProcessTable 提供当前帧和返回记录。ProcessDetail 核验亲属。ProcessTrend 从当前行提取趋势。
+ * [OUTPUT]: ActivityDetailRequest 把亲属编号绑定到采样帧。ActivityDetailPage 按帧更新。ActivityDetailView 显示四项峰值和趋势，支持跳转与返回。
+ * [POS]: 详情与排行共享采样节拍。换进程或换帧取消旧任务。暂停冻结趋势，离页释放详情与曲线。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -29,20 +29,27 @@ struct ActivityDetailPage: View {
     let paused: Bool
     @Binding var navigation: ActivityNavigation
     @State private var response: (request: ActivityDetailRequest, detail: ProcessDetail?)?
+    @State private var trend = ProcessTrend()
 
     var body: some View {
         let request = ActivityDetailRequest(row, in: frame)
         let matches = response?.request == request
         let current = matches || (!paused && response?.request.process == request.process) ? response : nil
         ActivityDetailView(row: row, detail: current?.detail, paused: paused, loading: current == nil,
-                           navigation: $navigation, follow: matches ? follow : nil)
+                           navigation: $navigation, follow: matches ? follow : nil, trend: trend)
+            .onChange(of: request, initial: true) {
+                trend.record(row, at: request.sampledAt, paused: paused)
+            }
             .task(id: paused ? nil : request) {
                 guard !paused else { return }
                 let next = await ProcessDetail.sample(row, rows: frame.processes)
                 guard !Task.isCancelled, navigation.selected == request.process else { return }
                 response = (request, next)
             }
-            .onDisappear { response = nil }
+            .onDisappear {
+                response = nil
+                trend.clear()
+            }
     }
 
     private func follow(_ id: Int32) {
@@ -60,6 +67,7 @@ struct ActivityDetailView: View {
     let loading: Bool
     @Binding var navigation: ActivityNavigation
     let follow: ((Int32) -> Void)?
+    var trend = ProcessTrend()
 
     var body: some View {
         VStack(spacing: 12) {
@@ -83,13 +91,14 @@ struct ActivityDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 10) {
-                        value("CPU", ActivityUnits.percent(row.cpu))
-                        value("记账内存", ActivityUnits.bytes(row.footprint))
-                        value("磁盘读出", ActivityUnits.rate(row.readPerSecond))
-                        value("磁盘写入", ActivityUnits.rate(row.writtenPerSecond))
+                        metric("CPU", .cpu, ActivityUnits.percent(row.cpu), tint: .blue)
+                        metric("记账内存", .memory, ActivityUnits.bytes(row.footprint), tint: .purple)
+                        metric("磁盘读出", .read, ActivityUnits.rate(row.readPerSecond), tint: .teal)
+                        metric("磁盘写入", .write, ActivityUnits.rate(row.writtenPerSecond), tint: .orange)
                     }
                     .padding(12)
                     .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                    .help("最近最多 \(ActivityFrame.trendLimit) 次采样。各项按自身峰值缩放。缺测处留空。")
 
                     if let detail {
                         HStack(spacing: 12) {
@@ -151,6 +160,32 @@ struct ActivityDetailView: View {
         }
         .padding(.horizontal, 12)
         .contentShape(Rectangle())
+    }
+
+    private func metric(_ label: String, _ metric: ActivityFrame.Order, _ reading: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            value(label, reading)
+            if trend.matches(row) {
+                let peak = trend.peak(metric)
+                ActivityPlot(values: trend.points, tint: tint) { point in
+                    guard let peak, let value = point.value(metric) else { return nil }
+                    return peak > 0 ? value / peak : 0
+                }
+                .frame(height: 36)
+                Text("峰值 " + peakText(peak, metric))
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func peakText(_ peak: Double?, _ metric: ActivityFrame.Order) -> String {
+        switch metric {
+        case .cpu: ActivityUnits.percent(peak)
+        case .memory: ActivityUnits.bytes(peak.flatMap { UInt64(exactly: $0) })
+        case .read, .write: ActivityUnits.rate(peak)
+        }
     }
 
     private func value(_ label: String, _ reading: String) -> some View {
