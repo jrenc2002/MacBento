@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。
- * [OUTPUT]: 核对屏幕分类、物理尺寸、录屏选区和相邻放大率，验证搜索、模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
+ * [OUTPUT]: 核对屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。仅生成采集参数，不启动录制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -42,13 +42,18 @@ final class LiveVirtualTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = VirtualStore(defaults: defaults)
-        var profile = store.draft()
-        profile.width = 1280
-        profile.height = 720
+        var draft = VirtualDraft(store.draft())
+        let shape = try XCTUnwrap(VirtualMatch.custom(width: 16, height: 9, longEdge: 1280, hiDPI: true))
+        draft.apply(shape, associate: nil)
+        draft.spacing = .multiple
+        draft.start = "80"
+        draft.end = "100"
+        draft.multiple = "1"
+        var profile = draft.preview
         profile.size = .inches(27)
-        profile.scaleRange = VirtualScaleRange(start: 80, end: 80, step: 1)
-        XCTAssertEqual(profile.modes.map(\.width), [1280, 1024])
-        // 同一份放大率草稿只在内存生成。把 200% 到 205% 交给虚拟屏，保留原来的 80% 自动模式。
+        let widths = Array(stride(from: UInt32(1280), through: 1024, by: -16))
+        XCTAssertEqual(profile.modes.map(\.width), widths)
+        // 同一份放大率草稿只在内存生成。把 200% 到 205% 交给虚拟屏，保留 80% 至 100% 的精确比例模式。
         var plan = ScalingPlan()
         plan.flexible = true
         plan.magnificationStep = 1
@@ -61,7 +66,7 @@ final class LiveVirtualTests: XCTestCase {
         profile.customModes = fine.sizes.filter { $0.width != 1280 }.map {
             VirtualMode(width: UInt32($0.width), height: UInt32($0.height), refreshRate: 60)
         }
-        XCTAssertEqual(profile.automaticModes.map(\.width), [1024])
+        XCTAssertEqual(profile.automaticModes.map(\.width), Array(widths.dropFirst()))
         let expected = try XCTUnwrap(profile.physicalSize)
         store.save(profile)
         autoreleasepool { store.connect(profile) }
@@ -97,6 +102,7 @@ final class LiveVirtualTests: XCTestCase {
                     && $0.pixelHeight == mode.height * 2
             })
         }
+        print("Ratio steps verified", widths.count, "total requested", profile.modes.count)
         let available = ScalingAvailability(modes: hidpi, rotated: false)
         XCTAssertTrue(Set(fine.sizes).isSubset(of: available.high))
         var search = ModeFilter()
