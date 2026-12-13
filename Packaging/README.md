@@ -4,6 +4,14 @@
 
 以下预览使用示例数据。These views use sample data.
 
+| 窗口微调 / Window adjustments | 进程趋势 / Process trends |
+|---|---|
+| ![移动、贴边和缩放 / Move, align and resize](WindowStep.png) | ![四项趋势与峰值 / Four process charts and peaks](ProcessTrend.png) |
+
+| 截图裁剪 / Crop a screenshot | 渲染位深 / Render depth |
+|---|---|
+| ![可撤销裁剪 / Undoable crops](CaptureCrop.png) | ![每通道十位 / Ten bits per channel](ModeDepth.png) |
+
 | 参照屏对齐 / Align to Display | 收藏与系统模式 / Favorite and system modes |
 |---|---|
 | ![贴边对齐与已存布局 / Align screen edges and preview saved layouts](LayoutAlignment.png) | ![快速试用和暂不可用的收藏 / Timed previews and unavailable modes](ModeQuickPicks.png) |

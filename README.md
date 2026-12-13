@@ -3,7 +3,7 @@
 <h1 align="center">MacBento</h1>
 <p align="center">一盒 Mac 常用工具 · Everyday utilities for your Mac</p>
 
-**macOS 14+ · SwiftUI + AppKit · MIT · 0.28.0 preview**
+**macOS 14+ · SwiftUI + AppKit · MIT · 0.29.0 preview**
 
 MacBento 把常用 Mac 工具放在一个原生应用里。通过菜单栏分屏、截图、录屏和查看电量。也可调节显示器、搜索应用、提取图片文字、生成或识别二维码、在屏幕上取色。界面为简体中文。
 
@@ -21,6 +21,14 @@ Formerly OpenBetterDisplay. MacBento keeps the original bundle identifier to reu
 
 The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterDisplay) as a reference. MacBento is an independent project. Feature parity is incomplete.
 
+| 窗口微调 / Window adjustments | 进程趋势 / Process trends |
+|---|---|
+| ![移动、贴边和缩放 / Move, align and resize](Packaging/WindowStep.png) | ![四项趋势与峰值 / Four process charts and peaks](Packaging/ProcessTrend.png) |
+
+| 截图裁剪 / Crop a screenshot | 渲染位深 / Render depth |
+|---|---|
+| ![可撤销裁剪 / Undoable crops](Packaging/CaptureCrop.png) | ![每通道十位 / Ten bits per channel](Packaging/ModeDepth.png) |
+
 | 参照屏对齐 / Align to Display | 收藏与系统模式 / Favorite and system modes |
 |---|---|
 | ![贴边对齐与已存布局 / Align screen edges and preview saved layouts](Packaging/LayoutAlignment.png) | ![快速试用和暂不可用的收藏 / Timed previews and unavailable modes](Packaging/ModeQuickPicks.png) |
@@ -28,14 +36,6 @@ The display tools use [BetterDisplay 5.3.3](https://github.com/waydabber/BetterD
 | 文字与序号 / Labels and steps | 常用颜色 / Named colors |
 |---|---|
 | ![标记操作顺序 / Number steps in a screenshot](Packaging/AnnotationLabels.png) | ![保存命名色与复制颜色代码 / Save named colors and copy code](Packaging/ColorSwatches.png) |
-
-| 自定分屏区域 / Snap areas | 文本编解码 / Text codecs |
-|---|---|
-| ![把左边设为写作区 / Map the left edge to a writing layout](Packaging/SnapAreas.png) | ![在本机排版 JSON / Format JSON locally](Packaging/TextCodecs.png) |
-
-| 同步变化量 / Relative sync | 模式筛选 / Mode filters |
-|---|---|
-| ![主屏发起硬件亮度同步 / Follow backlight changes from the main screen](Packaging/GroupDelta.png) | ![多选比例、刷新率和渲染位深 / Filter by multiple ratios, rates and rendering depths](Packaging/ModeFilters.png) |
 
 [查看全部原生界面 / Browse the gallery](Packaging/README.md)
 

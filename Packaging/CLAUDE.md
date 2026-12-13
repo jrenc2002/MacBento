@@ -10,6 +10,10 @@
 - README.md 汇集按工具分类的双语界面预览，仅引用同目录示例图。
 - GroupRoutes.png 用三块示例屏幕展示硬件亮度的来源、接收与主屏限制。
 - TimeConversion.png 展示同一时间的本地时间、UTC、Unix 秒和毫秒。
+- WindowStep.png 展示三种步长与同屏微移、贴边、缩放和还原。
+- ProcessTrend.png 展示合成进程的四项趋势、峰值和缺测断点。
+- CaptureCrop.png 用缩放预览示例展示裁剪后的像素范围与撤销按钮。
+- ModeDepth.png 展示当前模式与每通道十位筛选。
 - LayoutAlignment.png 用双屏草稿展示方向、锚点和已存布局缩略图。
 - ModeQuickPicks.png 展示五个收藏位和系统模式，缺席模式不可试用。
 - AnnotationLabels.png 在分屏示例图中标记序号和单行文字。
