@@ -85,6 +85,14 @@ Supply two JSON-capable MacBento builds to time identical structured requests. A
 MACBENTO_APP=dist/0.27.0/MacBento.app MACBENTO_BASELINE=dist/0.26.0/MacBento.app swift Benchmarks/resolution.swift --json
 ```
 
+设置两个 MacBento 路径后，用 `--mode-list` 比较主屏模式列表。计时后验证编号连续、包含主屏尺寸，且每次返回的完整列表逐字节相同。
+
+Set both MacBento paths and use `--mode-list` to compare primary display mode lists. After timing, verify consecutive indices, presence of the current desktop size and byte-identical complete lists for every call.
+
+```sh
+MACBENTO_APP=dist/0.28.0/MacBento.app MACBENTO_BASELINE=dist/0.27.0/MacBento.app swift Benchmarks/resolution.swift --mode-list
+```
+
 ## 显示模式搜索 / Display mode search
 
 只编入正式筛选器与依赖。以 64 个桌面尺寸、两种密度和五档刷新率生成 640 个模式。预热一次后，按空查询、桌面尺寸、密度、比例与刷新率组合、放大率与密度组合、无匹配的顺序执行 100 轮。每次核对返回模式和顺序。内存只统计测量进程。测量不包含设备枚举、表格绘制和真实按键。
