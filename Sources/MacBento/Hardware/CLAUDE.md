@@ -7,7 +7,8 @@ BacklightSample.swift: 按屏幕 UUID 记住组合选项。菜单仅读取有效
 DDC.swift: 校验地址、长度、控制码和校验和。任意控制码只允许查询，写入限定在已知功能。
 DDCCapabilities.swift: 按偏移拼接能力字符串。仅从 VCP 的 60 子项提取输入源，保留设备声明原文。
 MonitorConnection.swift: 按硬件标识唯一匹配显示通道和系统端口 EDID。CEC 单独要求唯一外接屏并提取 AV 注册编号。封装 Apple 芯片与 Intel 的总线差异。
-DisplayHardware.swift: 在串行队列中核实在线状态与指定身份。切换输入源前后围绕当前值读取复核 UUID。按硬件量程报告误差。默认快照只读五项，亮度报告、能力声明、RGB 增益、黑电平与 CEC 均按需查询。
+MonitorAudio.swift: 以设备量程合并步长。静音只接受 1 或 2。读写前后核对屏幕，结果以读回为准。
+DisplayHardware.swift: 外屏音量键只在清醒的实体屏上读写单项。在串行队列中核实在线状态与指定身份。切换输入源前后围绕当前值读取复核 UUID。按硬件量程报告误差。默认快照只读五项，亮度报告、能力声明、RGB 增益、黑电平与 CEC 均按需查询。
 CEC.swift: 校验 HDMI 物理地址与已有播放地址。合成音量键按下、松开及输入请求。先排除旧发送标志。通道确认不推断电视状态。
 CECDevice.swift: Apple 芯片上按次读取唯一的 CEC 通道。每帧复核屏幕、完整 EDID、端口与播放地址。系统接口缺失时停用。
 InputPreset.swift: 以 UUID 隔离输入源存档。保留组内顺序，排除隐藏项。关闭自定后优先使用设备声明。保存和确认切换时复核旧配置，冲突时不写。

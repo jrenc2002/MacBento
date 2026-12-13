@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection、CECDevice 和设备实际返回的量程。
- * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 只按需检测或发送，切换输入源时在队列内再次核实屏幕身份。
+ * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 只按需检测或发送，切换输入源与按键调节外屏声音时在队列内复核身份。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -112,6 +112,21 @@ enum DisplayHardware {
             let monitor = try MonitorConnection(display: id)
             let raw = try monitor.read(feature).scaled(to: value)
             try monitor.write(raw, to: feature)
+        }
+    }
+
+    @MainActor static func adjustAudio(_ command: MonitorAudio, on screen: DisplayInfo) async throws -> DDCReading {
+        let id = screen.id
+        guard !screen.builtIn, AdvancedDisplayAPI.isVirtual(id) == false else { throw HardwareError.unavailable }
+        return try await perform {
+            func current() -> Bool {
+                DisplayCatalog.isOnline(id) && CGDisplayIsBuiltin(id) == 0 && CGDisplayIsActive(id) == 1
+                    && CGDisplayIsAsleep(id) == 0 && DisplayCatalog.identity(id) == screen.uuid
+            }
+            guard current() else { throw HardwareError.noDevice }
+            let monitor = try MonitorConnection(display: id)
+            return try command.apply(current: current, read: { try monitor.read(command.feature) },
+                                     write: { try monitor.write($0, to: command.feature) })
         }
     }
 
