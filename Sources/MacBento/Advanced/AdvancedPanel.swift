@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 读取设备、信号和摄像头区域。EDRProbe 按需检测余量。Workspace 提供模拟合盖、内屏与模式试用。AwakeSession 按 UUID 保存防休眠规则。
+ * [INPUT]: 读取设备、信号和摄像头区域。EDRProbe 按需检测余量。仅识别到独立内建 XDR 时提供色表试用。Workspace 提供模拟合盖、内屏与模式试用。AwakeSession 按 UUID 保存防休眠规则。
  * [OUTPUT]: 对外提供 AdvancedPanel(displayID:) 详情页与 AdvancedConfirmation 确认窗。
  * [POS]: Advanced 的原生界面。按设备暴露操作和画面保护，在任一在线屏幕上提供重新连接入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -12,6 +12,7 @@ struct AdvancedPanel: View {
     @EnvironmentObject private var workspace: Workspace
     @ObservedObject private var trial = DisplayTrial.shared
     @State private var status = AdvancedCapabilities()
+    @State private var supportsXDR = false
     @State private var showDisconnect = false
     @State private var showSleep = false
     @State private var signal: DisplaySignal?
@@ -40,6 +41,7 @@ struct AdvancedPanel: View {
             if display?.builtIn == true { LidModeSection() }
             if let display, let peak = status.peakHeadroom, peak.isFinite, peak > 1 {
                 EDRProbe(display: display)
+                if supportsXDR { XDRSection(display: display) }
             }
             if let signal { signalSection(signal) }
             connection
@@ -65,7 +67,7 @@ struct AdvancedPanel: View {
             }
         }
         .formStyle(.grouped)
-        .disabled(trial.busy)
+        .disabled(trial.busy && XDRTrial.current == nil)
         .onChange(of: displayID, initial: true) { refresh() }
         .onChange(of: display?.current) { cameraArea = display.flatMap(CameraArea.inspect) }
         .task(id: signalRevision) {
@@ -171,6 +173,7 @@ struct AdvancedPanel: View {
 
     private func refresh() {
         status = AdvancedDisplayAPI.snapshot(displayID)
+        supportsXDR = display.map { XDRConditions.supports($0) && CGDisplayIsInMirrorSet(displayID) == 0 } ?? false
         cameraArea = display.flatMap(CameraArea.inspect)
         signal = nil
         signalRevision += 1

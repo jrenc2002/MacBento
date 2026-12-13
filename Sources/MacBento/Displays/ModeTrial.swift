@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 传入当前屏幕快照与目标模式。ModeSwitch 保留原生模式和设备身份。ModePreferences 提供保护项。
+ * [INPUT]: 传入当前屏幕快照与目标模式。XDR 试用占用显示设置时不切换。ModeSwitch 保留原生模式和设备身份。ModePreferences 提供保护项。
  * [OUTPUT]: ModeTrial 用连续时钟限制 15 秒确认期。仅在手动保留并核实成功后记住本次与上一次模式。自动试用只暂撤该屏的分辨率和刷新率保护。
  * [POS]: 窗口、菜单和屏幕保护共用唯一试用。后台自动恢复不能覆盖后续手动选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -49,7 +49,7 @@ final class ModeTrial: ObservableObject {
     }
 
     func preview(_ mode: DisplayMode, on display: DisplayInfo, restoring rule: ModeProtection? = nil) {
-        guard !pending, display.current != mode else { return }
+        guard !pending, XDRTrial.current == nil, display.current != mode else { return }
         guard let change = prepare(display, mode), change.read() == display.current else {
             error = "屏幕或显示模式已变化。请刷新后重试。"
             return

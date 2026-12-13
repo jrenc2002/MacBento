@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CoreGraphics 提供每块屏幕的三通道校色曲线。
- * [OUTPUT]: ToneSettings 向色彩预设和滑块提供同一范围。ToneAdjustment 区分保留参数与生效参数，ToneCurve 叠加全局与分通道调节。
+ * [OUTPUT]: ToneSettings 向色彩预设和滑块提供同一范围。ToneAdjustment 区分保留参数与生效参数，ToneCurve 叠加全局与分通道调节。readTable 仅供 XDR 与标准校验读取原始值。
  * [POS]: Color 的曲线运算层。按原始采样先算伽马和明暗区域，再应用对比度与通道增益。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -61,6 +61,11 @@ struct ToneCurve: Equatable {
     let blue: [Float]
 
     static func read(_ id: CGDirectDisplayID) -> ToneCurve? {
+        guard let curve = readTable(id), curve.isUsable else { return nil }
+        return curve
+    }
+
+    static func readTable(_ id: CGDirectDisplayID) -> ToneCurve? {
         let capacity = CGDisplayGammaTableCapacity(id)
         guard capacity > 1 else { return nil }
         var count: UInt32 = 0
@@ -74,7 +79,7 @@ struct ToneCurve: Equatable {
             green: Array(green.prefix(Int(count))),
             blue: Array(blue.prefix(Int(count)))
         )
-        return curve.isUsable ? curve : nil
+        return curve
     }
 
     // 部分显示器报告读取成功，却只返回零。禁止将这种曲线作为还原点。

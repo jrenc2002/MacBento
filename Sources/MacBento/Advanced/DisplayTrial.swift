@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 AdvancedDisplayAPI 的实时读写、AppKit 的屏幕变化通知和独立确认窗。
- * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。画面保护、自动化与手动试用互斥，确认后更新已选项目。手动控制与合盖共用同一条睡眠请求。
+ * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。画面保护、自动化、XDR 与手动试用互斥，确认后更新已选项目。手动控制与合盖共用同一条睡眠请求。
  * [POS]: Advanced 的事务协调者。仅记住本应用断开的设备。外部已断开的内建屏只响应手动重连。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,18 @@ final class DisplayTrial: ObservableObject {
         center.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.checkRemainingDisplays() }.store(in: &observers)
+    }
+
+    // XDR 共用忙碌状态和结束通知。模式保护、布局和模拟合盖沿用现有的互斥判断。
+    func reserveXDR() -> Bool {
+        guard !busy, XDRTrial.current == nil else { return false }
+        busy = true
+        return true
+    }
+
+    func releaseXDR() {
+        guard XDRTrial.current != nil else { return }
+        busy = false
     }
 
     func automate(_ change: DisplayAdjustment, on screen: DisplayInfo) async throws -> AdvancedSetting {

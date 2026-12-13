@@ -1,5 +1,5 @@
 /**
- * [INPUT]: ColorPresetChange 校验单屏预设。ModeRecovery 复核指向的桌面。ProfileQuickChoice 解析收藏。ToneCurve 与 ProfileSelection 读写显示状态。
+ * [INPUT]: ColorPresetChange 校验单屏预设。ModeRecovery 复核指向的桌面。ProfileQuickChoice 解析收藏。ToneCurve 与 ProfileSelection 读写显示状态。XDRTrial 在调色前交还色表。
  * [OUTPUT]: ColorController.current 供未加载工作区的应用退出时检查。shared 按屏暂停曲线，应用或撤销预设，限时试用 ICC。菜单和按键可试用指定或相邻收藏。截屏时可隐藏调光遮罩。
  * [POS]: Color 的主线程状态源。独立确认窗和色彩页共用连续时钟与原配置。退出时按 UUID 核对试用并撤回。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -90,8 +90,16 @@ final class ColorController: ObservableObject {
         }
     }
 
+    private func endXDR(on id: CGDirectDisplayID) -> Bool {
+        guard XDRTrial.stopIfNeeded(for: id) else {
+            warnings[id] = XDRIssue.restore.localizedDescription
+            return false
+        }
+        return true
+    }
+
     func setBrightness(_ value: Double, for id: CGDirectDisplayID) {
-        guard value.isFinite else { return }
+        guard value.isFinite, endXDR(on: id) else { return }
         var session = session(for: id)
         let brightness = min(1, max(0, value))
         let target = brightness == 1 ? nil : screen(for: id)
@@ -130,6 +138,7 @@ final class ColorController: ObservableObject {
 
     @discardableResult
     private func update(_ adjustment: ToneAdjustment, for id: CGDirectDisplayID) -> Bool {
+        guard endXDR(on: id) else { return false }
         var session = session(for: id)
         if adjustment == session.adjustment { return true }
         guard writeTone(adjustment, for: id, in: &session) else {
@@ -175,6 +184,7 @@ final class ColorController: ObservableObject {
     }
 
     func changePreset(_ action: ColorPresetChange.Action, for id: CGDirectDisplayID, uuid: String) throws {
+        guard endXDR(on: id) else { throw XDRIssue.restore }
         let (current, target) = try presetSession(for: id, uuid: uuid)
         var session = current
         let change = try ColorPresetChange(action, current: session.colors, previous: session.previousColors)
@@ -311,6 +321,7 @@ final class ColorController: ObservableObject {
     }
 
     func restoreAll() {
+        XDRTrial.stopIfNeeded()
         quickLookup = nil
         finishTrial(keep: false)
         for id in Array(sessions.keys) {

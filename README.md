@@ -366,6 +366,20 @@ In Advanced, check the panel’s potential headroom. Above 1×, click 检测 3 �
 
 The reference at 1× is SDR white. This ratio alone cannot determine luminance in nits. The test leaves backlight settings untouched and reads no desktop content. The passive query `--cli read main edrHeadroom potentialEDRHeadroom` draws no highlight.
 
+**内建 XDR 亮度试用 / Built-in XDR brightness trial**
+
+在已识别的 Apple 芯片内建 XDR 屏上，打开“高级”，选择 1.05 至 1.50 倍并确认试用。需要开盖、独立桌面、原厂色彩配置、默认调色和 100% 软件亮度。低电量警告、低电量模式或温度过高时停用。
+
+试用最多 15 秒，含最多 5 秒预热。连续两次满足余量后才尝试放大整屏色表。离页、切换应用或结束时会核对原屏与当前色表，再尝试恢复。此功能不改变硬件背光，不保存增益。
+
+扩展值超出[苹果公开的色表范围](https://developer.apple.com/documentation/coregraphics/cgsetdisplaytransferbytable(_:_:_:_:_:))。存在偏色、高光丢失和黑屏风险。色表读回不能证明实际亮度。仅用合成曲线验证，尚未实测 XDR 面板。若提示还原失败，请在系统设置中检查显示器颜色。
+
+On a recognized Apple silicon laptop with a built-in XDR panel, open Advanced and confirm a gain of 1.05× to 1.50×. The lid must be open. Use an independent desktop, the factory profile, default color adjustments and 100% software brightness. The trial stops on low battery warnings, Low Power Mode or high thermal load.
+
+The 15-second limit includes up to five seconds of warm-up. Two consecutive headroom readings must support the requested gain before the app tries a display-wide transfer table. Leaving the page, switching apps or ending the trial triggers identity and table checks before restoration. The gain is temporary and leaves hardware backlight settings untouched.
+
+Extended values exceed Apple’s documented range. Risks include color shifts, clipped highlights and a black screen. Table readback cannot verify luminance. Tests used synthetic curves only. Physical XDR behavior remains unverified. If restoration fails, check display color in System Settings.
+
 **HDMI 电视遥控（实验功能）/ HDMI TV remote (experimental)**
 
 Apple 芯片原生版支持手动检测 [HDMI-CEC](https://betterdisplay.pro/guide/interface-reference/settings/displays/display/device-control/hdmi-cec-and-displaylink/) 通道。请先在电视上开启 HDMI-CEC。兼容性取决于 Mac、连接方式和电视。[Apple 列出的转接器](https://support.apple.com/en-us/108928)需要 macOS 14.4 或以上。只保留一台外接设备，断开多余的虚拟屏。进入这台屏幕的“硬件”，点“检测连接”。检测只读现有通道，不改变系统分配的播放地址。
@@ -677,7 +691,7 @@ This command immediately switches the specified display. Omit individual mode op
 - 软件音效已用合成音频测试。权限弹窗、实际回放、设备兼容性与端到端延迟尚未实测。没有将音效与显示器的 DDC 音量联动。
 - 顶排媒体键已用合成系统事件验证。未在授权后的真实键盘上验证拦截和连按。电量提醒使用模拟权限和通知，未实发。
 - 分屏用合成窗口验证，截屏和录屏已验证参数、选区和模拟授权。用合成影片核验音轨。未测试真实麦克风与权限弹窗。未移动其他应用的窗口，未采集真实桌面。图片识别用内存中的中英文测试图验证。
-- 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、完整电视协议、复杂自动化与多语言界面等功能。
+- 尚缺实体屏任意连续 HiDPI 缩放、持续 XDR 超亮、强制切换信号色彩格式、全桌面三维色表、完整电视协议、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
 - Only manually entered private addresses are used. Yamaha and Philips use plain HTTP. LG and Samsung default to verified encrypted connections, with an optional plaintext mode for legacy devices. Pairing credentials use Keychain. Use a trusted LAN.
 - ICC generation requires a matrix RGB profile. Apps bypassing ColorSync and some HDR content skip these adjustments.
@@ -686,7 +700,7 @@ This command immediately switches the specified display. Omit individual mode op
 - Audio tests use synthetic samples. The permission prompt, real playback, hardware compatibility and end-to-end latency remain unverified. Display DDC volume is separate from the software audio path.
 - Media keys use synthetic system events in tests. Real keyboard interception and repeats after authorization remain unverified. Battery alerts use simulated authorization and delivery in tests.
 - Tiling tests use simulated windows. Capture tests cover arguments, region geometry, simulated permission and synthetic movies with and without audio. Microphone capture and live permission prompts remain unverified. Moving other apps’ windows and recording a real desktop remain unverified. Text recognition was tested on a synthetic Chinese and English image.
-- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, broader TV protocols, advanced automation and localization.
+- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, sustained XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, broader TV protocols, advanced automation and localization.
 
 ## 实机测试 / Live test
 
