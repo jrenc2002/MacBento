@@ -465,7 +465,7 @@ Choose a brightness target in Shortcuts. The default follows the pointer. With m
 
 **快速分屏 / Quick tiling**
 
-在“快速分屏”点击“请求授权”，在系统设置的“辅助功能”中允许 MacBento。切到目标窗口，右键单击菜单栏图标，选择“快速分屏”。也可在“快捷键与启动”搜索“分屏”并录制按键。分屏页针对最近使用的其他应用。它不读取窗口标题。
+在“快速分屏”点击“请求授权”，在系统设置的“辅助功能”中允许 MacBento。切到目标窗口，右键单击菜单栏图标，选择“快速分屏”。也可在“快捷键与启动”搜索“分屏”并录制按键。分屏页针对最近使用的其他应用。它不读取窗口标题。在“窗口微调”选择 8、32 或 64 点。按方向微移或直接贴边。放大和缩小同时调整宽高，已贴住的单边保持不动。若窗口超出可用区域，请先缩小。点“还原窗口”回到连续分屏前的位置。
 
 开启“拖动分屏”后，先按住 ⇧ 再拖动前台窗口。默认四边预览半屏，四角预览四分之一屏。展开“自定边角区域”，可为八个区域分别选网格预设或关闭。替换预设后，下次拖动使用新选区。删除预设会关闭引用它的区域。先松鼠标应用，先松 ⇧ 取消。若系统平铺也已开启，出现预览后可在触碰边缘前松手。还原可回到拖动前的位置。默认关闭，关闭后移除鼠标监听。
 
@@ -479,7 +479,7 @@ Choose a brightness target in Shortcuts. The default follows the pointer. With m
 
 分屏避开菜单栏和程序坞。窗口间距为 0 至 32 点。跨屏按从左到右、再从上到下的顺序循环。连续分屏后可还原到起始位置，最多保留 20 个窗口的记录。全屏、最小化或限制尺寸的窗口会拒绝部分操作。
 
-In Quick tiling, click 请求授权 (Request Access) and allow MacBento in Accessibility settings. Switch to the target window and right-click the menu bar icon to tile it. To bind keys, search for 分屏 under Shortcuts. The tiling page targets the last active external app without reading window titles.
+In Quick tiling, click 请求授权 (Request Access) and allow MacBento in Accessibility settings. Switch to the target window and right-click the menu bar icon to tile it. To bind keys, search for 分屏 under Shortcuts. The tiling page targets the last active external app without reading window titles. In 窗口微调, choose 8, 32 or 64 points. Nudge the window or move directly to an edge. Resizing changes both dimensions and keeps a single aligned edge fixed on each axis. Shrink oversized windows first. Click 还原窗口 to return to the start of the tiling sequence.
 
 Enable 拖动分屏 (Drag to Tile), hold Shift and start dragging the foreground window. By default edges preview halves and corners preview quarters. Expand 自定边角区域 (Custom snap areas) to assign a grid preset to each edge or corner or disable it. Replacing a preset updates future drags. Removing a preset turns off its assigned areas. Release the mouse first to apply, or Shift first to cancel. With macOS tiling enabled, release once the preview appears before reaching the edge. Restore returns to the pre-drag position. Disabled by default. Turning this off removes the mouse monitor.
 

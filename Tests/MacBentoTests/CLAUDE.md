@@ -1,6 +1,7 @@
 # MacBentoTests/
 > L2 | 父级: [Tests](../CLAUDE.md)
 
+- TilingStepTests.swift 用内存窗口验证三种步长、四向微移、贴边缩放、越界保护、原位复核和连续还原。
 - WindowSnapBindingTests.swift 以合成跨屏手势验证八区映射、关闭、预设替换与删除、拖动期间变更和异常存档保护。
 - WindowSnapTests.swift 用合成指针和窗口核对边角、跨屏、修饰键、误触、拖动取消与原位还原。
 - WindowPairTests.swift 用内存窗口验证双窗分割、交换、快捷键、写入预检、第二窗失败时撤回第一窗与成对还原。

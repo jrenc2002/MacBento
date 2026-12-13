@@ -1,6 +1,6 @@
 /**
  * [INPUT]: WindowTiler 给出最近两款应用。WindowSnapSession 提供可选拖动分屏。WindowPresetStore 供网格和八个拖动区域共用。
- * [OUTPUT]: TilingPanel 提供预设、边角绑定和双窗排列。WindowSnapAreaGrid 展示每个区域会放置窗口的位置。
+ * [OUTPUT]: TilingPanel 提供预设、边角绑定和双窗排列。WindowStepPicker 只在页面内记住步长。WindowSnapAreaGrid 预览各区域的放置位置。
  * [POS]: 分屏的原生工具页。配置区域不读取目标窗口或开启监听。替换和删除预设后重新载入绑定。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,7 +50,9 @@ struct TilingPanel: View {
                 WindowPairPicker(names: pair?.names, ready: trusted) { action in
                     tiler.applyPair(action, expected: pair)
                 }
-                WindowGridPicker(ready: trusted && tiler.target?.isTerminated == false,
+                let ready = trusted && tiler.target?.isTerminated == false
+                WindowStepPicker(ready: ready, apply: tiler.apply(_:distance:)) { tiler.apply(.tileRestore) }
+                WindowGridPicker(ready: ready,
                                  apply: { tiler.apply($0) }, applyPreset: { tiler.apply($0) }, presets: $presets)
                 ForEach(WindowTile.groups, id: \.title) { group in
                     VStack(alignment: .leading, spacing: 8) {
@@ -82,6 +84,60 @@ struct TilingPanel: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             multiple = NSScreen.screens.count > 1
+        }
+    }
+}
+
+// MARK: - 步长只在页面内保留。点击时才查询目标窗口，贴边和移动共用间距。
+struct WindowStepPicker: View {
+    let ready: Bool
+    let apply: (WindowStep, WindowStep.Distance) -> Void
+    let restore: () -> Void
+    @State private var distance: WindowStep.Distance = .normal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("窗口微调", systemImage: "arrow.up.and.down.and.arrow.left.and.right").font(.headline)
+                Spacer()
+                Picker("每次调整", selection: $distance) {
+                    ForEach(WindowStep.Distance.allCases, id: \.self) { value in
+                        Text("\(value.rawValue) 点").tag(value)
+                    }
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+            }
+            VStack(spacing: 8) {
+                HStack {
+                    action(.left, "arrow.left")
+                    action(.right, "arrow.right")
+                    action(.up, "arrow.up")
+                    action(.down, "arrow.down")
+                }
+                HStack {
+                    action(.alignLeft, "arrow.left.to.line")
+                    action(.alignRight, "arrow.right.to.line")
+                    action(.alignTop, "arrow.up.to.line")
+                    action(.alignBottom, "arrow.down.to.line")
+                }
+                HStack {
+                    action(.shrink, "arrow.down.right.and.arrow.up.left")
+                    action(.grow, "arrow.up.left.and.arrow.down.right")
+                    Button(action: restore) {
+                        Label("还原窗口", systemImage: "arrow.uturn.backward").frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            .disabled(!ready)
+            Text("移动和贴边保持窗口大小。放大和缩小同时改变宽高。还原会回到连续分屏前的位置。")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14).toolSurface(radius: 16)
+    }
+
+    private func action(_ step: WindowStep, _ symbol: String) -> some View {
+        Button { apply(step, distance) } label: {
+            Label(step.title, systemImage: symbol).frame(maxWidth: .infinity)
         }
     }
 }

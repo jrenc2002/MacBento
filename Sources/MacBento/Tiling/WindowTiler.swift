@@ -1,6 +1,6 @@
 /**
- * [INPUT]: AppKit 提供前台应用和可用区域。WindowAccess 仅在用户操作时读写窗口。WindowPair 协调两窗。WindowSnapSession 交付已核实的窗口、落点和布局名。
- * [OUTPUT]: WindowTiler 为面板和菜单提供单窗与双窗分屏。拖动分屏用拖动前的位置还原。WindowHistory 保存连续分屏前的位置及双窗关系。
+ * [INPUT]: AppKit 提供前台应用和可用区域。WindowAccess 只在操作时读写窗口。WindowStep 计算同屏微调。WindowPair 协调两窗。WindowSnapSession 交付已核实的窗口、落点和布局名。
+ * [OUTPUT]: WindowTiler 为面板和菜单提供单窗与双窗分屏。单窗微调与布局共用原位复核和还原。WindowHistory 保存连续分屏前的位置及双窗关系。
  * [POS]: 分屏的应用边界。后台只记住最近两个不同的前台应用，不读取标题或轮询窗口。拖动监听独立按需启动。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -119,6 +119,12 @@ final class WindowTiler: ObservableObject {
         apply(title: "网格分屏", layout: selection.target)
     }
 
+    func apply(_ step: WindowStep, distance: WindowStep.Distance) {
+        apply(title: step.title) { window, screens, gap in
+            step.target(for: window, screens: screens, gap: gap, distance: distance)
+        }
+    }
+
     func apply(_ preset: WindowPreset, feedback: Bool = false) {
         apply(title: preset.name, feedback: feedback, layout: preset.grid.target)
     }
@@ -186,7 +192,8 @@ final class WindowTiler: ObservableObject {
                     let reason = crossesScreens && areas.count < 2 ? "需要第二块屏幕。" : "找不到可用的分屏区域。"
                     return report(reason, error: true, feedback: feedback)
                 }
-                let actual = try window.place(desired)
+                let commit = try window.placement.prepare(desired, from: current)
+                let actual = try commit()
                 history.record(window, from: current, to: actual)
             }
             report((target.localizedName ?? "窗口") + " · " + title, error: false, feedback: feedback)
