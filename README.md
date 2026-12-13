@@ -63,6 +63,10 @@ open dist/MacBento.app
 
 Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. Output goes to `dist/universal/`. Packaging strips debug information and local symbols from the distribution copy only. The original build products remain intact.
 
+发布者可设置 `DEVELOPER_ID_APPLICATION` 指定钥匙串中 Developer ID Application 签名身份，再运行通用构建。构建脚本不会上传文件。苹果公证后，在应用上附加票据，重新压缩并更新摘要。解压后运行 `bash Packaging/check-distribution.sh /path/to/MacBento.app --stapled`。
+
+For distribution, set `DEVELOPER_ID_APPLICATION` to a Developer ID Application identity in your keychain before building the universal app. The script uploads nothing. After notarization, staple the app, recreate the ZIP and refresh its checksum. Run the verification command above on the extracted app.
+
 打包时从当前 Xcode 读取 macOS SDK，并单独保留 macOS 14.0 的最低要求。同一工具链可用 `bash Packaging/check-sdk.sh dist/universal/MacBento.app` 复查通用包的每种架构。
 
 Packaging uses the selected Xcode macOS SDK and keeps the deployment target at macOS 14.0. With the same toolchain, run `bash Packaging/check-sdk.sh dist/universal/MacBento.app` to verify both versions for each architecture.

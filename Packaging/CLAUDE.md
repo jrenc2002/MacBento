@@ -1,10 +1,12 @@
 # Packaging/
 > L2 | 父级: [项目地图](../CLAUDE.md)
 
+- DeveloperID.entitlements 仅为完整版强化运行时声明麦克风输入。系统授权与本次录制选择仍由录屏入口核对。
+- check-distribution.sh 校验通用包的每个切片、Developer ID 签名、时间戳、强化运行时和完整权限清单。--stapled 另查公证票据及系统策略。
 - check-sdk.sh 用 vtool 逐架构核对最低部署版本和本机 SDK。供打包和同一工具链复验使用。
-- build.sh 分开传递兼容下限和 SDK 版本。默认生成当前架构的发布包，--universal 合并两种架构。只精简发布副本的符号。核验各架构签名并写入摘要。
+- build.sh 分开传递兼容下限和 SDK 版本。默认生成当前架构的发布包，--universal 合并两种架构。只精简发布副本的符号。核验各架构签名并写入摘要。指定 DEVELOPER_ID_APPLICATION 后启用直发签名，只允许通用构建。
 - intents.sh 从 SwiftPM 发布常量提取原生快捷指令。校验含外屏硬件与虚拟屏连接的二十七项动作可见后再交给签名步骤。缺少工具时提示限制。
-- Info.plist 使用 MacBento 展示名，沿用旧版标识。区分软件音效与系统声音录屏，说明单次麦克风录音和局域网访问用途，明文例外限定在私网。
+- Info.plist 为 0.29.0 正式包保留独立构建号。使用 MacBento 展示名，沿用旧版标识。区分软件音效与系统声音录屏，说明单次麦克风录音和局域网访问用途，明文例外限定在私网。
 - Icon.swift 使用 AppKit 在构建时绘制 MacBento 的三格图标。
 - MacBento.png 为首页提供同一套图标的 256 像素预览。
 - README.md 汇集按工具分类的双语界面预览，仅引用同目录示例图。

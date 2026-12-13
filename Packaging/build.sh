@@ -1,10 +1,14 @@
 #!/bin/bash
-# [INPUT]: 使用 SwiftPM、当前 macOS SDK、应用清单、矢量图标和 intents.sh 提取的系统动作。
-# [OUTPUT]: dist 下生成带快捷指令清单的签名应用、压缩包和 SHA-256 摘要。
+# [INPUT]: 使用 SwiftPM、当前 macOS SDK、应用清单、图标与快捷指令。正式包从 DEVELOPER_ID_APPLICATION 读取钥匙串身份。
+# [OUTPUT]: dist 下生成带快捷指令清单的签名应用、压缩包和 SHA-256 摘要。正式签名启用强化运行时并嵌入音频输入权限。
 # [POS]: 仅精简发布副本。保留构建目录中的符号，逐架构核对最低系统与 SDK，合并后签名并核验。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ -n "${DEVELOPER_ID_APPLICATION:-}" && "${1:-}" != --universal ]]; then
+    echo '正式签名请使用 --universal / Distribution signing requires --universal' >&2
+    exit 2
+fi
 # --- 分开传递部署下限和构建版本。只指定 SDK 目录时，部分 SwiftPM 会把两者都写成部署下限。 ---
 minimum=$(plutil -extract LSMinimumSystemVersion raw Packaging/Info.plist)
 sdk=$(xcrun --sdk macosx --show-sdk-version)
@@ -44,8 +48,14 @@ fi
 strip -S -x "$executable"
 bash Packaging/check-sdk.sh "$app"
 bash Packaging/intents.sh "$bin" "$app"
-codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
-codesign --verify --strict --all-architectures "$app"
+if [[ -n "${DEVELOPER_ID_APPLICATION:-}" ]]; then
+    codesign --force --options runtime --timestamp --entitlements Packaging/DeveloperID.entitlements \
+        --sign "$DEVELOPER_ID_APPLICATION" "$app"
+    bash Packaging/check-distribution.sh "$app"
+else
+    codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
+    codesign --verify --strict --all-architectures "$app"
+fi
 cd "$output"
 archive="MacBento-$arch.zip"
 ditto -c -k --norsrc --keepParent MacBento.app "$archive"

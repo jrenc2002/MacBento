@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+[INPUT]: RecordingMicrophone 在用户选择麦克风后请求系统授权。
+[OUTPUT]: 启用强化运行时的完整版只声明音频输入。
+[POS]: Developer ID 签名时嵌入。不会绕过 macOS 录音授权。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.device.audio-input</key><true/>
+</dict>
+</plist>
