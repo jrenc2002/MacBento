@@ -1,5 +1,5 @@
 /**
- * [INPUT]: AppKit 提供前台应用和可用区域。WindowAccess 仅在用户操作时读写窗口。WindowPair 协调两窗。WindowSnapSession 松手后交付已核实的窗口。
+ * [INPUT]: AppKit 提供前台应用和可用区域。WindowAccess 仅在用户操作时读写窗口。WindowPair 协调两窗。WindowSnapSession 交付已核实的窗口、落点和布局名。
  * [OUTPUT]: WindowTiler 为面板和菜单提供单窗与双窗分屏。拖动分屏用拖动前的位置还原。WindowHistory 保存连续分屏前的位置及双窗关系。
  * [POS]: 分屏的应用边界。后台只记住最近两个不同的前台应用，不读取标题或轮询窗口。拖动监听独立按需启动。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -157,7 +157,7 @@ final class WindowTiler: ObservableObject {
             let commit = try window.placement.prepare(destination.rect, from: dropped)
             let actual = try commit()
             history.record(window, from: original, to: actual)
-            report(destination.tile.title, error: false, feedback: false)
+            report(destination.title, error: false, feedback: false)
         } catch { report(error.localizedDescription, error: true, feedback: true) }
     }
 

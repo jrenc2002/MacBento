@@ -1,7 +1,7 @@
 /**
- * [INPUT]: WindowTiler 给出最近两款应用。WindowSnapSession 提供可选拖动分屏。WindowPairAction 提供双窗布局。WindowGrid 和 WindowPresetStore 提供网格选区。
- * [OUTPUT]: TilingPanel 单独开启拖动监听，按应用顺序预览双窗。可保存和套用网格选区，替换和删除前确认旧记录。
- * [POS]: 分屏的原生工具页。保存不访问目标窗口。拖动分屏和窗口调整需要辅助功能权限。
+ * [INPUT]: WindowTiler 给出最近两款应用。WindowSnapSession 提供可选拖动分屏。WindowPresetStore 供网格和八个拖动区域共用。
+ * [OUTPUT]: TilingPanel 提供预设、边角绑定和双窗排列。WindowSnapAreaGrid 展示每个区域会放置窗口的位置。
+ * [POS]: 分屏的原生工具页。配置区域不读取目标窗口或开启监听。替换和删除预设后重新载入绑定。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -13,6 +13,7 @@ struct TilingPanel: View {
     @AppStorage(WindowTiler.gapKey) private var gap = 0
     @State private var trusted = WindowAccess.trusted
     @State private var multiple = NSScreen.screens.count > 1
+    @State private var presets: [WindowPreset] = []
 
     var body: some View {
         ScrollView {
@@ -44,13 +45,13 @@ struct TilingPanel: View {
                     Label(message, systemImage: tiler.failed ? "exclamationmark.triangle" : "checkmark.circle")
                         .foregroundStyle(tiler.failed ? Color.orange : Color.secondary)
                 }
-                WindowSnapControl(session: .shared, trusted: trusted)
+                WindowSnapControl(session: .shared, trusted: trusted, presets: presets)
                 let pair = tiler.appPair
                 WindowPairPicker(names: pair?.names, ready: trusted) { action in
                     tiler.applyPair(action, expected: pair)
                 }
                 WindowGridPicker(ready: trusted && tiler.target?.isTerminated == false,
-                                 apply: { tiler.apply($0) }, applyPreset: { tiler.apply($0) })
+                                 apply: { tiler.apply($0) }, applyPreset: { tiler.apply($0) }, presets: $presets)
                 ForEach(WindowTile.groups, id: \.title) { group in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(group.title).font(.headline)
@@ -89,6 +90,8 @@ struct TilingPanel: View {
 struct WindowSnapControl: View {
     @ObservedObject var session: WindowSnapSession
     let trusted: Bool
+    var presets: [WindowPreset] = []
+    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -97,7 +100,7 @@ struct WindowSnapControl: View {
             }
             .toggleStyle(.switch)
             .disabled(!trusted && !session.enabled)
-            Text("按住 ⇧ 再拖动前台窗口。四边对半分，四角分四格。出现预览后先松鼠标。先松 ⇧ 可取消。")
+            Text("按住 ⇧ 再拖动前台窗口。默认四边对半分，四角分四格。出现预览后先松鼠标。先松 ⇧ 可取消。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let issue = session.issue {
                 Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
@@ -105,10 +108,129 @@ struct WindowSnapControl: View {
                 Text("若系统平铺也已开启，请在碰到屏幕边缘前松手。可用“还原窗口”撤回。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            DisclosureGroup("自定边角区域", isExpanded: $expanded) {
+                if expanded { WindowSnapAreaEditor(presets: presets) }
+            }
         }
         .padding(14).toolSurface(radius: 16)
         .onAppear { session.refresh() }
         .onChange(of: trusted) { session.refresh() }
+    }
+}
+
+// MARK: - 展开才读取绑定。网格保存、替换和删除会改变上层提供的预设清单。
+private struct WindowSnapAreaEditor: View {
+    let presets: [WindowPreset]
+    private let store = WindowPresetStore()
+    @State private var bindings: WindowSnapBinding.Map?
+    @State private var warning: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let bindings {
+                WindowSnapAreaGrid(presets: presets, bindings: bindings) { next in
+                    do {
+                        try store.saveBindings(next, replacing: bindings)
+                        self.bindings = next
+                        warning = nil
+                    } catch { load(message: error.localizedDescription) }
+                }
+            }
+            if let warning {
+                HStack {
+                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Button("重新读取") { load() }
+                }
+            }
+        }
+        .padding(.top, 8)
+        .onChange(of: presets, initial: true) { load() }
+    }
+
+    private func load(message: String? = nil) {
+        do {
+            bindings = try store.bindings()
+            warning = message
+        } catch {
+            bindings = nil
+            warning = error.localizedDescription
+        }
+    }
+}
+
+struct WindowSnapAreaGrid: View {
+    let presets: [WindowPreset]
+    let bindings: WindowSnapBinding.Map
+    let update: (WindowSnapBinding.Map) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+                GridRow {
+                    area(.tileTopLeft, "左上角")
+                    area(.tileTop, "上边")
+                    area(.tileTopRight, "右上角")
+                }
+                GridRow {
+                    area(.tileLeft, "左边")
+                    Button("恢复默认", systemImage: "arrow.counterclockwise") { update([:]) }
+                        .disabled(bindings.isEmpty)
+                        .help("恢复八个边角的默认布局，保留网格预设")
+                    area(.tileRight, "右边")
+                }
+                GridRow {
+                    area(.tileBottomLeft, "左下角")
+                    area(.tileBottom, "下边")
+                    area(.tileBottomRight, "右下角")
+                }
+            }
+            Text("在“网格分屏”保存选区后，可在这里选择。替换预设会更新对应区域，删除预设会关闭对应区域。")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func area(_ tile: WindowTile, _ name: String) -> some View {
+        let current = bindings[tile]
+        let sample = CGRect(x: 0, y: 0, width: 36, height: 22)
+        let region: CGRect?
+        let title: String
+        switch current {
+        case .disabled: (region, title) = (nil, "关闭")
+        case .preset(let saved): (region, title) = (saved.grid.region(in: sample, gap: 0), saved.name)
+        case nil: (region, title) = (tile.region(in: sample, window: sample, gap: 0), "默认布局")
+        }
+        func choose(_ binding: WindowSnapBinding?) {
+            var next = bindings
+            next[tile] = binding
+            update(next)
+        }
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Group {
+                    if let region { RegionPreview(region: region) }
+                    else { Image(systemName: "nosign").foregroundStyle(.secondary) }
+                }
+                .frame(width: sample.width, height: sample.height)
+                Text(name).font(.callout.weight(.medium))
+            }
+            Menu {
+                Button("默认布局") { choose(nil) }
+                Button("关闭") { choose(.disabled) }
+                if !presets.isEmpty {
+                    Section("网格预设") {
+                        ForEach(presets) { saved in
+                            Button { choose(.preset(saved)) } label: { Text(verbatim: saved.name) }
+                        }
+                    }
+                }
+            } label: {
+                Text(verbatim: title).lineLimit(1).truncationMode(.middle)
+            }
+            .accessibilityLabel("\(name)，\(title)").help("\(name) · \(title)")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(9)
+        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
@@ -199,7 +321,7 @@ private struct WindowGridPicker: View {
     @State private var selection: WindowGrid?
     @GestureState private var dragging: WindowGrid?
     @State private var name = ""
-    @State private var presets: [WindowPreset] = []
+    @Binding var presets: [WindowPreset]
     @State private var pending: Confirmation?
     @State private var warning: String?
     @State private var unreadable = false

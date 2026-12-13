@@ -1,7 +1,7 @@
 /**
- * [INPUT]: NSEvent 旁听外部应用的鼠标与修饰键。WindowAccess 短时读取焦点。NSScreen 提供可用区域。
- * [OUTPUT]: WindowSnapSession 只在用户开启后注册监听。复核拖动、预览与松手位置后交给 WindowTiler 写入。
- * [POS]: 拖动分屏的事件边界。预览不接收输入。不修改系统平铺偏好。失去焦点、权限或原桌面时撤销候选。
+ * [INPUT]: NSEvent 旁听外部鼠标与修饰键。WindowAccess 短时读取焦点。NSScreen 提供工作区。WindowPresetStore 提供八个区域的绑定。
+ * [OUTPUT]: WindowSnapSession 仅启用时注册监听。松手和延迟写入前复核桌面、绑定、焦点和位置。
+ * [POS]: 拖动分屏的事件边界。仅一次手势持有预设，移动不读取偏好。预览不接收输入，不修改系统平铺。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -74,6 +74,7 @@ final class WindowSnapSession: ObservableObject {
     }
 
     private static var gap: CGFloat { CGFloat(UserDefaults.standard.integer(forKey: WindowTiler.gapKey)) }
+    private var bindings: WindowSnapBinding.Map? { try? WindowPresetStore(defaults: defaults).bindings() }
 
     private static func desktops() -> [WindowSnap.Desktop] {
         let screens = NSScreen.screens
@@ -109,8 +110,9 @@ final class WindowSnapSession: ObservableObject {
         guard let app = NSWorkspace.shared.frontmostApplication, app.activationPolicy == .regular,
               app.processIdentifier != getpid(),
               let window = try? WindowAccess.dragged(pid: app.processIdentifier),
-              let frame = try? window.frame(),
-              let snap = WindowSnap(window: frame, pointer: point, desktops: Self.desktops(), gap: Self.gap)
+              let frame = try? window.frame(), let bindings,
+              let snap = WindowSnap(window: frame, pointer: point, desktops: Self.desktops(),
+                                    gap: Self.gap, bindings: bindings)
         else { return }
         let drag = Drag(app: app, window: window, snap: snap)
         gesture = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp, .flagsChanged]) {
@@ -156,16 +158,16 @@ final class WindowSnapSession: ObservableObject {
     private func release(_ drag: Drag, at point: CGPoint) {
         let previewed = shown
         cancel()
-        guard let previewed, let focused = drag.focused(), let drop = try? focused.frame(),
+        guard let previewed, let focused = drag.focused(), let drop = try? focused.frame(), let bindings,
               let target = drag.snap.released(at: point, preview: previewed, frame: drop,
-                                              desktops: Self.desktops(), gap: Self.gap) else { return }
+                                              desktops: Self.desktops(), gap: Self.gap, bindings: bindings) else { return }
         // 等应用完成原始拖动。若系统平铺或别的工具已移动窗口，不再覆盖。
         pending = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
             guard let self else { return }
             self.pending = nil
             guard self.enabled, NSEvent.pressedMouseButtons == 0,
-                  drag.snap.desktops == Self.desktops(), drag.snap.gap == Self.gap,
+                  drag.snap.desktops == Self.desktops(), drag.snap.gap == Self.gap, drag.snap.bindings == self.bindings,
                   let window = drag.focused(), (try? window.frame()) == drop else { return }
             WindowTiler.shared.applySnap(target, to: window, original: drag.snap.original, dropped: drop)
         }

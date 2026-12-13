@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 面板提供本地拖动坐标，预设提供相对行列。WindowTile 提供选屏与间距算法。
- * [OUTPUT]: WindowGrid 校验半开区间并描述选区。执行时按目标窗口所在屏幕换算矩形。
- * [POS]: 网格手势与窗口写入之间的纯几何层。选区不持有屏幕或窗口句柄。
+ * [OUTPUT]: WindowGrid 校验半开区间并描述选区。普通分屏按窗口选屏，拖动分屏直接传入指针所在屏的可用区域。
+ * [POS]: 网格手势与窗口写入共用分割线和间距。选区不持有屏幕或窗口句柄。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
@@ -39,8 +39,12 @@ struct WindowGrid: Equatable {
     }
 
     func target(for window: CGRect, screens: [CGRect], gap: CGFloat) -> CGRect? {
-        guard let index = WindowTile.containing(window, in: screens),
-              let area = WindowTile.Area(screens[index], gap: gap) else { return nil }
+        guard let index = WindowTile.containing(window, in: screens) else { return nil }
+        return region(in: screens[index], gap: gap)
+    }
+
+    func region(in visible: CGRect, gap: CGFloat) -> CGRect? {
+        guard let area = WindowTile.Area(visible, gap: gap) else { return nil }
         return area.cell(across.lowerBound, down.lowerBound, columns, rows,
                          span: across.count, depth: down.count)
     }
