@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 接收屏幕、窗口、窗口组选择及帧率与尺寸限制
- * [OUTPUT]: StreamRequest 区分采集需求，StreamRoutes 记录各路输出与最后一个使用者
- * [POS]: 以纯值区分共享的采集与独立的显示设置，便于在无录屏权限时验证资源回收
+ * [INPUT]: 接收来源、帧率、尺寸限制及当前屏幕 UUID 与窗口所属进程。
+ * [OUTPUT]: StreamRequest 绑定来源身份。StreamRoutes 保留暂停的输出，仅最后一路暂停或停止时释放采集。
+ * [POS]: 纯值路由隔离设备读数和窗口生命周期。继续播放时不得改用另一设备或进程。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
@@ -26,6 +26,8 @@ struct StreamRequest: Hashable {
     let fps: Int32
     let maxSide: Int
     let cursor: Bool
+    private var displayUUID: String?
+    private var windowOwners: [CGWindowID: pid_t] = [:]
 
     init?(source: StreamSource?, selection: Set<CGWindowID>, available: Set<CGWindowID>,
           fps: Int32, maxSide: Int, cursor: Bool) {
@@ -42,6 +44,20 @@ struct StreamRequest: Hashable {
         self.maxSide = maxSide
         self.cursor = cursor
     }
+
+    // 创建采集前绑定，继续播放前复核。窗口组必须完整，不能退回整屏。
+    func bound(display: String?, owners: [CGWindowID: pid_t]) -> Self? {
+        guard (source.display == nil) == (display == nil),
+              displayUUID == nil || displayUUID == display,
+              windowOwners.isEmpty || windowOwners == owners else { return nil }
+        let expected: Set<CGWindowID>
+        if case .window(let id) = source { expected = [id] } else { expected = windows }
+        guard expected == Set(owners.keys) else { return nil }
+        var bound = self
+        bound.displayUUID = display
+        bound.windowOwners = owners
+        return bound
+    }
 }
 
 struct StreamRoute: Identifiable {
@@ -49,6 +65,11 @@ struct StreamRoute: Identifiable {
     let request: StreamRequest
     let target: CGDirectDisplayID?
     let title: String
+    var paused = false
+
+    var playbackAction: String { paused ? "继续" : "暂停" }
+    var playbackSymbol: String { paused ? "play.fill" : "pause.fill" }
+    var windowTitle: String { paused ? "已暂停 · \(title)" : title }
 
     func isConnected(to screens: Set<CGDirectDisplayID>) -> Bool {
         [target, request.source.display].compactMap { $0 }.allSatisfy(screens.contains)
@@ -59,17 +80,31 @@ struct StreamRoutes {
     private(set) var entries: [StreamRoute] = []
 
     func outputs(for request: StreamRequest) -> [StreamRoute] {
-        entries.filter { $0.request == request }
+        entries.filter { !$0.paused && $0.request == request }
     }
 
     mutating func add(_ route: StreamRoute) {
         entries.append(route)
     }
 
-    // 只有最后一个窗口关闭时才归还应停止的采集请求。
+    mutating func pause(_ id: UUID) -> StreamRequest? {
+        guard let index = entries.firstIndex(where: { $0.id == id }), !entries[index].paused else { return nil }
+        entries[index].paused = true
+        return unused(entries[index].request)
+    }
+
+    mutating func resume(_ id: UUID) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[index].paused = false
+    }
+
     mutating func remove(_ id: UUID) -> StreamRequest? {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return nil }
         let removed = entries.remove(at: index)
-        return entries.contains(where: { $0.request == removed.request }) ? nil : removed.request
+        return removed.paused ? nil : unused(removed.request)
+    }
+
+    private func unused(_ request: StreamRequest) -> StreamRequest? {
+        entries.contains { !$0.paused && $0.request == request } ? nil : request
     }
 }

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 观察 StreamSession 会话，按输出挂载 StreamPresetControls 与视频滤镜面板
- * [OUTPUT]: StreamingPanel 选择窗口组，独立调整每路画面与浮窗，保留三维色表并切换画面预设
+ * [INPUT]: 观察 StreamSession 会话与各路暂停状态，按输出挂载 StreamPresetControls 和滤镜面板。
+ * [OUTPUT]: StreamingPanel 选择窗口组。StreamOutputRow 逐路暂停、继续、显示、恢复窗口和停止。
  * [POS]: 详情页只持有本次来源读取和裁剪预览，离页时取消读取，播放由会话独立维持
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -161,23 +161,7 @@ struct StreamingPanel: View {
     private var outputSection: some View {
         Section {
             ForEach(session.routes.entries) { route in
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: route.title).lineLimit(1).help(route.title)
-                        let destination = route.target.flatMap { id in
-                            session.targets.first { $0.streamID == id }?.localizedName
-                        } ?? "画中画"
-                        Text("\(destination) · \(route.request.fps) 帧/秒")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if session.needsRestore(route.id) {
-                        Button("恢复窗口") { session.restoreWindow(route.id) }
-                    }
-                    Button("显示") { session.show(route.id) }
-                    Button("停止", role: .destructive) { session.stop(route.id) }
-                }
+                StreamOutputRow(session: session, route: route)
             }
             if session.routes.entries.count > 1 {
                 Button("全部停止", role: .destructive) { session.stopAll() }
@@ -185,7 +169,7 @@ struct StreamingPanel: View {
         } header: {
             Text("本地输出 · \(session.routes.entries.count) 路")
         } footer: {
-            Text("按 Esc 停止当前播放窗口。相同来源和采集设置的多个输出共享一次采集。")
+            Text("右键画面可暂停或继续，按 Esc 停止。相同来源和采集设置共用一次采集。全部暂停时保留各自画面并停止采集。")
         }
     }
 
@@ -309,6 +293,34 @@ struct StreamingPanel: View {
             session.message = nil
         } catch {
             session.message = error.localizedDescription
+        }
+    }
+}
+
+@MainActor
+struct StreamOutputRow: View {
+    @ObservedObject var session: StreamSession
+    let route: StreamRoute
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: route.title).lineLimit(1).help(route.title)
+                let destination = route.target.flatMap { id in
+                    session.targets.first { $0.streamID == id }?.localizedName
+                } ?? "画中画"
+                Text(route.paused ? "\(destination) · 已暂停" : "\(destination) · \(route.request.fps) 帧/秒")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if session.needsRestore(route.id) {
+                Button("恢复窗口") { session.restoreWindow(route.id) }
+            }
+            Button(route.playbackAction, systemImage: route.playbackSymbol) { session.togglePlayback(route.id) }
+                .disabled(session.busy)
+            Button("显示") { session.show(route.id) }
+            Button("停止", role: .destructive) { session.stop(route.id) }
         }
     }
 }

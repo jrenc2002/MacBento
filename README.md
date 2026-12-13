@@ -661,6 +661,12 @@ Open Virtual Displays → Add and expand 匹配实体屏或自定宽高比 (Matc
 
 Edit a disconnected virtual screen. Under Other Modes, choose 比例倍数 (Ratio multiples). Bounds are percentages of the preferred size. A multiplier of 1 at 1920 × 1080 spaces sizes by 16 × 9 pixels. An 80% to 120% range gives 49 sizes including the preferred one. Up to 64 steps can be requested. Custom modes take priority. Older configurations retain percentage rounding. Reconnect after saving. macOS determines which modes are available. [Ratio and spacing](https://betterdisplay.pro/guide/faq/virtual-streaming/resolution-steps/)
 
+**画中画暂停 / Pause picture in picture**
+
+在“本地输出”或右键画面选择“暂停”。每路保留一张独立画面。同来源的其他窗口继续播放。最后一路暂停时停止该来源的采集。点“继续”时复核权限、屏幕或窗口身份。失败时保留暂停画面。点“停止”释放窗口与画面。[画中画操作](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/picture-in-picture/)
+
+Choose Pause under 本地输出 (Local outputs) or right-click the picture. Each paused output holds a separate frame. Other outputs sharing that source keep playing. Pausing the last one ends capture for that source. Resume checks permission and source identity again. A failed check keeps the frozen frame. Stop releases the window and image. [Picture-in-picture controls](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/picture-in-picture/)
+
 **画中画预设 / Picture-in-picture presets**
 
 选择正在播放的输出。填写名称并点“保存当前画面设置”。在其他播放窗口选择并套用预设，可复用裁剪、缩放、对齐、旋转、翻转和视频滤镜。窗口位置、鼠标穿透、基础调色与三维色表保持原样。替换和删除需要确认。最多 32 条，每个名称最多 40 字。预设不记录窗口标题、来源、图像或文件路径。

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 通过异步读取器取得候选来源快照。ScreenCaptureKit 独立提供各路无音频视频帧
- * [OUTPUT]: StreamSession 离页时释放候选来源，只向当前输出套用画面预设，独立启停各路输出并提供恢复命令
- * [POS]: 读取来源与启动串流互斥。离页仅使当前读取失效，不影响共享采集、输出和恢复命令
+ * [INPUT]: ScreenCaptureKit 提供候选来源和无音频帧。继续前重读来源，复核屏幕身份、窗口所属进程与录屏权限。
+ * [OUTPUT]: StreamSession 独立暂停、继续和停止各路输出。仅播放中的窗口消费共享帧。最后一路暂停即停止采集。
+ * [POS]: 来源读取、开始和继续互斥。离页清除候选清单，保留活动窗口、冻结画面、预设编辑与恢复命令。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -30,7 +30,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     private enum Operation: Equatable {
         case idle
         case reading(UUID)
-        case starting
+        case starting(UUID)
     }
 
     @Published private var sources: SourceSnapshot?
@@ -73,13 +73,15 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
 
     private var defaultStyle = StreamImage()
     private var feeds: [StreamRequest: SCStream] = [:]
+    private var pending: (capture: SCStream, frame: CIImage?)?
     private var windows: [UUID: StreamWindow] = [:]
     private var sequence = 0
     private var restoreItem: NSMenuItem?
 
-    init(routes: StreamRoutes) {
+    init(routes: StreamRoutes, windows: [UUID: StreamWindow] = [:]) {
         super.init()
         self.routes = routes
+        self.windows = windows
     }
 
     private override convenience init() {
@@ -196,23 +198,39 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
                       fps: fps, maxSide: maxSide, cursor: cursor)
     }
 
-    private func filter(for request: StreamRequest) -> SCContentFilter? {
-        guard let content = sources?.content else { return nil }
+    // MARK: - 暂停后只保留编号和所属进程。继续时所选窗口须仍在原屏，不能捕获本应用。
+
+    private func input(_ request: StreamRequest, from content: SCShareableContent) -> (StreamRequest, SCContentFilter)? {
+        let ownID = ProcessInfo.processInfo.processIdentifier
+        var owners: [CGWindowID: pid_t] = [:]
+        var uuid: String?
+        let filter: SCContentFilter
+        func include(_ window: SCWindow) -> Bool {
+            guard window.windowLayer == 0, !window.frame.isEmpty,
+                  let pid = window.owningApplication?.processID, pid != ownID else { return false }
+            owners[window.windowID] = pid
+            return true
+        }
         switch request.source {
         case let .screen(id):
-            let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+            let own = content.applications.filter { $0.processID == ownID }
             guard !own.isEmpty, let display = content.displays.first(where: { $0.displayID == id })
                 else { return nil }
-            return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+            uuid = DisplayCatalog.identity(id)
+            filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
         case let .window(id):
-            guard let win = content.windows.first(where: { $0.windowID == id }) else { return nil }
-            return SCContentFilter(desktopIndependentWindow: win)
+            guard let win = content.windows.first(where: { $0.windowID == id }), include(win) else { return nil }
+            filter = SCContentFilter(desktopIndependentWindow: win)
         case let .group(id):
             let included = content.windows.filter { request.windows.contains($0.windowID) }
             guard let display = content.displays.first(where: { $0.displayID == id }),
-                  included.count == request.windows.count, !included.isEmpty else { return nil }
-            return SCContentFilter(display: display, including: included)
+                  included.count == request.windows.count, !included.isEmpty,
+                  included.allSatisfy({ $0.frame.intersects(display.frame) && include($0) }) else { return nil }
+            uuid = DisplayCatalog.identity(id)
+            filter = SCContentFilter(display: display, including: included)
         }
+        guard !filter.contentRect.isEmpty, let bound = request.bound(display: uuid, owners: owners) else { return nil }
+        return (bound, filter)
     }
 
     private func configuration(_ filter: SCContentFilter, for request: StreamRequest) -> SCStreamConfiguration {
@@ -237,8 +255,8 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     // MARK: - 相同采集请求共用一条流。每个输出独立持有画面设置。
 
     func start() async {
-        guard !busy, let request else { return }
-        guard let filter = filter(for: request), !filter.contentRect.isEmpty else {
+        guard !busy, let selection = request else { return }
+        guard let content = sources?.content, let (request, filter) = input(selection, from: content) else {
             message = "来源不可用。请刷新列表并重新选择。"
             return
         }
@@ -251,44 +269,122 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             message = "当前设备无法使用 Metal 绘图。"
             return
         }
-        operation = .starting
-        defer { operation = .idle }
         message = nil
         sequence += 1
         let title = items.first { $0.id == request.source }?.title ?? "本地串流"
         let route = StreamRoute(request: request, target: target, title: "\(sequence) · \(title)")
+        operation = .starting(route.id)
+        defer { operation = .idle }
         output.delegate = self
         output.title = route.title
+        output.playbackMenuItem = { [weak self, id = route.id] in self?.playbackMenuItem(for: id) }
         if target == nil, let prior = routes.entries.last(where: { $0.target == nil }),
            let frame = windows[prior.id]?.frame {
             output.cascadeTopLeft(from: CGPoint(x: frame.minX + 22, y: frame.maxY - 22))
         }
 
-        let previous = routes.outputs(for: request).first
         windows[route.id] = output
         routes.add(route)
         syncRestoreCommand()
-        if let previous {
-            // 静止桌面不再发新帧。复用已有帧，避免第二个输出长期黑屏。
-            output.displayFrame(windows[previous.id]?.currentFrame)
-        } else {
-            let config = configuration(filter, for: request)
-            let capture = SCStream(filter: filter, configuration: config, delegate: self)
-            feeds[request] = capture
-            do {
-                try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
-                try await capture.startCapture()
-                guard feeds[request] === capture else {
-                    try? await capture.stopCapture()
-                    return
-                }
-            } catch {
-                if feeds[request] === capture { finish(request, error: error) }
-                return
-            }
+        do {
+            try await activate(route, filter: filter)
+        } catch {
+            if windows[route.id] != nil { message = error.localizedDescription }
+            stop(route.id)
+            return
         }
+        guard windows[route.id] === output else { return }
         editing = route.id
         output.makeKeyAndOrderFront(nil)
+    }
+
+    private func activate(_ route: StreamRoute, filter: SCContentFilter) async throws {
+        let request = route.request
+        if let previous = routes.outputs(for: request).first(where: { $0.id != route.id }) {
+            // 静止桌面不再发新帧。只从仍在播放的窗口复用，不从已暂停的窗口复制旧画面。
+            windows[route.id]?.displayFrame(windows[previous.id]?.currentFrame)
+            return
+        }
+        let config = configuration(filter, for: request)
+        let capture = SCStream(filter: filter, configuration: config, delegate: self)
+        try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)
+        feeds[request] = capture
+        if route.paused { pending = (capture, nil) }
+        defer { pending = nil }
+        do {
+            try await capture.startCapture()
+        } catch {
+            if feeds[request] === capture {
+                feeds.removeValue(forKey: request)
+                try? capture.removeStreamOutput(self, type: .screen)
+            }
+            throw error
+        }
+        guard feeds[request] === capture else {
+            try? await capture.stopCapture()
+            throw CancellationError()
+        }
+        if route.paused { windows[route.id]?.displayFrame(pending?.frame) }
+    }
+
+    // MARK: - 暂停不关闭窗口。只有用户要求继续时才重新检查权限和来源。
+
+    func togglePlayback(_ id: UUID) {
+        guard !busy, let route = routes.entries.first(where: { $0.id == id }), let output = windows[id] else { return }
+        if route.paused {
+            Task { await resume(id, allowed: CGPreflightScreenCaptureAccess, restart: restart) }
+            return
+        }
+        guard output.holdFrame() else {
+            message = "无法保留当前帧，请重试或停止串流。"
+            return
+        }
+        if let request = routes.pause(id) { releaseFeed(request) }
+        output.title = routes.entries.first { $0.id == id }?.windowTitle ?? route.title
+    }
+
+    func resume(_ id: UUID, allowed: () -> Bool, restart: (StreamRoute) async throws -> Void) async {
+        guard !busy, let route = routes.entries.first(where: { $0.id == id }), route.paused else { return }
+        operation = .starting(id)
+        defer { operation = .idle }
+        message = nil
+        needsPermission = !allowed()
+        guard !needsPermission else {
+            message = "请在系统设置中允许屏幕录制，再重新打开应用。"
+            return
+        }
+        do {
+            try await restart(route)
+            routes.resume(id)
+            windows[id]?.title = route.title
+        } catch {
+            guard routes.entries.contains(where: { $0.id == id }) else { return }
+            needsPermission = !allowed()
+            message = needsPermission ? "请在系统设置中允许屏幕录制，再重新打开应用。" :
+                "无法继续播放。请确认原屏幕与窗口仍可见，或停止后重新选择来源。"
+        }
+    }
+
+    private func restart(_ route: StreamRoute) async throws {
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        guard windows[route.id] != nil, CGPreflightScreenCaptureAccess(),
+              route.isConnected(to: Set(targets.compactMap(\.streamID))),
+              let (_, filter) = input(route.request, from: content) else { throw CancellationError() }
+        try await activate(route, filter: filter)
+    }
+
+    private func playbackMenuItem(for id: UUID) -> NSMenuItem? {
+        guard let route = routes.entries.first(where: { $0.id == id }) else { return nil }
+        let item = NSMenuItem(title: route.playbackAction, action: #selector(toggleFromMenu), keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: route.playbackSymbol, accessibilityDescription: nil)
+        item.representedObject = id
+        item.target = self
+        item.isEnabled = !busy
+        return item
+    }
+
+    @objc private func toggleFromMenu(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { togglePlayback(id) }
     }
 
     func show(_ id: UUID) {
@@ -360,9 +456,20 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         output.displayFrame(nil)
         if !alreadyClosing { output.close() }
         if editing == id { editing = nil }
+        let closing = routes.entries.first { $0.id == id }
         let released = routes.remove(id)
         syncRestoreCommand()
-        guard let request = released, let capture = feeds.removeValue(forKey: request) else { return }
+        if let released {
+            releaseFeed(released)
+        } else if operation == .starting(id), let closing, routes.outputs(for: closing.request).isEmpty {
+            // 继续时在首帧确认前仍标为暂停，用户可以随时关窗取消正在启动的采集。
+            releaseFeed(closing.request)
+        }
+    }
+
+    private func releaseFeed(_ request: StreamRequest) {
+        guard let capture = feeds.removeValue(forKey: request) else { return }
+        if pending?.capture === capture { pending = nil }
         try? capture.removeStreamOutput(self, type: .screen)
         capture.stopCapture { [weak self] error in
             guard let error else { return }
@@ -395,6 +502,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             guard let request = self.feeds.first(where: { $0.value === stream })?.key else { return }
             if case .screen = request.source { return }
             for route in self.routes.outputs(for: request) { self.stop(route.id) }
+            self.releaseFeed(request)
             self.message = "来源窗口已关闭。"
         }
     }
@@ -418,9 +526,18 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             } else {
                 return
             }
-            for route in routes.entries where route.request == key {
-                windows[route.id]?.displayFrame(image)
+            // 首帧可早于 startCapture 返回。只暂存这条新流的画面，继续失败时仍须保留原图。
+            if pending?.capture === stream {
+                pending?.frame = image
+            } else {
+                deliver(image, from: key)
             }
+        }
+    }
+
+    func deliver(_ image: CIImage?, from request: StreamRequest) {
+        for route in routes.entries where !route.paused && route.request == request {
+            windows[route.id]?.displayFrame(image)
         }
     }
 }

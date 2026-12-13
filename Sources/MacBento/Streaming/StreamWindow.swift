@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 接收 ScreenCaptureKit 最新帧、StreamImage 设置与目标屏幕
- * [OUTPUT]: StreamWindow 控制独立浮窗的外观、穿透、定位与恢复，按需生成裁剪预览
- * [POS]: AppKit 窗口共享绘图资源，最后一个视图释放时归还 Metal 队列与缓存
+ * [INPUT]: 接收 ScreenCaptureKit 最新帧、StreamImage 设置、目标屏幕和会话提供的播放命令。
+ * [OUTPUT]: StreamWindow 可暂停时复制一张原图，继续支持裁剪、调色、穿透与窗口恢复。
+ * [POS]: 暂停不占用共享采集队列的帧。最后一个视图释放时归还 Metal 队列与缓存。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -25,6 +25,7 @@ final class StreamWindow: NSWindow {
 
     private let video: StreamCanvas
     let isPictureInPicture: Bool
+    var playbackMenuItem: (() -> NSMenuItem?)?
     var options = StreamWindowOptions() {
         didSet {
             guard options != oldValue else { return }
@@ -110,8 +111,21 @@ final class StreamWindow: NSWindow {
 
     override func rightMouseDown(with event: NSEvent) {
         let menu = NSMenu()
+        menu.autoenablesItems = false
+        if let item = playbackMenuItem?() { menu.addItem(item) }
         menu.addItem(withTitle: "停止串流", action: #selector(close), keyEquivalent: "").target = self
         NSMenu.popUpContextMenu(menu, with: event, for: video)
+    }
+
+    // CIImage 默认延迟读取视频缓冲。立即绘制副本，防止多个窗口暂停在不同帧时占满同源队列。
+    func holdFrame() -> Bool {
+        guard let frame = currentFrame else { return true }
+        guard let copy = video.renderer.context.createCGImage(
+            frame, from: frame.extent, format: .BGRA8, colorSpace: frame.colorSpace ?? video.renderer.colorSpace,
+            deferred: false
+        ) else { return false }
+        displayFrame(CIImage(cgImage: copy))
+        return true
     }
 
     func displayFrame(_ frame: CIImage?) {
