@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、传输色彩、放大率、画面保护、拖动分屏、单位换算、进程详情、选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证虚拟屏连接动作、分项同步、指针定位、时间换算、截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、传输色彩、放大率、画面保护、拖动分屏、单位换算、进程详情、选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -108,6 +108,10 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(found("截屏"), [.capture])
         XCTAssertEqual(found("录屏"), [.capture])
         let tools: [(Page, [String])] = [
+            (.launcher, ["时间戳", "unix timestamp", "时间换算"]),
+            (.groups, ["分项同步", "独立来源", "sync receivers"]),
+            (.stream, ["指针定位", "画中画 指针", "pip cursor"]),
+            (.shortcuts, ["虚拟屏 快捷指令", "切换虚拟屏", "virtual shortcuts"]),
             (.capture, ["截图标注", "实心遮盖", "screenshot markup"]),
             (.battery, ["电池趋势", "电池功率", "battery trend"]),
             (.stream, ["画中画 暂停", "继续串流", "pause pip"]),
