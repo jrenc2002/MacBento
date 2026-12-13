@@ -1,7 +1,8 @@
 # Packaging/
 > L2 | 父级: [项目地图](../CLAUDE.md)
 
-- build.sh 默认生成当前架构的发布包，--universal 合并两种架构。只精简发布副本的符号。核验各架构签名并写入摘要。
+- check-sdk.sh 用 vtool 逐架构核对最低部署版本和本机 SDK。供打包和同一工具链复验使用。
+- build.sh 分开传递兼容下限和 SDK 版本。默认生成当前架构的发布包，--universal 合并两种架构。只精简发布副本的符号。核验各架构签名并写入摘要。
 - intents.sh 从 SwiftPM 发布常量提取原生快捷指令。校验九项动作可见后再交给签名步骤。缺少工具时提示限制。
 - Info.plist 使用 MacBento 展示名，沿用旧版标识。分别说明系统音频、单次麦克风录音与局域网访问用途，明文例外限定在私网。
 - Icon.swift 使用 AppKit 在构建时绘制 MacBento 的三格图标。

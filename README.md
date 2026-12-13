@@ -99,6 +99,10 @@ open dist/MacBento.app
 
 Run `bash Packaging/build.sh --universal` to build for Apple silicon and Intel. Output goes to `dist/universal/`. Packaging strips debug information and local symbols from the distribution copy only. The original build products remain intact.
 
+打包时从当前 Xcode 读取 macOS SDK，并单独保留 macOS 14.0 的最低要求。同一工具链可用 `bash Packaging/check-sdk.sh dist/universal/MacBento.app` 复查通用包的每种架构。
+
+Packaging uses the selected Xcode macOS SDK and keeps the deployment target at macOS 14.0. With the same toolchain, run `bash Packaging/check-sdk.sh dist/universal/MacBento.app` to verify both versions for each architecture.
+
 打包使用 Xcode 提取[苹果快捷指令动作](https://developer.apple.com/documentation/appintents/creating-your-first-app-intent)。已验证 Xcode 27.2 和 Swift 6.4.2。若 SwiftPM 没有生成常量清单，或缺少提取工具，脚本会提示此包缺少系统快捷指令。全局键盘快捷键仍可用。
 
 Packaging uses Xcode to extract [App Intents](https://developer.apple.com/documentation/appintents/creating-your-first-app-intent). Tested with Xcode 27.2 and Swift 6.4.2. If SwiftPM lacks constant metadata or the processor is unavailable, the script warns that the app will lack Shortcuts actions. Global keyboard shortcuts remain available.
