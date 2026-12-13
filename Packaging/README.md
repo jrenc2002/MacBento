@@ -4,6 +4,14 @@
 
 以下预览使用示例数据。These views use sample data.
 
+| 参照屏对齐 / Align to Display | 收藏与系统模式 / Favorite and system modes |
+|---|---|
+| ![贴边对齐与已存布局 / Align screen edges and preview saved layouts](LayoutAlignment.png) | ![快速试用和暂不可用的收藏 / Timed previews and unavailable modes](ModeQuickPicks.png) |
+
+| 文字与序号 / Labels and steps | 常用颜色 / Named colors |
+|---|---|
+| ![标记操作顺序 / Number steps in a screenshot](AnnotationLabels.png) | ![保存命名色与复制颜色代码 / Save named colors and copy code](ColorSwatches.png) |
+
 | 自定分屏区域 / Snap areas | 文本编解码 / Text codecs |
 |---|---|
 | ![把左边设为写作区 / Map the left edge to a writing layout](SnapAreas.png) | ![在本机排版 JSON / Format JSON locally](TextCodecs.png) |

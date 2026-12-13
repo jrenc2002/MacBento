@@ -10,6 +10,10 @@
 - README.md 汇集按工具分类的双语界面预览，仅引用同目录示例图。
 - GroupRoutes.png 用三块示例屏幕展示硬件亮度的来源、接收与主屏限制。
 - TimeConversion.png 展示同一时间的本地时间、UTC、Unix 秒和毫秒。
+- LayoutAlignment.png 用双屏草稿展示方向、锚点和已存布局缩略图。
+- ModeQuickPicks.png 展示五个收藏位和系统模式，缺席模式不可试用。
+- AnnotationLabels.png 在分屏示例图中标记序号和单行文字。
+- ColorSwatches.png 用示例色展示命名收藏与 CSS 复制入口。
 - GroupDelta.png 展示主屏向工作屏同步硬件亮度变化量。
 - SnapAreas.png 用写作区和关闭上边示范分屏区域配置。
 - TextCodecs.png 展示本机 JSON 格式化与复制前预览。
