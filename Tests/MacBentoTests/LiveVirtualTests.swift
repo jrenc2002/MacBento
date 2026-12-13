@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 仅在显式启用时调用 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。
- * [OUTPUT]: 核对屏幕分类、物理尺寸与 HiDPI 档位，验证模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
+ * [OUTPUT]: 核对屏幕分类、物理尺寸、录屏选区和相邻放大率，验证搜索、模式保护、命令行与快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。仅生成采集参数，不启动录制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,20 @@ final class LiveVirtualTests: XCTestCase {
         profile.size = .inches(27)
         profile.scaleRange = VirtualScaleRange(start: 80, end: 80, step: 1)
         XCTAssertEqual(profile.modes.map(\.width), [1280, 1024])
+        // 同一份放大率草稿只在内存生成。把 200% 到 205% 交给虚拟屏，保留原来的 80% 自动模式。
+        var plan = ScalingPlan()
+        plan.flexible = true
+        plan.magnificationStep = 1
+        plan.minimum.width = "1248"
+        plan.maximum.width = "1280"
+        let basis = try XCTUnwrap(DisplayOverride.Size(width: 2560, height: 1440))
+        let model = DisplayOverride(vendor: 0x3C44, product: 1)
+        let fine = try plan.prepare(for: model, native: basis)
+        XCTAssertEqual(fine.sizes.count, 6)
+        profile.customModes = fine.sizes.filter { $0.width != 1280 }.map {
+            VirtualMode(width: UInt32($0.width), height: UInt32($0.height), refreshRate: 60)
+        }
+        XCTAssertEqual(profile.automaticModes.map(\.width), [1024])
         let expected = try XCTUnwrap(profile.physicalSize)
         store.save(profile)
         autoreleasepool { store.connect(profile) }
@@ -83,6 +97,13 @@ final class LiveVirtualTests: XCTestCase {
                     && $0.pixelHeight == mode.height * 2
             })
         }
+        let available = ScalingAvailability(modes: hidpi, rotated: false)
+        XCTAssertTrue(Set(fine.sizes).isSubset(of: available.high))
+        var search = ModeFilter()
+        search.query = "203% HiDPI"
+        let results = search.results(in: desktop.modes, favorites: [], nativeWidth: basis.width)
+        let nearby = try XCTUnwrap(results.first { $0.width == 1261 && $0.height == 709 && $0.milliHz == 60000 })
+        print("Fine steps", fine.sizes.count, "selected", nearby.id)
         let next = try XCTUnwrap(hidpi.first {
             $0.width != desktop.current.width && [1024, 1280].contains($0.width)
         })
@@ -96,6 +117,12 @@ final class LiveVirtualTests: XCTestCase {
         let selection = try ScreenRegion(area: area, displays: CaptureDisplay.current())
         XCTAssertEqual(selection.local, CGRect(x: 40, y: 28, width: 180, height: 72))
         XCTAssertEqual(selection.display, target)
+        // 仅组装系统声音录屏的选区，不申请授权或创建采集流。
+        let capture = CapturePlan(.recordArea, delay: 0, clipboard: false,
+                                  origin: .panel(microphone: false, systemAudio: true))
+        let audioPlan = try SystemRecordingPlan(capture, area: area, displays: CaptureDisplay.current())
+        XCTAssertEqual(audioPlan.region.local, selection.local)
+        XCTAssertEqual(audioPlan.region.display, target)
         let rotation = ReadRotationIntent()
         rotation.display = ShortcutDisplay(desktop)
         let originalRotation = try await rotation.perform()
@@ -117,8 +144,13 @@ final class LiveVirtualTests: XCTestCase {
         }
 
         let trial = ModeTrial(defaults: defaults)
-        trial.preview(next, on: desktop)
         defer { trial.revert() }
+        trial.preview(nearby, on: desktop)
+        try await waitFor("放大率 203%") { live()?.current == nearby }
+        trial.revert()
+        try await waitFor("放大率还原") { live()?.current == desktop.current && captureTarget() == target }
+        print("Magnification verified", nearby.id, "restored", desktop.current.id)
+        trial.preview(next, on: desktop)
         XCTAssertTrue(trial.pending)
         try await waitFor("切换") { live()?.current == next }
         try await waitFor("整屏边界变化") { captureTarget()?.frame.size.width == CGFloat(next.width) }
