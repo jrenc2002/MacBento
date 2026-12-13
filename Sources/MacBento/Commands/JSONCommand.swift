@@ -1,5 +1,5 @@
 /**
- * [INPUT]: JSONInput 给出有序命令参数。DisplayRequest、LidCommand 和 SystemColorCommand 校验各自的操作。
+ * [INPUT]: JSONInput 给出有序命令参数。DisplayRequest 提供快照范围。LidCommand 和 SystemColorCommand 校验各自的操作。
  * [OUTPUT]: JSONCommand 返回可写入标准输出的 JSONReply。逐项保留错误，组合命令只写入一次。
  * [POS]: CLI 的结构化入口。显示器硬件仍由 DisplayWrite 访问。组合请求重新枚举原屏，不重新解释主屏或鼠标位置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,7 +10,7 @@ import Foundation
 enum JSONCommand {
     static func handles(_ args: [String]) -> Bool { JSONInput.handles(args) }
 
-    static func respond(_ args: [String], screens: ((Bool) -> [DisplayInfo])? = nil,
+    static func respond(_ args: [String], screens: ((DisplayCatalog.Query) -> [DisplayInfo])? = nil,
                         write: (DisplayWrite, DisplayInfo) async throws -> Void = { try await $0.submit(to: $1) },
                         read: (DisplayProperty, CommandDisplay, DisplayLevel) async throws -> String = {
                             try await $0.read($1, scale: $2)
@@ -40,9 +40,9 @@ enum JSONCommand {
                 }
                 let names = input.names
                 keys = fields.map { key, _ in names.first { $0.lowercased() == key } ?? key }
-                let load = screens ?? { DisplayCatalog.screens(includeModes: $0) }
-                let modes = request.properties.contains(.modes) || request.properties.contains(.rates)
-                let desktops = load(modes)
+                let load = screens ?? { DisplayCatalog.screens($0) }
+                let query = request.catalogQuery
+                let desktops = load(query)
                 if let change = request.write {
                     let matches = try request.target.select(desktops, requireUnique: true)
                     let screen = matches[0]
@@ -68,7 +68,7 @@ enum JSONCommand {
                         reply.record("set", key, on: device, fields: details)
                     }
                     if input.readback {
-                        let after = load(false)
+                        let after = load(query)
                         let same = after.filter { $0.id == screen.id && $0.uuid == screen.uuid }
                         if same.count == 1, let current = same.first {
                             await collect(keys, properties, CommandDisplay(current), request.scale, &reply, read)

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 注入模拟桌面、合盖读数、设备写入和重新枚举。
- * [OUTPUT]: 验证 JSON 格式、重复键拒绝、逐项结果和组合写入的设备锁定。
+ * [OUTPUT]: 验证只读主屏的快照范围、JSON 格式、重复键拒绝、逐项结果和组合写入的设备锁定。
  * [POS]: Commands 离线回归。只用内存中的屏幕与读写记录，不触碰真实设备。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,31 @@ final class JSONCommandTests: XCTestCase {
         let decoded = try XCTUnwrap(try JSONSerialization.jsonObject(with: response.data) as? [String: Any])
         XCTAssertEqual(decoded["schemaVersion"] as? Int, 1)
         return try XCTUnwrap(decoded["results"] as? [[String: Any]])
+    }
+
+    @MainActor func testOnlyUnqualifiedMainReadsSkipOtherDesktops() async throws {
+        let cases: [([String], Bool, Bool)] = [
+            (["get", "-resolution", "-json"], true, false),
+            (json(#"{"commands":["get"],"parameters":{"displayWithMainStatus":null,"displayModeList":null}}"#), true, true),
+            (["get", "-displayWithMainStatus", "-builtIn=off", "-resolution", "-json"], false, false),
+            (["get", "-displayID=1", "-displayModeList", "-json"], false, true)
+        ]
+        for (args, mainOnly, modes) in cases {
+            var requests = 0
+            let reply = await JSONCommand.respond(args, screens: { query in
+                requests += 1
+                XCTAssertEqual(query.mainOnly, mainOnly)
+                XCTAssertEqual(query.includeModes, modes)
+                return [self.screen()]
+            })
+            XCTAssertTrue(reply.success)
+            XCTAssertEqual(requests, 1)
+            let item = try XCTUnwrap(try results(reply).first)
+            let target = try XCTUnwrap(item["target"] as? [String: Any])
+            XCTAssertEqual(target["name"] as? String, "A=B,屏")
+            XCTAssertEqual(target["UUID"] as? String, "one")
+            XCTAssertEqual(target["displayID"] as? Int, 1)
+        }
     }
 
     @MainActor func testDeviceTargetNameEqualsSignOrderAndRequestID() async throws {
@@ -88,7 +113,10 @@ final class JSONCommandTests: XCTestCase {
         var writes = [DisplayWrite]()
         var reads = 0
         let args = json(#"{"commands":["set","get"],"parameters":{"displayWithMainStatus":null,"brightness":"35%"}}"#)
-        let reply = await JSONCommand.respond(args, screens: { _ in [self.screen()] }, write: { change, screen in
+        let reply = await JSONCommand.respond(args, screens: { query in
+            XCTAssertFalse(query.mainOnly, "写入和读回均应覆盖全部桌面")
+            return [self.screen()]
+        }, write: { change, screen in
             writes.append(change)
             XCTAssertEqual(screen.uuid, "one")
         }, read: { property, device, _ in

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取 AppKit 当前桌面和 CoreGraphics 在线状态、完整模式列表。
- * [OUTPUT]: DisplayInfo 按需生成模式与缩放基准快照。DisplayCatalog 在同一轮读取中合并模式和原生、默认标志。
+ * [OUTPUT]: DisplayInfo 按需生成模式与缩放基准快照。DisplayCatalog 可在读取模式和桌面名称前跳过副屏。
  * [POS]: 隔离易变的显示编号。收藏用系统 UUID 保存，切换前再次核对身份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,12 +56,23 @@ enum DisplayCatalog {
     }
 
     @MainActor static func screens(includeModes: Bool = true) -> [DisplayInfo] {
-        NSScreen.screens.compactMap { screen in
+        screens(Query(includeModes: includeModes, mainOnly: false))
+    }
+
+    struct Query {
+        let includeModes: Bool
+        let mainOnly: Bool
+    }
+
+    @MainActor static func screens(_ query: Query) -> [DisplayInfo] {
+        let primary = CGMainDisplayID()
+        return NSScreen.screens.compactMap { screen in
             guard let id = screen.deviceDescription[.init("NSScreenNumber")] as? CGDirectDisplayID,
+                  !query.mainOnly || id == primary,
                   let uuid = identity(id), let native = CGDisplayCopyDisplayMode(id) else { return nil }
             let current = DisplayMode(native)
             var reference = ScaleReference()
-            let modes = includeModes ? Set(available(id).map { source in
+            let modes = query.includeModes ? Set(available(id).map { source in
                 let mode = DisplayMode(source)
                 reference.record(mode, flags: source.ioFlags)
                 return mode
@@ -70,8 +81,8 @@ enum DisplayCatalog {
                 ($1.width, $1.height, $1.pixelWidth, $1.pixelHeight, $1.milliHz)
             } : [current]
             return DisplayInfo(id: id, uuid: uuid, name: screen.localizedName,
-                               builtIn: CGDisplayIsBuiltin(id) != 0, primary: id == CGMainDisplayID(),
-                               current: current, modes: modes, scaleReference: includeModes ? reference : nil)
+                               builtIn: CGDisplayIsBuiltin(id) != 0, primary: id == primary,
+                               current: current, modes: modes, scaleReference: query.includeModes ? reference : nil)
         }
     }
 }

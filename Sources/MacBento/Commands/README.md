@@ -32,11 +32,11 @@ Replace `DISPLAY` with an ID or UUID from `--cli list`. IDs can change after rec
 
 `get` 省略目标或仅指定 `-displayWithMainStatus` 时，与 `--cli read main` 共用同一条读取路径。
 普通文本命令只查 `resolution`、`pixelResolution`、`hiDPI`、`refreshRate` 中的一项或多项时，命令只读取一次主屏当前模式，跳过桌面枚举。
-结果保留属性顺序和重复项。加入其他属性或额外选屏条件时，命令仍会枚举桌面。
+结果保留属性顺序和重复项。读取主屏的其他属性或请求 JSON 时，命令会核对系统桌面名称和身份，跳过副屏模式。组合筛选、写入和读回仍检查全部桌面。
 
 `get` with no selector or only `-displayWithMainStatus` uses the same lookup as `--cli read main`.
 Plain text queries limited to `resolution`, `pixelResolution`, `hiDPI` and `refreshRate` read the current main display mode once and skip desktop enumeration.
-Output preserves order and repeated fields. Additional properties or selectors keep the full desktop lookup.
+Output preserves order and repeated fields. Other main-display reads and JSON queries keep the system desktop name and identity while skipping secondary modes. Combined selectors, writes and readback still inspect all desktops.
 
 ```sh
 "$MACBENTO" get -displayWithMainStatus -resolution

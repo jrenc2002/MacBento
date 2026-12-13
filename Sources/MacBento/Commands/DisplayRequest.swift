@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 通过 AdvancedDisplayAPI 读取设备类别和系统 EDID。用 EDIDRecord 校验产品名。只有内屏缺少 EDID 时查询系统产品名。
- * [OUTPUT]: DisplayRequest 取条件交集。JSON 输出沿用已验证的属性名和顺序。产品名筛选只用于查询。写入仍要求唯一桌面。HDR 与旋转须读回确认。输入源切换把 UUID 交给硬件队列。
+ * [OUTPUT]: DisplayRequest 取条件交集。仅主屏只读请求可略过副屏模式。JSON 输出沿用已验证的属性名和顺序。产品名筛选只用于查询。写入仍要求唯一桌面。HDR 与旋转须读回确认。输入源切换把 UUID 交给硬件队列。
  * [POS]: 按需采集镜像、坐标与识别数据。前后核对设备身份，防止复用编号时选错屏幕。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -297,10 +297,15 @@ struct DisplayRequest: Equatable {
         onFields(fields)
     }
 
+    // 写入后主屏可能改变。读回时仍需按原编号与 UUID 从全部桌面定位。
+    var catalogQuery: DisplayCatalog.Query {
+        .init(includeModes: properties.contains(.modes) || properties.contains(.rates),
+              mainOnly: write == nil && target == .main)
+    }
+
     @MainActor
     func execute() async throws -> String {
-        let includeModes = properties.contains(.modes) || properties.contains(.rates)
-        let desktops = DisplayCatalog.screens(includeModes: includeModes)
+        let desktops = DisplayCatalog.screens(catalogQuery)
         if let write {
             let screens = try target.select(desktops, requireUnique: true)
             try await write.submit(to: screens[0])

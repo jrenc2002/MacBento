@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 仅在显式启用时用 VirtualAutomation 驱动独立 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。JSONCommand 在已核验虚拟屏上设置并读回模式。
+ * [INPUT]: 仅在显式启用时用 VirtualAutomation 驱动独立 VirtualStore，驱动 AppKit 事件循环接收桌面变更。CaptureDisplay 读取当前桌面。ScreenRegion 换算框选坐标。ReadRotationIntent 读取当前屏幕方向。JSONCommand 对照主屏与全部桌面读取结果，在已核验虚拟屏上设置并读回模式。
  * [OUTPUT]: 核对快捷指令连接状态、屏幕分类、物理尺寸、自定比例的精确倍数、录屏选区和相邻放大率，验证搜索、模式保护、文本与 JSON 命令、快捷指令切换。确认旧采集目标在改尺寸和断开后失效，验证快捷指令不会读到其他桌面。
  * [POS]: 避开默认配置。只操作本次连接产生且不属于原桌面的显示器编号。仅生成采集参数，不启动录制。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -76,7 +76,8 @@ final class LiveVirtualTests: XCTestCase {
         let events = Task { @MainActor in
             while !Task.isCancelled {
                 self.pumpEvents()
-                try await Task.sleep(for: .milliseconds(50))
+                do { try await Task.sleep(for: .milliseconds(50)) }
+                catch { return }  // 测试退出时取消事件泵，连接与断开的失败由调用方抛出。
             }
         }
         defer {
@@ -105,6 +106,17 @@ final class LiveVirtualTests: XCTestCase {
         print("Initial", created.current.id, "expected", preferred.id)
         try await waitFor("首选模式") { live()?.current == preferred }
         let desktop = try XCTUnwrap(live())
+        // 双屏下核对完整响应，包含本地化名称、UUID、模式列表与传统文本。
+        let mainQuery = ["get", "-displayWithMainStatus", "-resolution", "-displayModeList", "-json"]
+        let main = DisplayCatalog.screens(.init(includeModes: true, mainOnly: true))
+        let all = DisplayCatalog.screens()
+        if !initial.isEmpty { XCTAssertGreaterThan(all.count, main.count) }
+        XCTAssertEqual(main.map(\.id), [CGMainDisplayID()])
+        let filtered = await JSONCommand.respond(mainQuery)
+        let reference = await JSONCommand.respond(mainQuery, screens: { _ in all })
+        XCTAssertTrue(filtered.success)
+        XCTAssertEqual(filtered.data, reference.data)
+        print("Main lookup verified", main.count, "of", all.count)
         let selected = try DisplayTarget.virtual(true).select([desktop], requireUnique: true)
         XCTAssertEqual(selected.map(\.id), [id])
         XCTAssertThrowsError(try DisplayTarget.virtual(false).select([desktop], requireUnique: true))
