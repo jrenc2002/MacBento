@@ -1,0 +1,222 @@
+# 0.21.0 至 0.23.0 性能数据 / Performance results for 0.21.0 through 0.23.0
+
+[返回当前测试与复现步骤 / Current results and reproduction](README.md)
+
+## MacBento 0.23.0 虚拟屏、截图标注、电池趋势和画中画暂停 / Virtual screens, markup, battery trends and picture-in-picture pause
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.23.0 (`87e59a7`) · MacBento 0.22.0 (`57926f6`) · BetterDisplay 5.3.3
+
+**主屏查询 / Primary display query**
+
+基准脚本使用 `--main-display`，对两款应用执行 `get -displayWithMainStatus -resolution`。每款每轮测 20 次，均返回 1710 × 1107。表中列出中位数与第 95 百分位数，单位为毫秒。三轮中位数的中位数分别为 26.70 和 80.77 毫秒。BetterDisplay 有一个可见普通窗口，排除两款应用的空闲资源对比。
+
+With `--main-display`, all 20 timed calls per program per round returned 1710 × 1107. Cells give the median and 95th percentile in milliseconds. The medians of the round medians were 26.70 and 80.77 ms. BetterDisplay had one visible standard window, so the idle comparison below covers only MacBento builds.
+
+| 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---:|---:|---:|
+| MacBento 0.23.0 | 27.04 / 31.52 | 25.03 / 30.27 | 26.70 / 31.23 |
+| BetterDisplay 5.3.3 | 80.77 / 89.02 | 77.66 / 83.29 | 82.61 / 95.01 |
+
+**单次命令的资源峰值 / Per-command resource use**
+
+另用 `/usr/bin/time -l` 运行相同查询。每轮交替执行，双方各预热两次，再各测 20 次。每格按顺序列出三轮中位数。计数只覆盖新启动的查询进程。已运行的应用和其他服务消耗的资源未计入。
+
+A separate run prefixed the same query with `/usr/bin/time -l`. Each round alternated the tools and included two warm-ups and 20 measured calls per tool. Each cell lists the three round medians in order. Only the new command process is measured. Work done in existing applications and services is excluded.
+
+| 指标 / Metric | MacBento 0.23.0 | BetterDisplay 5.3.3 |
+|---|---:|---:|
+| 记账内存峰值 / Peak footprint (MiB) | 2.813 / 2.813 / 2.813 | 12.548 / 12.548 / 12.548 |
+| 驻留内存峰值 / Maximum RSS (MiB) | 11.906 / 11.906 / 11.906 | 45.508 / 45.508 / 45.500 |
+| 完成的指令 / Instructions retired (millions) | 88.191 / 88.197 / 88.189 | 462.112 / 462.358 / 462.231 |
+| 处理器周期 / Cycles elapsed (millions) | 30.147 / 30.126 / 30.105 | 166.648 / 166.948 / 165.935 |
+
+**合盖时菜单栏空闲 / Menu bar idle with lid closed**
+
+两版使用独立标识和临时签名。启动参数为 `-MenuBarOnly YES -simulateClosedLid YES -sleepDisplayOnLidClose NO`。只有内屏在线，铰链为 0°，内屏保持唤醒。静置 30 秒后同步采样三轮，每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数和范围。
+
+Both versions used isolated identifiers, ad hoc signatures and the flags above. The only online display was the awake internal panel. The hinge read 0°. After 30 seconds, we sampled both processes at 1 Hz for three 20-second rounds. Both had zero standard windows at every boundary. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.23.0 | MacBento 0.22.0 |
+|---|---:|---:|
+| CPU (%) | 0.000 (0.000–0.001) | 0.000 (0.000–0.001) |
+| 系统记账内存 / Physical footprint (MiB) | 13.595 (13.595–13.621) | 13.563 (13.563–13.603) |
+| 驻留内存 / RSS (MiB) | 67.594 (67.592–67.594) | 67.500 (67.500–67.505) |
+| 中断唤醒 / Interrupt wakeups per second | 0.000 (0.000–0.050) | 0.000 (0.000–0.100) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+未打开菜单、声音或活动监控。系统记账内存中位数比上版高 0.032 MiB。驻留内存高 0.094 MiB。短时测量不代表长期表现。通用压缩包为 6,785,478 字节，增加 175,634 字节。
+
+The menu, Sound and Activity stayed closed. Median physical footprint was 0.032 MiB higher. Median RSS was 0.094 MiB higher. Short runs do not establish long-term behavior. The universal archive grew by 175,634 bytes to 6,785,478 bytes.
+
+**活动监控开关十轮 / Ten Activity visibility cycles**
+
+用同一份 `activity.swift` 分别编入两版采样代码。每组同时启动两个独立进程，共三组。每个进程开关十轮，每轮读到 550 至 561 个进程。表中各组读数为首次使用前和末轮隐藏后再等两秒的记账内存，单位 MiB。最后一列取三组增量的中位数。
+
+The same probe linked each version’s sampler. We ran three pairs of fresh processes concurrently within each pair. Each process cycled visibility ten times and read 550–561 processes per cycle. Each pair of values shows physical footprint in MiB before first use and two seconds after the final hide. The last column gives the median of the three increases.
+
+| 版本 / Version | 1 | 2 | 3 | 增量中位数 / Median increase |
+|---|---:|---:|---:|---:|
+| 0.23.0 | 1.954 → 2.610 | 1.954 → 2.657 | 1.969 → 2.751 | 0.703 |
+| 0.22.0 | 1.969 → 2.610 | 1.969 → 2.657 | 1.969 → 2.704 | 0.688 |
+
+60 轮都在隐藏时清空了快照和两条趋势。系统记账内存没有回到起点。两版进程行均为 64 字节。新版按上轮缺测数预留快照与计数表容量。本次未选中进程，未读取线程和父子关系。此测试含 Swift 运行时与分配器开销，不含界面和排序。
+
+All 60 hides cleared the frame and both histories. Footprint stayed above baseline. Both versions use 64 bytes per row. The new sampler sizes rows and counters based on the previous failed read count. No row was selected, so thread and family queries stayed inactive. The probe includes Swift runtime and allocator costs and excludes UI and sorting.
+
+**模拟进程 / Synthetic processes**
+
+按上方的进程列表测量步骤，每种场景运行六组。三版依次启动，每组用一种不同顺序。每组总行数和抽样校验和一致。表中列出六组中位数。时间列为每帧平均微秒。内存列为抽样最大记账内存增量，单位 KiB。
+
+Using the process list benchmark above, we ran each case six times with three versions in all six orders, one at a time. Row counts and sample checksums matched for all three versions. Each cell gives the median of six runs. Time is mean microseconds per frame. Memory is the largest sampled footprint increase in KiB.
+
+| 场景 / Case | 时间 / µs 0.23.0 | 时间 / µs 0.22.0 | 时间 / µs 0.21.0 | 内存 / KiB 0.23.0 | 内存 / KiB 0.22.0 | 内存 / KiB 0.21.0 |
+|---|---:|---:|---:|---:|---:|---:|
+| 固定 / stable | 12.370 | 12.035 | 31.125 | 272.0 | 272.0 | 320.0 |
+| 部分不可读 / missing | 12.280 | 12.050 | 26.585 | 288.0 | 288.0 | 288.0 |
+| 少量替换 / churn | 21.850 | 21.335 | 31.950 | 304.0 | 320.0 | 368.0 |
+| 完全替换 / replace | 43.100 | 42.410 | 50.705 | 288.0 | 432.0 | 464.0 |
+| 反复增减 / spike | 9.465 | 10.660 | 18.790 | 272.0 | 336.0 | 320.0 |
+
+进程数反复增减时，内存增量比 0.22.0 低 64 KiB，每帧少用 1.195 微秒。其他四组内存增量持平或更低，每帧多用 0.230 至 0.690 微秒。基准不含逐进程的系统调用、界面与排序。
+
+Compared with 0.22.0, repeated size changes used 64 KiB less memory and 1.195 fewer microseconds per frame. The other four cases used the same or less memory and took 0.230 to 0.690 more microseconds per frame. This benchmark excludes per-process system calls, UI and sorting.
+
+## MacBento 0.22.0 放大率、传输色彩、录屏音源和进程采样 / Magnification, display link formats, recording audio and process sampling
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.22.0 (`57926f6`) · MacBento 0.21.0 (`de50686`) · BetterDisplay 5.3.3
+
+**主屏查询 / Primary display query**
+
+基准脚本使用 `--main-display`，对两款应用执行 `get -displayWithMainStatus -resolution`。每款每轮测 20 次，均返回 1710 × 1107。表中列出中位数与第 95 百分位数，单位为毫秒。三轮中位数的中位数分别为 29.08 和 78.99 毫秒。BetterDisplay 有一个可见普通窗口，排除两款应用的空闲资源对比。
+
+With `--main-display`, all 20 timed calls per program per round returned 1710 × 1107. Cells give the median and 95th percentile in milliseconds. The medians of the round medians were 29.08 and 78.99 ms. BetterDisplay had one visible standard window, so the idle comparison below covers only MacBento builds.
+
+| 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---:|---:|---:|
+| MacBento 0.22.0 | 29.08 / 31.91 | 30.05 / 31.20 | 28.67 / 32.10 |
+| BetterDisplay 5.3.3 | 77.58 / 91.66 | 83.94 / 92.41 | 78.99 / 98.96 |
+
+**单次命令的资源峰值 / Per-command resource use**
+
+另用 `/usr/bin/time -l` 运行相同查询。每轮交替执行，双方各预热两次，再各测 20 次。每格按顺序列出三轮中位数。计数只覆盖新启动的查询进程。已运行的应用和其他服务消耗的资源未计入。
+
+A separate run prefixed the same query with `/usr/bin/time -l`. Each round alternated the tools and included two warm-ups and 20 measured calls per tool. Each cell lists the three round medians in order. Only the new command process is measured. Work done in existing applications and services is excluded.
+
+| 指标 / Metric | MacBento 0.22.0 | BetterDisplay 5.3.3 |
+|---|---:|---:|
+| 记账内存峰值 / Peak footprint (MiB) | 2.813 / 2.813 / 2.813 | 12.532 / 12.540 / 12.524 |
+| 驻留内存峰值 / Maximum RSS (MiB) | 11.875 / 11.875 / 11.875 | 45.484 / 45.500 / 45.492 |
+| 完成的指令 / Instructions retired (millions) | 87.255 / 87.258 / 87.255 | 461.570 / 461.475 / 461.512 |
+| 处理器周期 / Cycles elapsed (millions) | 29.741 / 29.590 / 29.547 | 166.163 / 165.572 / 165.943 |
+
+**合盖时菜单栏空闲 / Menu bar idle with lid closed**
+
+两版使用独立标识和临时签名。启动参数为 `-MenuBarOnly YES -simulateClosedLid YES -sleepDisplayOnLidClose NO`。只有内屏在线，铰链为 0°，内屏保持唤醒。静置 30 秒后同步采样三轮，每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数和范围。
+
+Both versions used isolated identifiers, ad hoc signatures and the flags above. The only online display was the awake internal panel. The hinge read 0°. After 30 seconds, we sampled both processes at 1 Hz for three 20-second rounds. Both had zero standard windows at every boundary. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.22.0 | MacBento 0.21.0 |
+|---|---:|---:|
+| CPU (%) | 0.000 (0.000–0.001) | 0.000 (0.000–0.001) |
+| 系统记账内存 / Physical footprint (MiB) | 13.445 (13.389–13.470) | 13.695 (13.639–13.725) |
+| 驻留内存 / RSS (MiB) | 67.297 (67.297–67.297) | 67.578 (67.578–67.594) |
+| 中断唤醒 / Interrupt wakeups per second | 0.000 (0.000–0.050) | 0.000 (0.000–0.100) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+未打开菜单、声音或活动监控。系统记账内存中位数比上版低 0.250 MiB。驻留内存低 0.281 MiB。短时测量不代表长期表现。通用压缩包为 6,609,844 字节，增加 115,491 字节。
+
+The menu, Sound and Activity stayed closed. Median physical footprint was 0.250 MiB lower. Median RSS was 0.281 MiB lower. Short runs do not establish long-term behavior. The universal archive grew by 115,491 bytes to 6,609,844 bytes.
+
+**活动监控开关十轮 / Ten Activity visibility cycles**
+
+用同一份 `activity.swift` 分别编入两版采样代码。每组同时启动两个独立进程，共三组。每个进程开关十轮，每轮读到 507 至 513 个进程。表中各组读数为首次使用前和末轮隐藏后再等两秒的记账内存，单位 MiB。最后一列取三组增量的中位数。
+
+The same probe linked each version’s sampler. We ran three pairs of fresh processes concurrently within each pair. Each process cycled visibility ten times and read 507–513 processes per cycle. Each pair of values shows physical footprint in MiB before first use and two seconds after the final hide. The last column gives the median of the three increases.
+
+| 版本 / Version | 1 | 2 | 3 | 增量中位数 / Median increase |
+|---|---:|---:|---:|---:|
+| 0.22.0 | 1.969 → 2.751 | 1.969 → 2.704 | 1.969 → 2.672 | 0.735 |
+| 0.21.0 | 1.954 → 2.766 | 1.954 → 2.719 | 1.954 → 2.719 | 0.765 |
+
+60 轮都在隐藏时清空了快照和两条趋势。系统记账内存没有回到起点。进程行从 80 缩至 64 字节。计数表改按可读进程数缩容。本次未选中进程，未读取线程和父子关系。此测试含 Swift 运行时与分配器开销，不含界面和排序。
+
+All 60 hides cleared the frame and both histories. Footprint stayed above baseline. Process rows shrank from 80 to 64 bytes. Counter storage now shrinks based on readable processes. No row was selected, so thread and family queries stayed inactive. The probe includes Swift runtime and allocator costs and excludes UI and sorting.
+
+**模拟进程 / Synthetic processes**
+
+按上方的进程列表测量步骤，每种场景运行五组。两版串行启动，每组交换先后顺序。每组总行数和抽样校验和一致。表中列出五组中位数。时间列为每帧平均微秒。内存列为抽样最大记账内存增量，单位 KiB。
+
+Using the process list benchmark above, we ran five pairs per case, one version at a time, alternating the order. Row counts and sample checksums matched in every pair. Each cell gives the median of five runs. Time is mean microseconds per frame. Memory is the largest sampled footprint increase in KiB.
+
+| 场景 / Case | 时间 / µs 0.22.0 | 时间 / µs 0.21.0 | 内存 / KiB 0.22.0 | 内存 / KiB 0.21.0 |
+|---|---:|---:|---:|---:|
+| 固定 / stable | 12.03 | 30.29 | 272.0 | 320.0 |
+| 部分不可读 / missing | 12.28 | 27.04 | 288.0 | 288.0 |
+| 少量替换 / churn | 21.74 | 31.31 | 320.0 | 368.0 |
+| 完全替换 / replace | 44.08 | 53.84 | 416.0 | 528.0 |
+| 反复增减 / spike | 10.63 | 18.36 | 336.0 | 320.0 |
+
+编号固定时，每帧从 30.29 缩至 12.03 微秒。数量反复增减时，新版多占 16 KiB。模拟读数排除了逐进程的系统调用、界面与排序。结果只适用于采样代码和上述输入。
+
+With fixed IDs the time per frame fell from 30.29 to 12.03 microseconds. The new build used 16 KiB more when counts repeatedly changed. Simulated readings exclude per-process system calls, UI and sorting. These results apply to the sampler and inputs above.
+
+## MacBento 0.21.0 画面保护、拖动分屏、单位换算和进程详情 / Picture protection, window snapping, unit conversion and process details
+
+2026-12-13 · Apple M4 · macOS 27.0 · MacBento 0.21.0 (`de50686`) · MacBento 0.20.0 (`bc4333f`) · BetterDisplay 5.3.3
+
+**主屏查询 / Primary display query**
+
+基准脚本使用 `--main-display`，对两款应用执行 `get -displayWithMainStatus -resolution`。每款每轮测 20 次，均返回 1710 × 1107。表中列出中位数与第 95 百分位数，单位为毫秒。三轮中位数的中位数分别为 26.86 和 80.70 毫秒。BetterDisplay 有一个可见普通窗口，排除两款应用的空闲资源对比。
+
+With `--main-display`, all 20 timed calls per program per round returned 1710 × 1107. Cells give the median and 95th percentile in milliseconds. The medians of the round medians were 26.86 and 80.70 ms. BetterDisplay had one visible standard window, so the idle comparison below covers only MacBento builds.
+
+| 应用 / App | 1 · median / P95 | 2 · median / P95 | 3 · median / P95 |
+|---|---:|---:|---:|
+| MacBento 0.21.0 | 26.97 / 30.51 | 26.86 / 30.74 | 26.57 / 30.71 |
+| BetterDisplay 5.3.3 | 75.48 / 84.33 | 80.82 / 91.62 | 80.70 / 93.21 |
+
+**单次命令的资源峰值 / Per-command resource use**
+
+另用 `/usr/bin/time -l` 运行相同查询。每轮交替执行，双方各预热两次，再各测 20 次。每格按顺序列出三轮中位数。计数只覆盖新启动的查询进程。已运行的应用和其他服务消耗的资源未计入。
+
+A separate run prefixed the same query with `/usr/bin/time -l`. Each round alternated the tools and included two warm-ups and 20 measured calls per tool. Each cell lists the three round medians in order. Only the new command process is measured. Work done in existing applications and services is excluded.
+
+| 指标 / Metric | MacBento 0.21.0 | BetterDisplay 5.3.3 |
+|---|---:|---:|
+| 记账内存峰值 / Peak footprint (MiB) | 2.797 / 2.797 / 2.797 | 12.524 / 12.548 / 12.540 |
+| 驻留内存峰值 / Maximum RSS (MiB) | 11.844 / 11.844 / 11.844 | 45.617 / 45.656 / 45.633 |
+| 完成的指令 / Instructions retired (millions) | 87.085 / 87.071 / 87.084 | 460.296 / 461.476 / 460.976 |
+| 处理器周期 / Cycles elapsed (millions) | 29.671 / 29.726 / 29.796 | 165.797 / 166.514 / 165.866 |
+
+**合盖时菜单栏空闲 / Menu bar idle with lid closed**
+
+两版使用独立标识和临时签名。启动参数为 `-MenuBarOnly YES -simulateClosedLid YES -sleepDisplayOnLidClose NO`。只有内屏在线，铰链为 0°，内屏保持唤醒。静置 30 秒后同步采样三轮，每轮 20 秒，每秒一次。各轮起止均未检测到普通窗口。表中列出三轮均值的中位数和范围。
+
+Both versions used isolated identifiers, ad hoc signatures and the flags above. The only online display was the awake internal panel. The hinge read 0°. After 30 seconds, we sampled both processes at 1 Hz for three 20-second rounds. Both had zero standard windows at every boundary. Cells show the median and range of the round means.
+
+| 指标 / Metric | MacBento 0.21.0 | MacBento 0.20.0 |
+|---|---:|---:|
+| CPU (%) | 0.001 (0.000–0.032) | 0.002 (0.000–0.035) |
+| 系统记账内存 / Physical footprint (MiB) | 13.496 (13.423–13.548) | 13.552 (13.501–13.553) |
+| 驻留内存 / RSS (MiB) | 52.301 (38.841–57.953) | 51.891 (38.841–56.287) |
+| 中断唤醒 / Interrupt wakeups per second | 0.050 (0.000–0.300) | 0.100 (0.000–1.599) |
+| 退出空闲 / Package idle wakeups per second | 0.000 (0.000–0.000) | 0.000 (0.000–0.000) |
+
+未打开菜单、声音或活动监控。系统记账内存中位数比上版低 0.056 MiB。驻留内存高 0.410 MiB。短时测量不代表长期表现。通用压缩包为 6,494,353 字节，增加 185,048 字节。
+
+The menu, Sound and Activity stayed closed. Median physical footprint was 0.056 MiB lower. Median RSS was 0.410 MiB higher. Short runs do not establish long-term behavior. The universal archive grew by 185,048 bytes to 6,494,353 bytes.
+
+**活动监控开关十轮 / Ten Activity visibility cycles**
+
+用同一份 `activity.swift` 分别编入两版采样代码。每组同时启动两个独立进程，共三组。每个进程开关十轮，每轮读到 552 至 562 个进程。表中各组读数为首次使用前和末轮隐藏后再等两秒的记账内存，单位 MiB。最后一列取三组增量的中位数。
+
+The same probe linked each version’s sampler. We ran three pairs of fresh processes concurrently within each pair. Each process cycled visibility ten times and read 552–562 processes per cycle. Each pair of values shows physical footprint in MiB before first use and two seconds after the final hide. The last column gives the median of the three increases.
+
+| 版本 / Version | 1 | 2 | 3 | 增量中位数 / Median increase |
+|---|---:|---:|---:|---:|
+| 0.21.0 | 1.954 → 2.672 | 1.938 → 2.672 | 1.954 → 2.672 | 0.718 |
+| 0.20.0 | 1.985 → 2.891 | 1.969 → 2.641 | 1.985 → 2.610 | 0.672 |
+
+60 轮都在隐藏时清空了快照和两条趋势。系统记账内存没有回到起点。新版在进程行中加入启动时刻，每行占用的字节数不变。本次未选中进程，未读取线程和父子关系。此测试含 Swift 运行时与分配器开销，不含界面和排序。
+
+All 60 hides cleared the frame and both histories. Footprint stayed above baseline. The new process row carries a start timestamp without changing its stride. No row was selected, so thread and family queries stayed inactive. The probe includes Swift runtime and allocator costs and excludes UI and sorting.
