@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 推送快照。AdvancedDisplayAPI 识别实体屏。VirtualBridge 接收模式和毫米尺寸。
- * [OUTPUT]: VirtualStore 判断自动连接需求，向面板提供已存配置、在线实体屏、连接来源和首选模式失败原因。
+ * [OUTPUT]: VirtualStore 为新配置和副本分配序列号。向面板提供配置、在线实体屏、连接来源和首选模式失败原因。
  * [POS]: 仅在关联条件变化时执行规则。条件失效时只释放该规则建立的连接。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -82,10 +82,18 @@ final class VirtualStore: ObservableObject {
         }
     }
 
-    func draft() -> VirtualProfile {
+    private func newID(excluding source: UInt32? = nil) -> UInt32 {
         var id = UInt32.random(in: 1...UInt32.max)
-        while profiles.contains(where: { $0.id == id }) { id = .random(in: 1...UInt32.max) }
-        return VirtualProfile(id: id, name: "虚拟显示器 \(profiles.count + 1)")
+        while id == source || profiles.contains(where: { $0.id == id }) { id = .random(in: 1...UInt32.max) }
+        return id
+    }
+
+    func draft() -> VirtualProfile {
+        VirtualProfile(id: newID(), name: "虚拟显示器 \(profiles.count + 1)")
+    }
+
+    func copyDraft(of source: VirtualProfile) -> VirtualDraft {
+        VirtualDraft(copying: source, id: newID(excluding: source.id), among: profiles)
     }
 
     func save(_ profile: VirtualProfile, connectManually: Bool = false) {

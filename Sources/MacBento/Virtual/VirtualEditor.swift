@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 通过 VirtualDraft 编辑显示模式和物理尺寸，读取 VirtualStore 的在线实体屏与 Workspace 的原生比例。
- * [OUTPUT]: VirtualEditor 分别按百分比和最简比例倍数预览缩放序列并提交显示参数、关联条件和手动连接意图。
- * [POS]: 首选模式的方向切换作用于全部模式。附加模式可单独旋转。
+ * [INPUT]: 接收 VirtualDraft 的编辑目的和显示参数，读取 VirtualStore 的配置与 Workspace 的原生比例。
+ * [OUTPUT]: VirtualEditor 预览缩放档位，提交显示参数、关联条件和手动连接意图。副本默认仅保存。
+ * [POS]: 新建、复制与编辑统一预览。提交前复核副本名称和序列号，取消时不写偏好。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -12,7 +12,6 @@ struct VirtualEditor: View {
     @ObservedObject private var store = VirtualStore.shared
     @State private var draft: VirtualDraft
     @State private var matching = false
-    private let creating: Bool
     private let save: (VirtualProfile, Bool) -> Void
 
     private let presets: [(String, [(Int, Int)])] = [
@@ -26,19 +25,23 @@ struct VirtualEditor: View {
         ("1∶1", [(1080, 1080), (1440, 1440), (2160, 2160)])
     ]
 
-    init(profile: VirtualProfile, creating: Bool, save: @escaping (VirtualProfile, Bool) -> Void) {
-        _draft = State(initialValue: VirtualDraft(profile))
-        self.creating = creating
+    init(draft: VirtualDraft, save: @escaping (VirtualProfile, Bool) -> Void) {
+        _draft = State(initialValue: draft)
         self.save = save
     }
 
     var body: some View {
         let value = draft.preview
+        let problem = value.problem ?? draft.copyProblem(among: store.profiles)
         VStack(spacing: 0) {
             Form {
-                Section(creating ? "添加虚拟显示器" : "编辑虚拟显示器") {
+                Section(draft.purpose.rawValue) {
                     TextField("名称", text: $draft.profile.name)
-                    if creating {
+                    if draft.purpose == .copy {
+                        Text("已复制显示参数。副本不继承关联屏幕和启动选项。")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    if draft.purpose != .edit {
                         DisclosureGroup("匹配实体屏或自定宽高比", isExpanded: $matching) {
                             if matching {
                                 VirtualMatchControls(draft: $draft, choices: VirtualMatch.options(
@@ -91,7 +94,7 @@ struct VirtualEditor: View {
             .textFieldStyle(.roundedBorder)
             Divider()
             VStack(alignment: .leading, spacing: 12) {
-                if let problem = value.problem {
+                if let problem {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                 } else {
                     Text("首选模式渲染为 \(value.pixels) 像素。共提交 \(value.modes.count) 个模式。")
@@ -100,17 +103,11 @@ struct VirtualEditor: View {
                 HStack {
                     Spacer()
                     Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                    if value.link.configured {
-                        Button("保存并手动连接") { submit(true) }.disabled(value.problem != nil)
-                        Button("保存并应用规则") { submit(false) }
-                            .keyboardShortcut(.defaultAction)
-                            .disabled(value.problem != nil)
-                    } else {
-                        Button("仅保存") { submit(false) }.disabled(value.problem != nil)
-                        Button("保存并连接") { submit(true) }
-                            .keyboardShortcut(.defaultAction)
-                            .disabled(value.problem != nil)
-                    }
+                    saveButton(connect: !draft.connectByDefault)
+                        .disabled(problem != nil)
+                    saveButton(connect: draft.connectByDefault)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(problem != nil)
                 }
             }
             .padding()
@@ -222,9 +219,14 @@ struct VirtualEditor: View {
         }
     }
 
-    private func submit(_ connect: Bool) {
-        save(draft.preview, connect)
-        dismiss()
+    private func saveButton(connect: Bool) -> some View {
+        let linked = draft.profile.link.configured
+        let title = connect ? (linked ? "保存并手动连接" : "保存并连接") : (linked ? "保存并应用规则" : "仅保存")
+        return Button(title) {
+            guard draft.copyProblem(among: store.profiles) == nil else { return }
+            save(draft.preview, connect)
+            dismiss()
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 以 VirtualProfile 构造可编辑的模式、物理尺寸和两种间隔的文本。
- * [OUTPUT]: VirtualDraft 保留未完成输入，生成预览配置并统一切换方向。
- * [POS]: 供 VirtualEditor 使用。旋转时交换输入原文，不丢弃暂时无效的数字。
+ * [INPUT]: 从 VirtualProfile 读取显示参数。复制时由 VirtualStore 提供新序列号与现有配置。
+ * [OUTPUT]: VirtualDraft 生成可编辑预览。副本只继承显示参数，建议独立名称，默认仅保存。
+ * [POS]: 供 VirtualEditor 使用。编辑目的随草稿传递，不写入保存的配置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -28,13 +28,22 @@ struct VirtualModeDraft: Identifiable {
     }
 }
 
-struct VirtualDraft {
+struct VirtualDraft: Identifiable {
+    enum Purpose: String {
+        case create = "添加虚拟显示器"
+        case edit = "编辑虚拟显示器"
+        case copy = "复制虚拟显示器"
+    }
+
     enum Unit: String, CaseIterable {
         case automatic = "自动"
         case inches = "对角线（英寸）"
         case ppi = "像素密度（PPI）"
     }
 
+    let purpose: Purpose
+    var id: UInt32 { profile.id }
+    var connectByDefault: Bool { purpose != .copy && !profile.link.configured }
     var profile: VirtualProfile
     var primary: VirtualModeDraft
     var additions: [VirtualModeDraft]
@@ -44,8 +53,9 @@ struct VirtualDraft {
     var multiple: String
     var start, end, step: String
 
-    init(_ profile: VirtualProfile) {
+    init(_ profile: VirtualProfile, purpose: Purpose = .edit) {
         self.profile = profile
+        self.purpose = purpose
         primary = VirtualModeDraft(profile.primary)
         additions = profile.customModes.map(VirtualModeDraft.init)
         switch profile.size {
@@ -59,6 +69,37 @@ struct VirtualDraft {
         end = String(range.end)
         step = spacing == .multiple ? "10" : String(range.step)
         multiple = spacing == .multiple ? String(range.step) : "2"
+    }
+
+    // MARK: - 只复制显示参数。关联与启动选项沿用新建配置的默认值。
+
+    init(copying source: VirtualProfile, id: UInt32, among profiles: [VirtualProfile]) {
+        let names = Set(profiles.map { Self.nameKey($0.name) })
+        let base = source.name.trimmingCharacters(in: .whitespacesAndNewlines) + " 副本"
+        var name = base
+        var number = 2
+        while names.contains(Self.nameKey(name)) {
+            name = "\(base) \(number)"
+            number += 1
+        }
+        self.init(VirtualProfile(
+            id: id, name: name, width: source.width, height: source.height,
+            hiDPI: source.hiDPI, refreshRate: source.refreshRate,
+            includeScaledModes: source.includeScaledModes, customModes: source.customModes,
+            size: source.size, scaleRange: source.scaleRange
+        ), purpose: .copy)
+    }
+
+    func copyProblem(among profiles: [VirtualProfile]) -> String? {
+        guard purpose == .copy else { return nil }
+        if profiles.contains(where: { $0.id == id }) { return "序列号已被使用。请重新复制。" }
+        let key = Self.nameKey(profile.name)
+        if profiles.contains(where: { Self.nameKey($0.name) == key }) { return "已有同名虚拟屏。请换个名称。" }
+        return nil
+    }
+
+    private static func nameKey(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     var preview: VirtualProfile {

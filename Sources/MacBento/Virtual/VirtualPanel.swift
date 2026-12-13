@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 读取 VirtualStore 的配置、实体屏快照、连接来源和创建失败原因。
- * [OUTPUT]: VirtualPanel 显示首选模式和物理尺寸，提供启动恢复、关联状态与手动接管入口。
- * [POS]: 面板区分手动和规则建立的连接，离线编辑交给 VirtualEditor。
+ * [OUTPUT]: VirtualPanel 显示首选模式和物理尺寸，提供启动恢复、关联状态、手动接管与复制入口。
+ * [POS]: 原配置只允许离线编辑。在线也能复制，统一交给 VirtualEditor 确认。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -9,7 +9,7 @@ import SwiftUI
 @MainActor
 struct VirtualPanel: View {
     @ObservedObject private var store = VirtualStore.shared
-    @State private var editor: VirtualProfile?
+    @State private var editor: VirtualDraft?
     @State private var deleting: VirtualProfile?
 
     var body: some View {
@@ -26,7 +26,7 @@ struct VirtualPanel: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("添加…", systemImage: "plus") { editor = store.draft() }
+                    Button("添加…", systemImage: "plus") { editor = VirtualDraft(store.draft(), purpose: .create) }
                         .disabled(!store.supported)
                 }
                 if !store.supported {
@@ -42,9 +42,8 @@ struct VirtualPanel: View {
             }
         }
         .formStyle(.grouped)
-        .sheet(item: $editor) { profile in
-            VirtualEditor(profile: profile, creating: !store.profiles.contains { $0.id == profile.id }) {
-                profile, connect in
+        .sheet(item: $editor) { draft in
+            VirtualEditor(draft: draft) { profile, connect in
                 store.save(profile, connectManually: connect)
             }
         }
@@ -89,8 +88,9 @@ struct VirtualPanel: View {
                     if store.automaticConnections.contains(profile.id) {
                         Button("改为手动连接", systemImage: "hand.raised") { store.connect(profile) }
                     }
-                    Button("编辑…", systemImage: "pencil") { editor = profile }
+                    Button("编辑…", systemImage: "pencil") { editor = VirtualDraft(profile) }
                         .disabled(connection != nil)
+                    Button("复制为新配置…", systemImage: "doc.on.doc") { editor = store.copyDraft(of: profile) }
                     Button("删除…", systemImage: "trash", role: .destructive) { deleting = profile }
                 } label: {
                     Label("更多操作", systemImage: "ellipsis.circle")
@@ -98,7 +98,7 @@ struct VirtualPanel: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .help(connection == nil ? "更多操作" : "断开后可编辑")
+                .help(connection == nil ? "更多操作" : "可复制为新配置。断开后可编辑原配置。")
             }
             if profile.link.configured {
                 linkSummary(profile)

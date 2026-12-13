@@ -611,7 +611,11 @@ Type `125% HiDPI` in Overview → Browse Modes to match magnification rounded to
 - Set a virtual display's diagonal in inches or its pixel density. Generate up to 64 percentage steps relative to its preferred mode. On connection the app checks the initial mode and tries to correct it once on the newly created virtual display. macOS may report dimensions at whole-number pixel densities.
 - Adjust video filters per output under Picture in Picture. Disabling filters retains their settings. Resetting them preserves cropping and the 3D LUT.
 
-**创建虚拟屏 / Create a virtual screen**
+**创建或复制虚拟屏 / Create or duplicate a virtual screen**
+
+在虚拟屏的“更多操作”中选“复制为新配置”。原屏在线时也能复制。副本沿用尺寸、分辨率、刷新率和缩放档位，使用新序列号。默认不关联实体屏，关闭启动时连接。按回车仅保存，点取消不会改动配置。
+
+Choose 复制为新配置 (Duplicate) from a virtual display’s menu, even while connected. The draft keeps dimensions, modes, refresh rates and scaling steps with a new serial number. Linked displays and automatic launch connections start disabled. Return saves without connecting. Cancel discards the draft.
 
 打开“虚拟显示器 → 添加 → 匹配实体屏或自定宽高比”。选择原生尺寸明确的实体屏。部分 MacBook 可单独选摄像头下方的 16∶10 区域。也可输入比例和期望长边，例如 16∶9 和 1920 会得到 1920 × 1080。套用只改草稿。勾选关联并保存规则后，目标屏在线时会自动连接。[匹配与关联](https://betterdisplay.pro/guide/interface-reference/settings/displays/overview/create-virtual-screen/)
 

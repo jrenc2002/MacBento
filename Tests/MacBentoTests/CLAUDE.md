@@ -85,6 +85,7 @@
 - DisplayChoiceTests.swift 以离屏菜单验证两类选项按屏隔离、空项隐藏、分组和七个色彩动作映射。
 - ColorTests.swift 核对分通道曲线的隔离、单调性和旧输出兼容。覆盖五个收藏位、暂停调色、夜览、ICC 变换和撤回条件。
 
+- VirtualCopyTests.swift 验证复制草稿隔离、默认仅保存、序列号与名称冲突、取消不写偏好。
 - VirtualMatchTests.swift 用原生标志和合成桌面验证竖屏、已知摄像头区域、歧义屏幕排除、自定比例与可选关联。
 - VirtualSpacingTests.swift 核对比例步长、范围锚点、预分配上限、横竖屏互换与旧百分比规则。
 - VirtualIntentTests.swift 模拟同名配置、重复切换、试用互斥、身份变化、断开保护和失败清理。
