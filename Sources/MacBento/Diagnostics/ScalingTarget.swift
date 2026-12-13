@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 从 DisplayCatalog 核对编号和 UUID，用 AdvancedDisplayAPI 与 IOKit 确认系统直连屏。
- * [OUTPUT]: ScalingTarget.inspect 核实型号、原生尺寸、转向和同型号屏幕。snapshot 同时返回本轮的桌面模式。
+ * [OUTPUT]: ScalingTarget.connectedModel 轻量核对直连型号与身份。inspect 核实型号、原生尺寸、转向和同型号屏幕。snapshot 同时返回本轮的桌面模式。
  * [POS]: Diagnostics 的只读设备快照。向 ScalingPlan 提供面板依据，不用当前桌面猜测原生尺寸。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -37,7 +37,7 @@ struct ScalingTarget: Equatable {
 
     // MARK: - 型号和连接
 
-    @MainActor private static func connectedModel(_ display: DisplayInfo) -> DisplayOverride? {
+    @MainActor static func connectedModel(_ display: DisplayInfo) -> DisplayOverride? {
         let id = display.id
         guard id != kCGNullDirectDisplay, DisplayCatalog.isOnline(id), CGDisplayIsActive(id) == 1,
               CGDisplayIsBuiltin(id) == (display.builtIn ? 1 : 0),

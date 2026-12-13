@@ -1,7 +1,7 @@
 /**
  * [INPUT]: ScalingInstallation 复核磁盘快照与型号。ScalingAvailability 归一化系统模式的方向和渲染像素。
  * [OUTPUT]: ScalingAudit 按已安装的每种尺寸和密度核对当前可用性，保留未识别条目的原始位置。
- * [POS]: 缩放面板与只读命令共用的核验逻辑。只解读已核验文件，不读取草稿或推断模式的来源。
+ * [POS]: 缩放面板、模式浏览器与只读命令共用的核验逻辑。只解读已核验文件，不读取草稿或推断模式的来源。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -64,6 +64,16 @@ struct ScalingAudit {
             (file["DisplayProductName"] != nil && label == nil)
         let empty = sizes.isEmpty && label?.isEmpty != false
         readOnly = invalidType || empty || !unknown.isEmpty || !Set(file.keys).isSubset(of: knownKeys)
+    }
+
+    // MARK: - 只取配置和系统的交集。保留该尺寸实际可用的每种刷新率。
+    func matchingModes(in modes: [DisplayMode], rotated: Bool) -> Set<DisplayMode> {
+        let requests = Dictionary(uniqueKeysWithValues: rows.map { ($0.size, $0) })
+        return Set(modes.filter { mode in
+            guard let entry = ScalingAvailability.normalize(mode, rotated: rotated),
+                  let row = requests[entry.size] else { return false }
+            return (entry.high ? row.high : row.standard) == true
+        })
     }
 
     // MARK: - 复用编码器逐字节比对。不能仅凭长度或双倍尺寸猜测标志。

@@ -594,7 +594,11 @@ At 12 matching sizes or more, both sliders show percentages and resolution. With
 3. Apply and Remove require confirmation and administrator authorization. Changes affect every display with the same vendor and product IDs. MacBento only replaces or removes its own verified, fully recognized files. Remove the configuration before uninstalling the app.
 4. After restarting your Mac, return to Flexible Scaling. Click 刷新 (Refresh) and 逐项核对 (Inspect). Filter installed sizes by HiDPI, standard or missing modes. Existing system modes also count as available. Refresh preserves the draft. Use `--cli scaling main` to check the main display.
 
-**0.5.0 新增 / New in 0.5.0**
+**按放大率查找 / Search by magnification**
+
+在“概览 → 浏览模式”输入 `125% HiDPI`。按整数匹配放大率，输入 `125.0%` 则保留一位小数。缺少原生宽度时不猜测。勾选“仅已配置”只看本工具的已安装缩放配置与系统可用模式的交集。取消后重新勾选可重读文件。草稿不计入。
+
+Type `125% HiDPI` in Overview → Browse Modes to match magnification rounded to a whole percent. Use `125.0%` for one decimal place. This requires a verified native width. Enable 仅已配置 (Configured only) to intersect available modes with the installed MacBento scaling file. Toggle it off and on to reload. Drafts are excluded.
 
 - 在“概览”点“浏览模式”。输入桌面尺寸或渲染尺寸，按清晰度、宽高比、刷新率和收藏筛选。点星标直接收藏。点“试用 15 秒”才会切换。
 - 在“快捷键与启动”设置上一个或下一个收藏、切换 HiDPI、提高或降低刷新率。按键作用于指针所在的屏幕。独立的睡眠快捷键作用于全部显示器。

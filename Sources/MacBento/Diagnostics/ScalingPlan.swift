@@ -140,15 +140,18 @@ struct ScalingAvailability {
     private(set) var high = Set<DisplayOverride.Size>()
     private(set) var standard = Set<DisplayOverride.Size>()
 
+    static func normalize(_ mode: DisplayMode, rotated: Bool) -> (size: DisplayOverride.Size, high: Bool)? {
+        guard let size = DisplayOverride.Size(width: rotated ? mode.height : mode.width,
+                                             height: rotated ? mode.width : mode.height) else { return nil }
+        if mode.pixelWidth == mode.width * 2, mode.pixelHeight == mode.height * 2 { return (size, true) }
+        if mode.pixelWidth == mode.width, mode.pixelHeight == mode.height { return (size, false) }
+        return nil
+    }
+
     init(modes: [DisplayMode], rotated: Bool) {
         for mode in modes {
-            guard let size = DisplayOverride.Size(width: rotated ? mode.height : mode.width,
-                                                height: rotated ? mode.width : mode.height) else { continue }
-            if mode.pixelWidth == mode.width * 2, mode.pixelHeight == mode.height * 2 {
-                high.insert(size)
-            } else if mode.pixelWidth == mode.width, mode.pixelHeight == mode.height {
-                standard.insert(size)
-            }
+            guard let request = Self.normalize(mode, rotated: rotated) else { continue }
+            if request.high { high.insert(request.size) } else { standard.insert(request.size) }
         }
     }
 
