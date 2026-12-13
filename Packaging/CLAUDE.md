@@ -7,6 +7,10 @@
 - Info.plist 使用 MacBento 展示名，沿用旧版标识。分别说明系统音频、单次麦克风录音与局域网访问用途，明文例外限定在私网。
 - Icon.swift 使用 AppKit 在构建时绘制 MacBento 的三格图标。
 - MacBento.png 为首页提供同一套图标的 256 像素预览。
+- RegionText.png 展示屏幕文字识别入口和单帧说明。仅供 README 使用。
+- RegionQR.png 展示二维码识别入口。仅供 README 使用。
+- ImagePalette.png 用本项目图标展示9 × 9 放大网格和五个主色。仅供 README 使用。
+- TVPower.png 展示手动电源请求和默认关闭的两项联动。仅供 README 使用。
 - MenuLayout.png 展示系统图标与十二项可见性选项。仅供 README 使用。
 - GridPresets.png 展示网格选区和三条示例预设。仅供 README 使用。
 - DiskRates.png 以合成进程展示读出速率排序。仅供 README 使用。
