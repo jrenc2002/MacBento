@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CapturePlan 指定本次是否请求录音。AVFoundation 提供麦克风权限、默认输入及影片音轨。
- * [OUTPUT]: RecordingMicrophone 在授权后和启动前核对输入。RecordingAudioTrack 区分有音轨、缺轨和读取失败。
+ * [OUTPUT]: RecordingMicrophone 在授权后和启动前核对输入。RecordingAudioTrack 按音源提示缺轨和读取失败，不推断声音内容。
  * [POS]: 录屏的音频边界。只有本次主动勾选时才访问麦克风。设备标识只保留到录制启动。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -87,11 +87,13 @@ enum RecordingAudioTrack: Equatable, Sendable {
         catch { return .unreadable }
     }
 
-    func message(exitCode: Int32) -> String {
+    func message(exitCode: Int32, systemAudio: Bool = false) -> String {
         let status = exitCode == 0 ? "已保存。" : "录制意外结束，已保留文件。请检查文件是否完整。"
         switch self {
         case .present: return status + "已找到音轨。"
-        case .missing: return status + "未找到音轨。请检查麦克风权限和默认输入。"
+        case .missing:
+            return status + (systemAudio ? "未找到音轨。请检查系统声音录制权限。"
+                                        : "未找到音轨。请检查麦克风权限和默认输入。")
         case .unreadable: return status + "无法读取音轨。请播放影片核对声音。"
         }
     }

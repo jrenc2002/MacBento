@@ -1,7 +1,7 @@
 /**
  * [INPUT]: RecordingSelection 返回全局点坐标。CaptureDisplay 核实桌面身份。ScreenCaptureKit 提供单帧采集。
- * [OUTPUT]: ScreenRegion 定位单块屏幕的局部矩形。ScreenRegionIO 按需返回有尺寸上限的内存图像。
- * [POS]: 文字与二维码的单帧来源。只在主动框选时申请权限，结果不进入截屏历史、文件或剪贴板。
+ * [OUTPUT]: ScreenRegion 为单帧和录屏提供单屏局部矩形、复核过的过滤器和像素上限。ScreenRegionIO 只返回单帧。
+ * [POS]: 两条按需采集路径共用坐标和身份校验。文字与二维码识别始终关闭录音，不写文件或剪贴板。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -52,15 +52,19 @@ struct ScreenRegion {
         return config
     }
 
+    @MainActor func contentFilter() async throws -> SCContentFilter {
+        let list = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        try Task.checkCancellation()
+        guard let source = list.displays.first(where: { $0.displayID == display.id }),
+              source.frame == display.frame, display.available(in: CaptureDisplay.current()) else {
+            throw Issue.changed
+        }
+        return SCContentFilter(display: source, excludingWindows: [])
+    }
+
     @MainActor func image() async throws -> CGImage {
         do {
-            let list = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-            try Task.checkCancellation()
-            guard let source = list.displays.first(where: { $0.displayID == display.id }),
-                  source.frame == display.frame, display.available(in: CaptureDisplay.current()) else {
-                throw Issue.changed
-            }
-            let filter = SCContentFilter(display: source, excludingWindows: [])
+            let filter = try await contentFilter()
             let config = try configuration(scale: CGFloat(filter.pointPixelScale))
             let output = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
             guard output.width == config.width, output.height == config.height else { throw Issue.capture }

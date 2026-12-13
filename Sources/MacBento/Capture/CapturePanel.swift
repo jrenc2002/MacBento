@@ -1,6 +1,6 @@
 /**
  * [INPUT]: CaptureController 提供任务和目的地。CaptureDisplay 枚举桌面。PinnedCaptures 提供最近截图与浮窗数量。
- * [OUTPUT]: CapturePanel 通过 CaptureDisplayPicker 为截屏和录屏共选整屏目标。仅本次录制传递麦克风选择，离页取消待确认的授权。
+ * [OUTPUT]: CapturePanel 通过 CaptureDisplayPicker 为截屏和录屏共选整屏目标。RecordingAudioOptions 分开选择本次系统声音与麦克风，离页取消待确认的授权。
  * [POS]: 打开页面或勾选选项均不请求权限。菜单、快捷键和系统工具栏独立于本页的单次录音选择。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,7 @@ struct CapturePanel: View {
     @ObservedObject private var capture = CaptureController.shared
     @ObservedObject private var pins = PinnedCaptures.shared
     @State private var microphone = false
+    @State private var systemAudio = false
     @State private var displays = [CaptureDisplay]()
     @State private var selected: CaptureDisplay?
 
@@ -78,12 +79,9 @@ struct CapturePanel: View {
                         action(.recordArea, symbol: "rectangle.dashed")
                     }
                     .groupToolGlass()
-                    HStack(spacing: 22) {
-                        Toggle("显示鼠标点击", isOn: $capture.options.showClicks)
-                        Toggle("仅本次录入麦克风", isOn: $microphone)
-                    }
-                    .disabled(capture.action != nil)
-                    hint("默认无声。勾选麦克风后，从本页开始录制才会使用默认音频输入。菜单和快捷键录制保持无声。")
+                    RecordingAudioOptions(showClicks: $capture.options.showClicks,
+                                          microphone: $microphone, systemAudio: $systemAudio)
+                        .disabled(capture.action != nil)
                     hint("时长从开始录制算起。可随时点击菜单栏的“停止录屏”，或再按一次相同快捷键。MOV 保存到“影片/MacBento”。")
                 }
                 Divider()
@@ -118,17 +116,22 @@ struct CapturePanel: View {
             displays = CaptureDisplay.current()
         }
         .onChange(of: capture.action) {
-            if capture.action != nil { microphone = false }
+            if capture.action != nil { clearAudio() }
         }
         .onDisappear {
-            microphone = false
+            clearAudio()
             capture.cancelPendingAuthorization()
         }
     }
 
-    private func start(_ action: CaptureAction) {
-        let origin = CapturePlan.Origin.panel(microphone: microphone)
+    private func clearAudio() {
         microphone = false
+        systemAudio = false
+    }
+
+    private func start(_ action: CaptureAction) {
+        let origin = CapturePlan.Origin.panel(microphone: microphone, systemAudio: systemAudio)
+        clearAudio()
         capture.run(action, from: origin, display: selected)
     }
 
@@ -203,6 +206,39 @@ struct CapturePanel: View {
         }
         .buttonStyle(.plain)
         .disabled(capture.action != nil || (action.wholeScreen && selected?.available(in: displays) != true))
+    }
+}
+
+struct RecordingAudioOptions: View {
+    @Binding var showClicks: Bool
+    @Binding var microphone: Bool
+    @Binding var systemAudio: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) { toggles }.fixedSize()
+                VStack(alignment: .leading, spacing: 8) { toggles }
+            }
+            Text("默认无声。麦克风使用默认输入。菜单和快捷键录制保持无声。")
+                .foregroundStyle(.secondary)
+            if systemAudio {
+                Label("选区只限制画面。系统声音含其他应用的播放声和通知声。", systemImage: "speaker.wave.2")
+                    .foregroundStyle(.secondary)
+            } else if !CapturePlan.supportsSystemAudio {
+                Text(SystemRecordingPlan.Issue.unsupported.rawValue).foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var toggles: some View {
+        Toggle("显示鼠标点击", isOn: $showClicks)
+        if CapturePlan.supportsSystemAudio {
+            Toggle("仅本次录入系统声音", isOn: $systemAudio)
+        }
+        Toggle("仅本次录入麦克风", isOn: $microphone)
     }
 }
 

@@ -140,7 +140,7 @@ Packaging uses Xcode to extract [App Intents](https://developer.apple.com/docume
 | 屏幕取色 / Color picker | 点击取色或手填色值。复制 HEX、RGB 或 HSL。最近 12 个颜色仅保留到退出应用。 | Sample a pixel or enter a color. Copy HEX, RGB or HSL. The last 12 colors stay in memory until the app quits. |
 | 电池状态 / Battery | 右键菜单显示电量和供电来源。详情页显示系统估时、循环次数、健康状况和热状态。缺失读数标为未提供。 | Right-click for charge and power source. The panel shows time estimates, cycles, health and thermal state when available. |
 | 活动监控 / Activity | 仅页面可见时读取整机负载、内存、磁盘、网速与进程排行。可暂停、搜索名称或编号，按 CPU、内存或磁盘读写速率排序。 | Read load, memory, disk space, network rates and processes while the page is visible. Pause, filter by name or PID, and sort by CPU, memory, disk reads or disk writes. |
-| 截屏与录屏 / Capture | 截取指定屏幕、窗口或选区。可录制指定屏幕或选区，在页面单次启用麦克风。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture a chosen display, a window or a selection. Record a chosen display or a region with optional microphone input. Click Stop in the menu bar or repeat the same shortcut. |
+| 截屏与录屏 / Capture | 截取指定屏幕、窗口或选区。可录制指定屏幕或选区，页面可单次勾选麦克风和系统声音。点击菜单栏“停止录屏”或再次按同一快捷键结束。 | Capture a chosen display, a window or a selection. Record a chosen display or a region with optional microphone input and system audio. Click Stop in the menu bar or repeat the same shortcut. |
 | 二维码 / QR codes | 在本机把文字或网址生成二维码，复制图片或导出 PNG。框选屏幕、选图或粘贴图片可识别多个二维码。只显示文字，不自动打开链接。离页即清空。 | Create QR codes locally from text or a URL. Copy the image or export PNG. Select a screen region, choose a file or paste an image to read multiple codes as text. Links stay closed. Leaving clears the page. |
 | 纯文本工具 / Plain text | 手动输入或粘贴，清除格式、去除行首尾空格、删除空行、逐行去重、合并断行或转换大小写。核对字数和预览后复制。离开时清空。 | Type or paste text. Strip formatting, trim lines, remove blank or duplicate lines, join wrapped text or change case. Review counts and preview before copying. Leaving clears the text. |
 | 图片转换 / Image export | 多选本机图片，批量缩小、压缩或转换格式。 | Resize, compress or convert local images in batches. |
@@ -333,6 +333,14 @@ MOV recordings go to `~/Movies/MacBento`. Drag on a single screen and release to
 打开快速启动时才扫描本机应用目录。仅收藏标识会保存。图片识别只在本机运行。只有点击粘贴或复制才会读写剪贴板。电池页与电量提醒共用系统电源事件。最小化、完全遮挡窗口或离开页面时清空详情和防休眠请求列表。未启用提醒时同时停止监听。
 
 The launcher scans application directories only when opened or refreshed. Only favorite identifiers persist. Image recognition runs on the Mac. The text tool accesses the clipboard only on explicit paste or copy. The battery panel and alerts share a power event subscription. Minimizing, fully covering the window or leaving the page clears details and sleep requests. It releases the subscription when both alerts are off.
+
+在 macOS 15 及以上，可勾选“仅本次录入系统声音”，也可另选麦克风。整屏或框选都使用[系统录屏接口](https://developer.apple.com/videos/play/wwdc2024/10088/?time=521)。选区只限制画面。其他应用和通知的声音都会进入录制范围。每次录制都要重新勾选。录制时菜单栏标明音源。退出时等待系统封装文件。最终能读到音轨不代表两种音源都录到了声音。
+
+含系统声音的影片使用 MOV，每秒最多 30 帧。画布每边最多 4096 像素，合计不超过 1000 万像素。超过时按比例缩小。构建此功能需 Xcode 16 及以上和对应 SDK。macOS 14 保留无声和仅麦克风录制。
+
+On macOS 15 or later, select 仅本次录入系统声音 (Include system audio once) and optionally enable the microphone. Full-screen and region recordings use [ScreenCaptureKit](https://developer.apple.com/videos/play/wwdc2024/10088/?time=521). A selection limits video only. Audio can include other apps and notifications. Both choices reset after use. The menu bar shows active sources. Quitting waits for file finalization. A detected track cannot confirm that both sources are audible.
+
+System-audio recordings use MOV at up to 30 fps. Larger frames are scaled down to fit 4096 pixels per side and 10 million total pixels. Building this feature requires Xcode 16 or later and its SDK. Silent and microphone-only recording remain available on macOS 14.
 
 “显示鼠标点击”可以记住选择。录屏默认无声。要录入默认输入，请在录屏页面勾选“仅本次录入麦克风”并点击开始。系统在需要时请求权限。离页、启动或取消后须重新勾选。菜单和快捷键不会启用麦克风。系统工具栏有独立设置。录制结束后检查影片是否包含音轨。缺轨或无法读取时保留文件并提示。音轨存在无法证明录到了人声。
 

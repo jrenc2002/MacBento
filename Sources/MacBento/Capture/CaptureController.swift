@@ -1,7 +1,7 @@
 /**
- * [INPUT]: ScreenRegionIO 读取框选单帧。面板传入整屏目标和单次麦克风选择。RecordingMicrophone 核实权限与输入。ColorController 临时隐藏调光遮罩。
- * [OUTPUT]: CaptureController 让框选识别、截屏与录屏互斥。整屏目标失效即中断。保存成功的截图仅登记文件身份，麦克风录制另查音轨。
- * [POS]: 仅主动发起的面板录制会等待授权。结束或取消时释放临时菜单并恢复窗口。音轨缺失仍保留影片。
+ * [INPUT]: ScreenRegionIO 读取框选单帧。面板选择整屏目标和本次音源。RecordingMicrophone 核实默认输入。ColorController 临时隐藏调光遮罩。
+ * [OUTPUT]: CaptureController 让识别、截屏与录屏互斥。系统声音交给 SystemRecording。整屏或系统声音选区目标失效时停止。录音结束后核查音轨。
+ * [POS]: 只有主动选择声音才等待授权。退出时等待系统声音影片封装。结束后释放菜单并恢复窗口，音轨缺失仍保留影片。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -36,6 +36,9 @@ final class CaptureController: NSObject, ObservableObject {
     private var process: Process?
     private var picker: RecordingSelection?
     private var status: NSStatusItem?
+    private static weak var writer: CaptureController?
+    private var stopSystemRecording: (() -> Void)?
+    private var replyAfterSave: (() -> Void)?
 
     private override init() {
         super.init()
@@ -58,20 +61,30 @@ final class CaptureController: NSObject, ObservableObject {
             message = error.localizedDescription
             return
         }
-        if target != nil {
-            NotificationCenter.default.addObserver(self, selector: #selector(checkTarget),
-                name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        }
+        if target != nil { observeTarget() }
         let plan = CapturePlan(next, delay: delay, clipboard: clipboard, hideShades: hideShades,
                                options: options, origin: origin, display: target)
         action = next
-        authorizing = plan.usesMicrophone
-        message = authorizing ? "正在检查麦克风权限和默认输入…" : nil
+        authorizing = plan.usesMicrophone || plan.usesSystemAudio
+        message = authorizing ? "正在检查本次录屏的权限…" : nil
         task = Task { await self.perform(plan) }
     }
 
     func cancelPendingAuthorization() {
         if authorizing { stop() }
+    }
+
+    // 仅本进程的录制输出需要延迟退出。未打开过采集工具时不初始化单例。
+    static func prepareForTermination(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let writer else { return .terminateNow }
+        writer.replyAfterSave = { sender.reply(toApplicationShouldTerminate: true) }
+        writer.stop()
+        return .terminateLater
+    }
+
+    private func observeTarget() {
+        NotificationCenter.default.addObserver(self, selector: #selector(checkTarget),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
     @objc private func checkTarget() {
@@ -86,6 +99,7 @@ final class CaptureController: NSObject, ObservableObject {
         task?.cancel()
         if authorizing { message = "已取消录制。请关闭系统授权提示。" }
         picker?.cancel()
+        stopSystemRecording?()
         if let process, process.isRunning {
             if recording { message = "正在保存录屏…" }
             // 系统工具把中断信号当作 Ctrl-C。等待它写完视频文件后再恢复窗口。
@@ -145,8 +159,8 @@ final class CaptureController: NSObject, ObservableObject {
                 target = nil
             }
             if targetChanged {
-                message = saved == nil ? CaptureError.displayChanged.localizedDescription
-                    : "整屏目标变化，已中断采集。" + (message ?? "")
+                let issue: Error = plan.action == .recordArea ? ScreenRegion.Issue.changed : CaptureError.displayChanged
+                message = saved == nil ? issue.localizedDescription : "目标屏幕变化，已中断采集。" + (message ?? "")
                 targetChanged = false
             }
             process = nil
@@ -156,22 +170,35 @@ final class CaptureController: NSObject, ObservableObject {
             authorizing = false
             action = nil
             task = nil
-            restore?()
+            if let reply = replyAfterSave {
+                replyAfterSave = nil
+                reply()
+            } else {
+                restore?()
+            }
         }
         do {
             try Task.checkCancellation()
+            try plan.authorizeSystemAudio(available: CapturePlan.supportsSystemAudio, request: ScreenRegionIO.system.authorize)
             let microphone = try await RecordingMicrophone.system.authorize(for: plan)
             try Task.checkCancellation()
             authorizing = false
             message = nil
             restore = try hideWindow()
             var area: CGRect?
+            let initial = plan.usesSystemAudio ? CaptureDisplay.current() : []
             if plan.action == .recordArea {
                 let selection = RecordingSelection()
                 picker = selection
                 guard let rect = await selection.choose() else { throw CancellationError() }
                 area = rect
                 picker = nil
+            }
+            let video = plan.usesSystemAudio ? try SystemRecordingPlan(plan, area: area, displays: initial) : nil
+            if let video, target == nil {
+                target = video.region.display
+                observeTarget()
+                guard video.region.display.available(in: CaptureDisplay.current()) else { throw ScreenRegion.Issue.changed }
             }
             if plan.delay > 0 {
                 for remaining in (1...plan.delay).reversed() {
@@ -184,7 +211,11 @@ final class CaptureController: NSObject, ObservableObject {
             try Task.checkCancellation()
             let file = try output(for: plan)
             let code: Int32
-            if plan.hideShades {
+            if let video {
+                guard let file else { throw CaptureError.directory }
+                code = try await launchSystemRecording(video, file: file, microphone: microphone)
+                guard replyAfterSave == nil else { return }
+            } else if plan.hideShades {
                 code = try await ColorController.shared.withHiddenShades {
                     try await launch(plan, file: file, area: area)
                 }
@@ -196,18 +227,20 @@ final class CaptureController: NSObject, ObservableObject {
                 if plan.directory == .picturesDirectory {
                     PinnedCaptures.shared.remember(file, plan: plan, exitCode: code, cancelled: Task.isCancelled)
                 }
-                if plan.usesMicrophone {
+                if plan.usesMicrophone || plan.usesSystemAudio {
                     removeStatus()
                     recording = false
                     verifying = true
                     message = "正在核验录屏音轨…"
                     let track = await RecordingAudioTrack.inspect(file)
-                    message = track.message(exitCode: code)
+                    message = track.message(exitCode: code, systemAudio: plan.usesSystemAudio)
                 } else {
                     message = code == 0 ? "已保存" : "采集意外结束。请检查文件是否完整。"
                 }
             } else if Task.isCancelled {
                 throw CancellationError()
+            } else if plan.usesSystemAudio {
+                throw SystemRecordingPlan.Issue.start
             } else if code != 0 || file != nil {
                 throw CaptureError.interrupted
             } else if plan.clipboard {
@@ -218,6 +251,33 @@ final class CaptureController: NSObject, ObservableObject {
         } catch {
             message = error.localizedDescription
         }
+    }
+
+    private func launchSystemRecording(_ plan: SystemRecordingPlan, file: URL, microphone: String?) async throws -> Int32 {
+        #if compiler(>=6.0)
+        if #available(macOS 15, *) {
+            showStatus("准备录屏 · 取消")
+            try await Task.sleep(for: .milliseconds(200))
+            let native = SystemRecording(plan: plan, started: { [weak self] in
+                self?.recording = true
+                self?.showStatus(microphone == nil ? "◉ 系统声音 · 停止录屏" : "◉ 系统声音与麦克风 · 停止录屏")
+            }, saving: { [weak self] in
+                self?.recording = false
+                self?.verifying = true
+                self?.message = "正在保存录屏…"
+                self?.removeStatus()
+            })
+            defer {
+                Self.writer = nil
+                stopSystemRecording = nil
+            }
+            return try await native.run(file: file, microphone: microphone) {
+                Self.writer = self
+                stopSystemRecording = { native.stop() }
+            }
+        }
+        #endif
+        throw SystemRecordingPlan.Issue.unsupported
     }
 
     private func output(for plan: CapturePlan) throws -> URL? {
