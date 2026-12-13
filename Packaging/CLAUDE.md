@@ -10,6 +10,10 @@
 - README.md 汇集按工具分类的双语界面预览，仅引用同目录示例图。
 - GroupRoutes.png 用三块示例屏幕展示硬件亮度的来源、接收与主屏限制。
 - TimeConversion.png 展示同一时间的本地时间、UTC、Unix 秒和毫秒。
+- ProcessLinks.png 使用模拟进程展示父子跳转和逐层返回。
+- VirtualCopy.png 展示虚拟屏副本、独立的连接选项与仅保存入口。
+- StreamSetup.png 展示原屏重开、帧率、尺寸与指针选择。
+- LidOptions.png 用合盖样例展示关闭无外屏睡眠时的角度与系统标志。
 - DisplayPatterns.png 展示诊断页的九种目测图案和全屏入口。
 - RecordingQuality.png 展示单次帧率和画面上限，录音需另选。
 - Annotation.png 用缩放表演示原尺寸标注前的箭头与方框。

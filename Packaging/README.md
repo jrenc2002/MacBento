@@ -4,6 +4,14 @@
 
 以下预览使用示例数据。These views use sample data.
 
+| 进程跳转 / Process navigation | 虚拟屏复制 / Duplicate virtual displays |
+|---|---|
+| ![父子进程跳转 / Inspect parent and child processes](ProcessLinks.png) | ![副本默认仅保存 / Save a copy without connecting](VirtualCopy.png) |
+
+| 画中画方案 / Picture-in-picture setups | 屏盖选项 / Lid options |
+|---|---|
+| ![重开原屏 / Reopen on the original screen](StreamSetup.png) | ![模拟合盖开启且未勾选睡眠 / Simulated lid closure with sleep unchecked](LidOptions.png) |
+
 | 屏幕检测 / Monitor test | 录屏画质 / Recording quality |
 |---|---|
 | ![检测几何、坏点和灰阶 / Check geometry, pixels and gray levels](DisplayPatterns.png) | ![单次录制选项 / Per-recording options](RecordingQuality.png) |
