@@ -1,5 +1,5 @@
 /**
- * [INPUT]: WindowVisibility 报告可见性。BatteryAlerts 和 AwakeSession 分别提供电量事件和防休眠状态。ProcessInfo 提供系统状态。BatteryDetail 按需读取。SleepAssertionControls 独立请求进程列表。
+ * [INPUT]: WindowVisibility 报告可见性。BatteryAlerts 和 AwakeSession 分别提供电量事件和防休眠状态。ProcessInfo 提供系统状态。BatteryDetail 按需读取。SleepAssertionControls 独立请求进程列表。CECPowerRules 列出可取消的电视联动。
  * [OUTPUT]: BatteryPanel 嵌入电量提醒、防休眠设置和防休眠请求列表。阈值与步进按钮分列。分开系统健康状况和带时间的驱动读数。
  * [POS]: Power 原生详情页。隐藏或离页时清空详情与请求列表。仅已开启的提醒保留电源事件源。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -58,6 +58,7 @@ struct BatteryPanel: View {
             }
             AwakeControls(session: awake)
             if visible { SleepAssertionControls() }
+            if let session = CECPowerSession.current { CECPowerRules(session: session) }
             if reading.hasBattery {
                 Section("内建电池") {
                     row("系统健康状况", "heart", reading.health)

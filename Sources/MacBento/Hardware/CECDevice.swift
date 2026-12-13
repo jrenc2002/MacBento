@@ -1,6 +1,6 @@
 /**
  * [INPUT]: MonitorConnection 核实唯一外接屏。DisplayCatalog 提供 UUID。IOKit 动态提供 DisplayPort 设备与 CEC 通道。
- * [OUTPUT]: CECDevice 按次检测连接，在本次检测的通道上发送 CECCommand。没有常驻设备或后台轮询。
+ * [OUTPUT]: CECDevice 按次检测连接并发送 CECCommand。电源指令在触发前复核直连、独立桌面和请求有效期。
  * [POS]: Hardware 私有系统接口边界。仅经 DisplayHardware 串行调用，Intel 和接口缺失时停止。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,13 +26,23 @@ enum CECDevice {
         #endif
     }
 
-    static func send(_ command: CECCommand, to connection: CECConnection) throws {
+    static func send(_ command: CECCommand, to connection: CECConnection,
+                     checkPower: () throws -> Void = {}) throws {
         #if arch(arm64)
         let id = connection.displayID, uuid = connection.uuid
+        func verify() throws {
+            guard case .power = command else { return }
+            guard connection.input != nil, CGDisplayIsActive(id) == 1,
+                  CGDisplayIsInMirrorSet(id) == 0 else { throw CECError.power }
+            try checkPower()
+        }
+        try verify()
         let session = try connect(id, uuid)
         guard session.connection == connection else { throw CECError.changed }
-        try connection.send(command, via: session.channel) {
-            try detect(id, uuid: uuid)
+        try connection.send(command, via: session.channel, beforePowerTrigger: verify) {
+            let current = try detect(id, uuid: uuid)
+            try verify()
+            return current
         }
         #else
         throw CECError.platform

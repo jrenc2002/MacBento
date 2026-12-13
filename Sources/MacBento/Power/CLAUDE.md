@@ -9,7 +9,7 @@
 - SleepAssertionControls.swift 查看或手动刷新时读取一次。分开显示空列表与读取失败。收起或离页时取消读取并释放快照。
 - BatteryAlertIO.swift 用 IOPS 提供可取消的电源事件。分开通知授权和投递。仅单独开启提醒时申请权限，前台允许系统横幅。
 - BatteryAlerts.swift 页面和已开启的提醒共用事件源与快照。分开判断电池供电降至低点、接通电源充到目标。首次有效读数和改值只取基线。退出不改偏好。
-- BatteryPanel.swift 分列电量提醒的标题、阈值与步进按钮。防休眠设置下嵌入独立的请求列表。按 WindowVisibility 在窗口可见时加载驱动详情。隐藏或离页时释放详情与请求列表，未开提醒时释放电源事件源。
+- BatteryPanel.swift 分列电量提醒的标题、阈值与步进按钮。防休眠设置下嵌入独立的请求列表。仅已有电视会话时挂载联动取消入口。按 WindowVisibility 在窗口可见时加载驱动详情。隐藏或离页时释放详情与请求列表，未开提醒时释放电源事件源。
 
 [IOKit 电源请求](https://developer.apple.com/documentation/iokit/iopmlib_h/iopmassertiontypes)只限制空闲休眠。分别请求仅保持系统运行或同时保持屏幕唤醒。模拟合盖不读取这些规则。
 [进程请求列表](https://github.com/apple-oss-distributions/PowerManagement/blob/main/pmset/pmset.m)沿用系统工具的开启级别和类型优先级。请求保持亮屏时，Mac 也不会因空闲而休眠。系统根据供电、网络和温度决定是否采纳请求。列表不读取请求标题或原因。

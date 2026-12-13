@@ -1,10 +1,11 @@
 /**
  * [INPUT]: EDIDRecord 给出 HDMI 物理地址。CECChannel 提供限于 CEC 的通道读数与发送步骤。
- * [OUTPUT]: CECConnection 绑定一次检测的屏幕与端口。CECCommand 只表示电视音量键和 HDMI 输入请求。
+ * [OUTPUT]: CECConnection 绑定屏幕与端口并提供直连设备摘要。CECCommand 支持电视音量、输入和定向电源请求。
  * [POS]: Hardware 的 CEC 协议边界。每帧重核路径。区分通道发送结果和电视实际状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
+import CryptoKit
 import Foundation
 
 enum CECError: String, LocalizedError {
@@ -26,12 +27,15 @@ enum CECError: String, LocalizedError {
     case rejected = "CEC 通道报告传输错误或设备未应答。"
     case timeout = "未收到 CEC 发送结果。请核对电视状态。"
     case release = "未确认遥控键已松开。请检查电视音量。"
+    case power = "电视电源需要一台直连、已唤醒且独立显示的外接屏。"
+    case expired = "本次待机发送窗口已结束，未继续发送。"
 
     var errorDescription: String? { rawValue }
 }
 
 enum CECCommand: Equatable, Sendable {
     case volumeUp, volumeDown, toggleMute, hdmi(Int)
+    case power(CECPower)
 }
 
 // MARK: - 地址与连接
@@ -51,6 +55,12 @@ struct CECConnection: Equatable, Sendable {
 
     // 地址有多层时可能还经过功放或切换器，不能认定 Mac 直连某个电视接口。
     var input: Int? { physical & 0x0fff == 0 ? Int(physical >> 12) : nil }
+
+    // EDID 含 HDMI 物理路径。只在用户选择电源联动后保存其摘要。
+    var powerTarget: CECPowerTarget? {
+        guard input != nil else { return nil }
+        return CECPowerTarget(uuid: uuid, digest: Data(SHA256.hash(data: edid)))
+    }
 
     init(displayID: CGDirectDisplayID, uuid: String, avID: UInt64, dpID: UInt64,
          edid: Data, channel: any CECChannel) throws {
@@ -104,6 +114,9 @@ struct CECFrame: Equatable {
         case .volumeUp: key = 0x41
         case .volumeDown: key = 0x42
         case .toggleMute: key = 0x43
+        case .power(let action):
+            // Image View On 与 Standby 仅投递到电视逻辑地址 0。禁用广播，避免联动功放。
+            return [Self([tv, action.rawValue])]
         case .hdmi(let index):
             guard (1...15).contains(index) else { throw CECError.input }
             // Set Stream Path 使用广播地址和电视的一级物理路径。不发送唤醒指令。
@@ -145,6 +158,7 @@ protocol CECChannel {
 
 extension CECConnection {
     func send(_ command: CECCommand, via channel: any CECChannel,
+              beforePowerTrigger: () throws -> Void = {},
               recheck: () throws -> CECConnection) throws {
         let frames = try CECFrame.sequence(command, from: logicalAddress)
         var attempted = false
@@ -168,6 +182,8 @@ extension CECConnection {
             try checkPath()
             guard try channel.read(.transmit) & 0x80 == 0,
                   try channel.read(.flags) & 0xf0 == 0 else { throw CECError.busy }
+            // 通道读取期间 Mac 可挂起。触发前复核期限，避免唤醒后补发过期待机。
+            if case .power = command { try beforePowerTrigger() }
             attempted = true
             try channel.write(.send(frame))
             for _ in 0..<150 {

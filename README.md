@@ -350,9 +350,13 @@ Apple 芯片原生版支持手动检测 [HDMI-CEC](https://betterdisplay.pro/gui
 
 通道已启用且地址唯一时，可发送音量加减、静音切换和 HDMI 1–15 输入选择。显示的端口编号是指令范围，不代表检测到的输入数量。切换前需要确认。切到其他输入会使 Mac 画面消失。发送反馈只表示通道返回的结果，实际状态请在电视上核对。尚未在真实电视上验证。
 
+直连电视还可手动请求待机或唤醒。两项整机睡眠与唤醒联动分别授权，默认关闭。仅屏幕熄灭时不联动。MacBento 须保持运行。唤醒时须能重新识别同一台电视及其通道。通道消失时不重试。可在“电池状态”停止联动，电视离线时也有效。若系统已控制电视电源，请保持联动关闭。
+
 On Apple silicon, enable HDMI-CEC on the TV first. Compatibility depends on the Mac, adapter and TV. [Apple’s listed adapters](https://support.apple.com/en-us/108928) require macOS 14.4 or newer. Connect only one external display and disconnect extra virtual displays. In Hardware, choose 检测连接 (Detect Connection). Detection reads the existing channel and playback address without changing either.
 
 An enabled channel with a unique address supports volume up, volume down, mute toggle and HDMI 1–15 requests. The numbers represent available commands, not a detected port count. Confirm before switching. The Mac picture disappears when the TV selects another input. Transmission status describes the channel response. Verify the result on your TV. Physical TV operation remains untested.
+
+For one directly connected TV, request standby or wake manually. Following Mac sleep and wake requires separate opt-ins. Both default to off. Display sleep alone does not trigger either. Keep MacBento running. Wake requires the same TV and channel to be available again. There are no retries. Remove a rule from Battery even while the TV is offline. Leave both options off if macOS already controls TV power.
 
 **自定外接屏输入源 / Customize monitor inputs**
 
@@ -643,7 +647,7 @@ This command immediately switches the specified display. Omit individual mode op
 - 软件音效已用合成音频测试。权限弹窗、实际回放、设备兼容性与端到端延迟尚未实测。没有将音效与显示器的 DDC 音量联动。
 - 顶排媒体键已用合成系统事件验证。未在授权后的真实键盘上验证拦截和连按。电量提醒使用模拟权限和通知，未实发。
 - 分屏用合成窗口验证，截屏和录屏已验证参数、选区和模拟授权。用合成影片核验音轨。未测试真实麦克风与权限弹窗。未移动其他应用的窗口，未采集真实桌面。图片识别用内存中的中英文测试图验证。
-- 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、HDMI-CEC 电源联动、完整电视协议、复杂自动化与多语言界面等功能。
+- 尚缺实体屏任意连续 HiDPI 缩放、XDR 超亮、强制切换信号色彩格式、全桌面三维色表、完整电视协议、复杂自动化与多语言界面等功能。
 - Reading capture sources requests screen recording access. Frames stay in memory. Local video outputs can share matching captures. Streaming carries no audio. EDID can contain serial numbers. Review before sharing.
 - Only manually entered private addresses are used. Yamaha and Philips use plain HTTP. LG and Samsung default to verified encrypted connections, with an optional plaintext mode for legacy devices. Pairing credentials use Keychain. Use a trusted LAN.
 - ICC generation requires a matrix RGB profile. Apps bypassing ColorSync and some HDR content skip these adjustments.
@@ -652,7 +656,7 @@ This command immediately switches the specified display. Omit individual mode op
 - Audio tests use synthetic samples. The permission prompt, real playback, hardware compatibility and end-to-end latency remain unverified. Display DDC volume is separate from the software audio path.
 - Media keys use synthetic system events in tests. Real keyboard interception and repeats after authorization remain unverified. Battery alerts use simulated authorization and delivery in tests.
 - Tiling tests use simulated windows. Capture tests cover arguments, region geometry, simulated permission and synthetic movies with and without audio. Microphone capture and live permission prompts remain unverified. Moving other apps’ windows and recording a real desktop remain unverified. Text recognition was tested on a synthetic Chinese and English image.
-- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, HDMI-CEC power automation, broader TV protocols, advanced automation and localization.
+- Remaining gaps include arbitrary continuous HiDPI scaling on physical displays, XDR brightness expansion, forced signal color formats, desktop-wide 3D LUTs, broader TV protocols, advanced automation and localization.
 
 ## 实机测试 / Live test
 

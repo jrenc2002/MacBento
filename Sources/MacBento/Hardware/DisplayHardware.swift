@@ -1,11 +1,12 @@
 /**
  * [INPUT]: DisplayCatalog 核实在线状态。依赖 AppleBacklight、MonitorConnection、CECDevice 和设备实际返回的量程。
- * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 只按需检测或发送，切换输入源与按键调节外屏声音时在队列内复核身份。
+ * [OUTPUT]: 提供背光、自动亮度、Apple 亮度报告、EDID 和快照。CEC 按需发送，整机睡眠时限时等待待机指令。切换输入源和外屏声音前复核身份。
  * [POS]: Hardware 的统一入口。串行执行总线操作，避免界面和快捷键交错收发。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import CoreGraphics
 import Foundation
+import os
 
 struct HardwareSnapshot {
     var appleBrightness: Double?
@@ -37,7 +38,41 @@ enum DisplayHardware {
 
     @MainActor static func sendCEC(_ command: CECCommand, to connection: CECConnection) async throws {
         try CECDevice.checkDisplay(connection.displayID, uuid: connection.uuid)
-        try await perform { try CECDevice.send(command, to: connection) }
+        guard case .power = command else {
+            return try await perform { try CECDevice.send(command, to: connection) }
+        }
+        // 硬件队列不继承 Task 取消标志。取消在排队或检测中的电源请求。
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        try await withTaskCancellationHandler {
+            try await perform {
+                try CECDevice.send(command, to: connection) {
+                    if cancelled.withLock({ $0 }) { throw CancellationError() }
+                }
+            }
+        } onCancel: { cancelled.withLock { $0 = true } }
+    }
+
+    // MARK: - willSleep 回调返回后系统即可挂起。最多等一秒，防止排队的待机指令延至唤醒后。
+    @MainActor static func standbyBeforeSleep(_ id: CGDirectDisplayID, target: CECPowerTarget) throws {
+        try CECDevice.checkDisplay(id, uuid: target.uuid)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        let result = OSAllocatedUnfairLock<Result<Void, Error>?>(initialState: nil)
+        let done = DispatchSemaphore(value: 0)
+        queue.async {
+            let outcome = Result<Void, Error> {
+                guard ContinuousClock.now < deadline else { throw CECError.expired }
+                let link = try CECDevice.detect(id, uuid: target.uuid)
+                try target.verify(link, displayID: id)
+                try CECDevice.send(.power(.standby), to: link) {
+                    guard ContinuousClock.now < deadline else { throw CECError.expired }
+                }
+            }
+            result.withLock { $0 = outcome }
+            done.signal()
+        }
+        guard done.wait(timeout: .now() + 1) == .success,
+              let outcome = result.withLock({ $0 }) else { throw CECError.timeout }
+        try outcome.get()
     }
 
     static func readVCP(_ code: UInt8, for id: CGDirectDisplayID) async throws -> DDCReading {

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: HardwareForm 提供当前外屏快照。用户点按后 DisplayHardware 检测或复核设备并发送命令。
- * [OUTPUT]: CECControls 显示本次连接状态。CECRemote 提供音量键和需要确认的电视输入选择。
+ * [INPUT]: HardwareForm 提供当前外屏快照。DisplayHardware 检测或发送命令。CECPowerSession 保存明确选择的联动方向。
+ * [OUTPUT]: CECControls 在直连独立外屏上挂载电源控制。CECRemote 提供音量键和需确认的电视输入选择。
  * [POS]: 独立于 DDC 读数。失去连接或离开页面时清除本次检测。发送结果不推断电视状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,7 @@ struct CECControls: View {
     private enum Request: Equatable {
         case detect
         case send(CECCommand, CECConnection)
+        case enable(CECPower, CECConnection)
     }
 
     let display: DisplayInfo
@@ -34,6 +35,14 @@ struct CECControls: View {
                           input: link.input) { command in
                     request = .send(command, link)
                 }
+                if let target = link.powerTarget, CGDisplayIsActive(display.id) == 1,
+                   CGDisplayIsInMirrorSet(display.id) == 0 {
+                    CECPowerControls(name: display.name, target: target, session: .shared,
+                                     send: { request = .send(.power($0), link) },
+                                     enable: { request = .enable($0, link) })
+                } else {
+                    Text(CECError.power.rawValue).font(.callout).foregroundStyle(.secondary)
+                }
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
@@ -57,6 +66,14 @@ struct CECControls: View {
                     let result = try await DisplayHardware.cecConnection(for: display.id, expectedUUID: display.uuid)
                     try Task.checkCancellation()
                     link = result
+                case let .enable(action, original):
+                    let result = try await DisplayHardware.cecConnection(for: display.id, expectedUUID: display.uuid)
+                    try Task.checkCancellation()
+                    guard original == link, original == result, let target = result.powerTarget,
+                          CGDisplayIsActive(display.id) == 1, CGDisplayIsInMirrorSet(display.id) == 0 else {
+                        throw CECError.changed
+                    }
+                    try CECPowerSession.shared.set(true, action: action, target: target, name: display.name)
                 case let .send(command, target):
                     guard target == link, target.uuid == display.uuid,
                           target.displayID == display.id else { throw CECError.changed }

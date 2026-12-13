@@ -47,6 +47,7 @@
 - StreamPresetTests.swift 核对预设往返、私密字段排除、窗口隔离、替换冲突、数量上限和异常存档保护。
 - StreamingTests.swift 验证离页后释放来源、丢弃迟到的结果并保留输出。覆盖窗口组、裁剪映射、浮窗恢复、色表和滤镜。
 
+- CECPowerTests.swift 用内存通道和隔离通知验证电视身份、定向电源请求、取消授权、过期与唤醒换屏。
 - CECTests.swift 用合成 EDID 与内存通道验证物理和播放地址、音量键松开、输入请求、超时与热插拔拒绝。
 - HardwareTests.swift 验证自动亮度、尼特读数、离线报错、控制报文与设备匹配。
 - EDRSurfaceTests.swift 用合成屏幕验证亮点坐标、目标身份、休眠和镜像过滤、采样期限与峰值。

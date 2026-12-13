@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口和菜单事件。
- * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 独立恢复防休眠规则和已启用的电量提醒。按需创建合盖控制器、工作区和主窗口。快捷指令读取试用状态。只启动调色会话时也在退出前还原。
+ * [OUTPUT]: Launcher 分派无窗口命令。DisplayDelegate 独立恢复防休眠规则、已启用的电视联动和电量提醒。按需创建合盖控制器、工作区和主窗口。快捷指令读取试用状态。只启动调色会话时也在退出前还原。
  * [POS]: 桌面变更只订阅一次。工作区接管原有控制器和恢复记录。注册快捷键前先安装主菜单。退出时释放已开启的顶排媒体键。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -51,6 +51,7 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         status = StatusMenu { [unowned self] in self.workspace }
         AwakeSession.resumeIfNeeded()
         BatteryAlerts.resumeIfNeeded()
+        CECPowerSession.resumeIfNeeded()
         if let awake = AwakeSession.current, !awake.displays.isEmpty { observeScreens() }
         if Workspace.needsLaunch(menuOnly: menuOnly, defaults: .standard) {
             _ = workspace
@@ -84,6 +85,7 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         AwakeSession.current?.shutdown()
         if activeWorkspace != nil { MediaKeys.shared.shutdown() }
         BatteryAlerts.current?.shutdown()
+        CECPowerSession.current?.shutdown()
         if let activeWorkspace { activeWorkspace.restore() }
         else { ColorController.current?.restoreAll() }
     }
