@@ -1,7 +1,7 @@
 /**
  * [INPUT]: Darwin 提供进程编号、短名称和资源计数。后台采样器决定何时读取。
  * [OUTPUT]: ProcessMeter.sample 返回可读进程的启动时刻、名称、CPU 百分比、记账内存和磁盘每秒读写字节数。
- * [POS]: Activity 的只读进程边界。排行复用计数表去重，详情可按需复核启动时刻。按可读进程数缩容，不读取路径或文件内容。
+ * [POS]: Activity 的只读进程边界。排行复用计数表去重，详情可按需复核启动时刻。根据上轮缺测数预留空间，按本轮可读数缩容，不读取路径或文件内容。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Darwin
@@ -68,6 +68,8 @@ struct ProcessMeter {
     }
 
     private var generation = false
+    // 非负 pid_t 的个数能放入 UInt32。复用标记后的空隙，采样器仍占 16 字节。
+    private var unreadableCount: UInt32 = 0
     private var previous: [pid_t: Counters] = [:]
     private static let secondsPerTick: Double? = {
         var base = mach_timebase_info_data_t()
@@ -89,6 +91,7 @@ struct ProcessMeter {
         let estimate = proc_listallpids(nil, 0)
         guard estimate > 0 else {
             previous.removeAll()
+            unreadableCount = 0
             return []
         }
         // 为两次调用间启动的进程留出余量。只遍历系统实际返回的编号。
@@ -111,11 +114,13 @@ struct ProcessMeter {
                          read: (pid_t) -> (String, Counters, UInt64)?) -> [ProcessReading] {
         // 每轮结束只保留本轮成功的计数，所以两种交替标记足以区分新旧。
         generation.toggle()
-        // 成功项复用计数表去重。失败项单独记住，防止同轮重复访问。
-        var failed = Set<pid_t>(minimumCapacity: max(0, ids.count - previous.count))
-        if previous.isEmpty { previous.reserveCapacity(ids.count) }
+        // 沿用上轮的缺测数。新增编号先按可读预留，减少数量回升时逐级扩容。
+        // 估算只影响容量。成功项复用计数表去重，失败项单独记住。
+        let expected = min(ids.count, max(previous.count, ids.count - Int(unreadableCount)))
+        var failed = Set<pid_t>(minimumCapacity: ids.count - expected)
+        previous.reserveCapacity(expected)
         var rows: [ProcessReading] = []
-        rows.reserveCapacity(ids.count)
+        rows.reserveCapacity(expected)
         for id in ids where id >= 0 {
             let index = previous.index(forKey: id)
             let old = index.map { previous.values[$0] }
@@ -133,7 +138,10 @@ struct ProcessMeter {
                 // 满表才检查整批退出，先腾出位置，避免新旧两批同时扩容。
                 if previous.count == previous.capacity, previous.count > rows.count {
                     let online = Set(ids)
-                    let removed = previous.keys.filter { !online.contains($0) }
+                    // 本轮成功的行不会退出，其余编号给出删除数量上限。
+                    var removed: [pid_t] = []
+                    removed.reserveCapacity(previous.count - rows.count)
+                    for key in previous.keys where !online.contains(key) { removed.append(key) }
                     for key in removed { previous.removeValue(forKey: key) }
                 }
                 previous[id] = counters
@@ -152,6 +160,7 @@ struct ProcessMeter {
             let removed = previous.compactMap { $0.value.generation != generation ? $0.key : nil }
             for id in removed { previous.removeValue(forKey: id) }
         }
+        unreadableCount = UInt32(failed.count)
         return rows
     }
 }

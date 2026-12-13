@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 合成进程列表、部分缺测的磁盘读数和随轮次变化的可读范围。
- * [OUTPUT]: 验证每行占用、计数表容量与可读进程数同步，核对失败重试和跨轮基线。
+ * [OUTPUT]: 验证每行占用、快照和计数表容量随可读进程数变化，核对失败重试和跨轮基线。
  * [POS]: Activity 的离线采样成本测试。不依赖实机负载或绝对耗时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,6 +13,7 @@ final class ActivityCostTests: XCTestCase {
     func testRowsPreserveUnknownAndZeroWithin64Bytes() {
         XCTAssertLessThanOrEqual(MemoryLayout<ProcessReading>.stride, 64)
         XCTAssertLessThanOrEqual(MemoryLayout<Counts>.stride, 64)
+        XCTAssertLessThanOrEqual(MemoryLayout<ProcessMeter>.stride, 16)
         let rates: [Double?] = [nil, 0, 0.125, 1_000_000_000.25]
         for read in rates {
             for written in rates {
@@ -21,6 +22,33 @@ final class ActivityCostTests: XCTestCase {
                 XCTAssertEqual(row.readPerSecond, read)
                 XCTAssertEqual(row.writtenPerSecond, written)
             }
+        }
+    }
+
+    func testSparseFramesReserveOnlyReadableRowsAndRecover() {
+        let ids = (0..<760).map { Int32($0) }
+        var meter = ProcessMeter()
+        var lastCount = 0
+        for (frame, input) in [(760, 760), (152, 152), (760, 760), (760, 152),
+                               (760, 152), (760, 760), (760, 570), (760, 570), (760, 760)].enumerated() {
+            let (listed, count) = input
+            let time = UInt64(frame + 1)
+            let rows = meter.sample(ids.prefix(listed), secondsPerTick: 1) { id in
+                guard id < count else { return nil }
+                return ("示例", Counts(started: UInt64(id), sampled: time, user: time, system: 0,
+                                     readBytes: 2 * time), 32)
+            }
+            XCTAssertEqual(rows.count, count)
+            // 重复缺测按可读行数预留。用本机同样的数组测量分配器的取整余量。
+            if count == lastCount {
+                var fresh = [ProcessReading]()
+                fresh.reserveCapacity(count)
+                XCTAssertLessThanOrEqual(rows.capacity, fresh.capacity)
+            }
+            let survivors = min(lastCount, count)
+            XCTAssertTrue(rows.prefix(survivors).allSatisfy { $0.cpu == 100 && $0.readPerSecond == 2 })
+            XCTAssertTrue(rows.dropFirst(survivors).allSatisfy { $0.cpu == nil && $0.readPerSecond == nil })
+            lastCount = count
         }
     }
 
