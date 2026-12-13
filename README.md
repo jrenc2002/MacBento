@@ -218,9 +218,9 @@ Open 快捷键与启动 (Shortcuts and Launch) and choose 打开快捷指令 (Op
 
 Only uniquely identified current desktops are listed. A disconnected or ambiguous display never falls back to one with the same name. Tests cover direct action invocation and bundle metadata. Discovery and scheduled execution inside Shortcuts remain unverified.
 
-在“所有工具”搜索“屏幕识别”可找到文字和二维码。搜索“色板”进入图片取色。搜索“电视电源”或“传输色彩”会列出外接屏。搜索“放大率”找显示器。搜索“系统声音”找录屏。“画面保护”“拖动分屏”“进程详情”和“单位换算”分别指向对应页面。输入“HDR 快捷指令”可找到自动化入口。搜索本身不会申请权限或检测硬件。
+在“所有工具”搜索“屏幕识别”可找到文字和二维码。搜索“色板”进入图片取色。搜索“电视电源”或“传输色彩”会列出外接屏。搜索“放大率”找显示器。搜索“系统声音”找录屏。搜索“截图标注”“画中画 暂停”“匹配实体屏”“电池趋势”可直达对应页面。“画面保护”“拖动分屏”“进程详情”和“单位换算”分别指向对应页面。输入“HDR 快捷指令”可找到自动化入口。搜索本身不会申请权限或检测硬件。
 
-In All Tools, search 屏幕识别 for text and QR scanning, 色板 for the image palette, 电视电源 for external displays or HDR 快捷指令 for automation. Use 传输色彩 for external signal formats, 放大率 for display magnification or 系统声音 for recording with system audio. Search 画面保护, 拖动分屏, 进程详情 or 单位换算 for picture protection, drag tiling, process details or unit conversion. Searching requests no permissions and performs no hardware probes.
+In All Tools, search 屏幕识别 for text and QR scanning, 色板 for the image palette, 电视电源 for external displays or HDR 快捷指令 for automation. Use 传输色彩 for external signal formats, 放大率 for display magnification or 系统声音 for recording with system audio. Search 画面保护, 拖动分屏, 进程详情 or 单位换算 for picture protection, drag tiling, process details or unit conversion. Search for screenshot markup, pause pip, virtual aspect ratio or battery trend to jump to each tool. Searching requests no permissions and performs no hardware probes.
 
 **搜索框计算与换算 / Calculator and unit conversion**
 

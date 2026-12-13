@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式和单位换算，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,7 +35,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.launcher, "快速启动", "找应用、计算与换算", "square.grid.3x3", .indigo,
                       "应用 启动器 收藏 Finder launcher apps search pinyin 拼音 首字母 计算器 算式 calculator 单位换算 英寸 厘米 像素等分 unit conversion"),
             ToolEntry(.capture, "截屏与录屏", "截屏、录屏和图片置顶", "camera.viewfinder", .orange,
-                      "capture screenshot recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
+                      "capture screenshot markup annotation 箭头 方框 实心遮盖 截图标注 标注图片 recording system audio microphone 系统声音 系统音频 麦克风 full display 指定屏幕 整屏目标 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.imageExport, "图片转换", "批量压缩、缩小与转格式", "photo.stack", .purple,
                       "批量转换 图片压缩 照片 格式 缩放 尺寸 隐私 定位 EXIF PNG JPEG JPG HEIC TIFF resize convert image export"),
             ToolEntry(.textScan, "图片转文字", "框选或导入中英文图片", "text.viewfinder", .teal,
@@ -53,13 +53,13 @@ struct ToolGroup: Identifiable {
             ToolEntry(.groups, "显示器组", "同步多块屏幕的设置", "rectangle.connected.to.line.below", .teal,
                       "group sync 亮度 背光 分组"),
             ToolEntry(.virtual, "虚拟显示器", "创建和连接虚拟屏幕", "plus.rectangle.on.rectangle", .purple,
-                      "virtual display hidpi 分辨率"),
+                      "virtual display aspect ratio 自定宽高比 比例倍数 匹配实体屏 hidpi 分辨率"),
             ToolEntry(.stream, "画中画与串流", "浮窗、裁剪和视频滤镜", "pip", .pink,
-                      "pip stream 窗口 画面")
+                      "pip stream pause resume 暂停 继续串流 冻结 窗口 画面")
         ]),
         ToolGroup(id: "控制", entries: [
             ToolEntry(.battery, "电池状态", "电量、估时与防休眠", "battery.75percent", .green,
-                      "power battery 电源 健康 充电 低电量 充电提醒 电量提醒 电量通知 充满 阈值 battery alert 热状态 监控 循环次数 保持唤醒 防止睡眠 阻止睡眠 防休眠请求 保持亮屏 sleep assertions 常亮 清醒 awake caffeine amphetamine"),
+                      "power battery trend 电池趋势 电池功率 充放电 功率曲线 电源 健康 充电 低电量 充电提醒 电量提醒 电量通知 充满 阈值 battery alert 热状态 监控 循环次数 保持唤醒 防止睡眠 阻止睡眠 防休眠请求 保持亮屏 sleep assertions 常亮 清醒 awake caffeine amphetamine"),
             ToolEntry(.activity, "活动监控", "进程、磁盘读写和网速", "waveform.path.ecg", .mint,
                       "活动监视器 监控器 进程详情 父进程 子进程 线程 uptime threads process details 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,

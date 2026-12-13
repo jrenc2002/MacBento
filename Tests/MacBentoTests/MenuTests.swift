@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证系统声音、传输色彩、放大率、画面保护、拖动分屏、单位换算、进程详情、选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、传输色彩、放大率、画面保护、拖动分屏、单位换算、进程详情、选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -107,6 +107,15 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(found("CPU 进程"), [.activity])
         XCTAssertEqual(found("截屏"), [.capture])
         XCTAssertEqual(found("录屏"), [.capture])
+        let tools: [(Page, [String])] = [
+            (.capture, ["截图标注", "实心遮盖", "screenshot markup"]),
+            (.battery, ["电池趋势", "电池功率", "battery trend"]),
+            (.stream, ["画中画 暂停", "继续串流", "pause pip"]),
+            (.virtual, ["匹配实体屏", "比例倍数", "virtual aspect ratio"])
+        ]
+        for (page, terms) in tools {
+            for term in terms { XCTAssertEqual(found(term), [page], term) }
+        }
         for term in ["录屏 系统声音", "system audio recording", "录屏 麦克风", "microphone"] {
             XCTAssertEqual(found(term), [.capture])
         }
