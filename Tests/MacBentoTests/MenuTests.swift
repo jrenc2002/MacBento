@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 用独立偏好域保存快捷键和虚拟屏。AppKit 离屏排列菜单控件，不改动用户设备。
- * [OUTPUT]: 验证音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
+ * [OUTPUT]: 验证选区识别、取色、电视联动、HDR 动作、音量键、色彩预设、整屏目标、防休眠请求、双窗与电量提醒搜索、合盖独立启动与接管、图片转换、纯文本和计算搜索、分屏动作映射、断开关闭、缩放行对齐和手动亮度与音量。
  * [POS]: 只检查 Interface 的导航和菜单布局，不要求可见窗口和辅助功能授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -108,6 +108,12 @@ final class MenuTests: XCTestCase {
         XCTAssertEqual(found("截屏"), [.capture])
         XCTAssertEqual(found("录屏"), [.capture])
         XCTAssertEqual(found("图片 OCR"), [.textScan])
+        XCTAssertEqual(found("屏幕识别"), [.textScan, .qrCode])
+        XCTAssertEqual(found("框选 扫码"), [.qrCode])
+        XCTAssertEqual(found("色板"), [.pixel])
+        XCTAssertEqual(found("图片取色"), [.pixel])
+        XCTAssertEqual(found("HDR 快捷指令"), [.shortcuts])
+        XCTAssertEqual(found("旋转 自动化"), [.shortcuts])
         XCTAssertEqual(found("图片 HEIC"), [.imageExport])
         XCTAssertEqual(found("图片压缩"), [.imageExport])
         XCTAssertEqual(found("resize PNG"), [.imageExport])
@@ -151,6 +157,7 @@ final class MenuTests: XCTestCase {
         }
         let groups = ToolGroup.catalog(screens: screens, panel: nil)
         XCTAssertEqual(groups.compactMap { $0.matching("色彩预设") }.flatMap(\.entries).map(\.id), [.screen(1), .screen(2)])
+        XCTAssertEqual(groups.compactMap { $0.matching("电视电源") }.flatMap(\.entries).map(\.id), [.screen(2)])
         XCTAssertEqual(groups.compactMap { $0.matching("合盖") }.flatMap(\.entries).map(\.id), [.screen(1)])
     }
 

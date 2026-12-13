@@ -198,6 +198,10 @@ Open 快捷键与启动 (Shortcuts and Launch) and choose 打开快捷指令 (Op
 
 Only uniquely identified current desktops are listed. A disconnected or ambiguous display never falls back to one with the same name. Tests cover direct action invocation and bundle metadata. Discovery and scheduled execution inside Shortcuts remain unverified.
 
+在“所有工具”搜索“屏幕识别”可找到文字和二维码。搜索“色板”进入图片取色。搜索“电视电源”会列出外接屏。输入“HDR 快捷指令”可找到自动化入口。搜索本身不会申请权限或检测硬件。
+
+In All Tools, search 屏幕识别 for text and QR scanning, 色板 for the image palette, 电视电源 for external displays or HDR 快捷指令 for automation. Searching requests no permissions and performs no hardware probes.
+
 **搜索框计算 / Calculator in search**
 
 在首页或“快速启动”中输入 `(12.5 + 3.5) × 4` 或 `200 × 15%`。按回车或点击“复制结果”复制纯文本。百分号把紧邻的数值除以 100。类似日期的输入保留搜索功能，加前导等号可强制计算。支持全角符号、256 个 Unicode 标量、16 层括号和最多 38 位的十进制数。计算在本机完成，不保留历史。

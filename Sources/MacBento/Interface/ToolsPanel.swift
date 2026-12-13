@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -38,14 +38,14 @@ struct ToolGroup: Identifiable {
                       "capture screenshot recording full display 指定屏幕 整屏目标 截图 录制 录像 倒计时 剪贴板 图片置顶 浮窗 pin"),
             ToolEntry(.imageExport, "图片转换", "批量压缩、缩小与转格式", "photo.stack", .purple,
                       "批量转换 图片压缩 照片 格式 缩放 尺寸 隐私 定位 EXIF PNG JPEG JPG HEIC TIFF resize convert image export"),
-            ToolEntry(.textScan, "图片转文字", "识别中英文", "text.viewfinder", .teal,
-                      "OCR 图片识别 截图 文字 中英文 剪贴板 text recognition"),
+            ToolEntry(.textScan, "图片转文字", "框选或导入中英文图片", "text.viewfinder", .teal,
+                      "OCR 图片识别 屏幕识别 框选屏幕 screen region 截图 文字 中英文 剪贴板 text recognition"),
             ToolEntry(.plainText, "纯文本工具", "清格式、去重与合并", "textformat", .cyan,
                       "剪贴板 清除格式 去空格 去重 空行 断行 大小写 字数 行数 格式转换 plain text clipboard"),
-            ToolEntry(.pixel, "屏幕取色", "采集与转换色值", "eyedropper", .pink,
-                      "HEX RGB HSL 颜色 转换 color picker 吸管"),
-            ToolEntry(.qrCode, "二维码", "生成或从图片识别", "qrcode", .indigo,
-                      "二维码 扫码 识别 生成 图片 链接 网址 剪贴板 qr code png")
+            ToolEntry(.pixel, "屏幕取色", "屏幕、图片与主色", "eyedropper", .pink,
+                      "HEX RGB HSL 颜色 转换 color picker 吸管 图片取色 色板 主色 像素 palette magnifier"),
+            ToolEntry(.qrCode, "二维码", "生成、框选与识别", "qrcode", .indigo,
+                      "二维码 扫码 识别 屏幕识别 框选屏幕 screen region 生成 图片 链接 网址 剪贴板 qr code png")
         ]),
         ToolGroup(id: "工作区", entries: [
             ToolEntry(.layout, "排列与镜像", "调整位置、主屏和镜像", "rectangle.3.group", .indigo,
@@ -67,7 +67,7 @@ struct ToolGroup: Identifiable {
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,
                       "network remote tv 电视 遥控"),
             ToolEntry(.shortcuts, "快捷键与启动", "菜单栏、按键和登录项", "command", .blue,
-                      "hotkey shortcuts media keys 键盘 顶排 媒体键 亮度键 静音键 音量键 外屏扬声器 DDC/CI 音量与静音 调节目标 volume keys startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化")
+                      "hotkey shortcuts media keys 键盘 顶排 媒体键 亮度键 静音键 音量键 外屏扬声器 DDC/CI 音量与静音 调节目标 volume keys startup launch 开机 菜单栏 图标 菜单布局 自定 隐藏 菜单图标 menu icon layout 苹果 快捷指令 自动化 hdr 旋转 角度 rotation")
         ])
     ]
 
@@ -75,8 +75,8 @@ struct ToolGroup: Identifiable {
         let lid = "内建屏 合盖 铰链 屏盖 开盖 lid hinge"
         var displays = screens.map { screen in
             ToolEntry(.screen(screen.id), screen.name, screen.current.title + " · " + screen.current.rate,
-                      screen.symbol, .blue, "显示器 亮度 灵活缩放 色彩预设 调光 color presets 刷新率 分辨率 诊断 display brightness hdr edid icc hidpi scaling "
-                      + (screen.builtIn ? lid : "外接屏 HDMI-CEC 电视遥控 输入源"))
+                      screen.symbol, .blue, "显示器 亮度 灵活缩放 色彩预设 调光 color presets 刷新率 分辨率 诊断 display brightness hdr 旋转 角度 rotation edid icc hidpi scaling "
+                      + (screen.builtIn ? lid : "外接屏 HDMI-CEC 电视遥控 电视电源 唤醒电视 电视待机 电源联动 tv power 输入源"))
         }
         if let panel {
             displays.append(ToolEntry(.screen(panel.target.id), panel.target.name, panel.state.rawValue,
