@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 提供活动桌面和缺席的内建屏。QuickCalculation 识别算式、单位换算和时间戳，其他输入用于筛选工具。
- * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分检测图、录屏画质、外屏硬件动作、虚拟屏自动化、分项同步、指针定位、截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
+ * [OUTPUT]: ToolGroup 统一侧栏和首页，按用途区分画中画方案、虚拟屏复制、进程跳转、检测图、录屏画质、外屏硬件动作、虚拟屏自动化、分项同步、指针定位、截图标注、电池趋势、串流暂停、虚拟屏比例、系统声音、外屏传输色彩、放大率、拖动分屏、进程详情、画面保护、屏幕识别、取色、电视联动、HDR 动作、色彩预设、整屏目标、音量键、防休眠请求、双窗分屏、电量提醒、图片转换、置顶、识别与纯文本。ToolsPanel 展示工具或计算卡片。
  * [POS]: 首页只读已有快照。进程和磁盘搜索共用活动监控入口。HDMI 遥控搜索只列外接屏。选择入口才创建详情页，搜索不会访问硬件或请求权限。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,15 +53,15 @@ struct ToolGroup: Identifiable {
             ToolEntry(.groups, "显示器组", "同步多块屏幕的设置", "rectangle.connected.to.line.below", .teal,
                       "group sync receivers sources 亮度 背光 分组 分项同步 独立来源 同步来源 接收屏幕"),
             ToolEntry(.virtual, "虚拟显示器", "创建和连接虚拟屏幕", "plus.rectangle.on.rectangle", .purple,
-                      "virtual display aspect ratio 自定宽高比 比例倍数 匹配实体屏 hidpi 分辨率"),
+                      "virtual display duplicate 虚拟屏复制 复制为新配置 aspect ratio 自定宽高比 比例倍数 匹配实体屏 hidpi 分辨率"),
             ToolEntry(.stream, "画中画与串流", "浮窗、裁剪和视频滤镜", "pip", .pink,
-                      "pip stream pointer cursor 指针定位 原屏指针 pause resume 暂停 继续串流 冻结 窗口 画面")
+                      "pip setup 画中画方案 重开原屏 stream pointer cursor 指针定位 原屏指针 pause resume 暂停 继续串流 冻结 窗口 画面")
         ]),
         ToolGroup(id: "控制", entries: [
             ToolEntry(.battery, "电池状态", "电量、估时与防休眠", "battery.75percent", .green,
                       "power battery trend 电池趋势 电池功率 充放电 功率曲线 电源 健康 充电 低电量 充电提醒 电量提醒 电量通知 充满 阈值 battery alert 热状态 监控 循环次数 保持唤醒 防止睡眠 阻止睡眠 防休眠请求 保持亮屏 sleep assertions 常亮 清醒 awake caffeine amphetamine"),
             ToolEntry(.activity, "活动监控", "进程、磁盘读写和网速", "waveform.path.ecg", .mint,
-                      "活动监视器 监控器 进程详情 父进程 子进程 线程 uptime threads process details 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
+                      "活动监视器 监控器 进程详情 父子进程 进程跳转 父进程 子进程 parent child 线程 uptime threads process details 系统性能 CPU 内存 进程 磁盘 读写 读出 写入 disk io 交换空间 网络 上传 下载 activity monitor stats memory"),
             ToolEntry(.audio, "声音", "音量和均衡器", "speaker.wave.2.fill", .orange,
                       "audio volume sound 输出设备 静音 balance 平衡 调音 音效 声道 滤波 动态 压缩器 噪声门 电平 eq equalizer"),
             ToolEntry(.network, "局域网设备", "连接电视和接收机", "network", .green,

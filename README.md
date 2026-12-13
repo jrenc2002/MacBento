@@ -158,9 +158,9 @@ Open 快捷键与启动 (Shortcuts and Launch) and choose 打开快捷指令 (Op
 
 Connection actions include saved offline virtual displays. Other display lists include only uniquely identified current desktops. A disconnected or ambiguous display never falls back to one with the same name. Tests cover direct action invocation and bundle metadata. Discovery and scheduled execution inside Shortcuts remain unverified.
 
-在“所有工具”搜索“屏幕识别”可找到文字和二维码。搜索“色板”进入图片取色。搜索“电视电源”或“传输色彩”会列出外接屏。搜索“放大率”找显示器。搜索“坏点”找屏幕检测。搜索“系统声音”或“录屏画质”找录屏。搜“对比度 自动化”找快捷指令。搜索“截图标注”“画中画 暂停”“匹配实体屏”“电池趋势”可直达对应页面。“画面保护”“拖动分屏”“进程详情”和“单位换算”分别指向对应页面。搜“时间戳”找快速启动。搜“分项同步”找显示器组。搜“指针定位”找画中画。输入“HDR 快捷指令”或“虚拟屏 快捷指令”可找到自动化入口。搜索本身不会申请权限或检测硬件。
+在“所有工具”搜索“屏幕识别”可找到文字和二维码。搜索“色板”进入图片取色。搜索“电视电源”或“传输色彩”会列出外接屏。搜索“放大率”找显示器。搜索“坏点”找屏幕检测。搜索“系统声音”或“录屏画质”找录屏。搜“对比度 自动化”找快捷指令。搜索“截图标注”“画中画 暂停”“匹配实体屏”“电池趋势”可直达对应页面。“画面保护”“拖动分屏”“进程详情”和“单位换算”分别指向对应页面。搜“时间戳”找快速启动。搜“分项同步”找显示器组。搜“指针定位”或“画中画方案”找画中画。搜“虚拟屏复制”或“父子进程”找到复制和跳转入口。输入“HDR 快捷指令”或“虚拟屏 快捷指令”可找到自动化入口。搜索本身不会申请权限或检测硬件。
 
-In All Tools, search 屏幕识别 for text and QR scanning, 色板 for the image palette, 电视电源 for external displays or HDR 快捷指令 for automation. Use 传输色彩 for external signal formats, 放大率 for display magnification or 系统声音 for recording with system audio. Search dead pixel for monitor tests, recording fps for quality limits or monitor volume shortcuts for automation. Search 画面保护, 拖动分屏, 进程详情 or 单位换算 for picture protection, drag tiling, process details or unit conversion. Search for screenshot markup, pause pip, virtual aspect ratio or battery trend to jump to each tool. Try unix timestamp, sync receivers, pip cursor or virtual shortcuts to find time conversion, group settings, picture in picture or Shortcuts. Searching requests no permissions and performs no hardware probes.
+In All Tools, search 屏幕识别 for text and QR scanning, 色板 for the image palette, 电视电源 for external displays or HDR 快捷指令 for automation. Use 传输色彩 for external signal formats, 放大率 for display magnification or 系统声音 for recording with system audio. Search dead pixel for monitor tests, recording fps for quality limits or monitor volume shortcuts for automation. Search 画面保护, 拖动分屏, 进程详情 or 单位换算 for picture protection, drag tiling, process details or unit conversion. Search for screenshot markup, pause pip, virtual aspect ratio or battery trend to jump to each tool. Try unix timestamp, sync receivers, pip cursor or virtual shortcuts to find time conversion, group settings, picture in picture or Shortcuts. Search for pip setup, duplicate virtual display or parent process to reopen a picture, copy a display or inspect a process. Searching requests no permissions and performs no hardware probes.
 
 **时间戳换算 / Timestamp conversion**
 
@@ -638,6 +638,16 @@ In a live picture-in-picture view of an independent display, Command-click or ch
 在“本地输出”或右键画面选择“暂停”。每路保留一张独立画面。同来源的其他窗口继续播放。最后一路暂停时停止该来源的采集。点“继续”时复核权限、屏幕或窗口身份。失败时保留暂停画面。点“停止”释放窗口与画面。[画中画操作](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/picture-in-picture/)
 
 Choose Pause under 本地输出 (Local outputs) or right-click the picture. Each paused output holds a separate frame. Other outputs sharing that source keep playing. Pausing the last one ends capture for that source. Resume checks permission and source identity again. A failed check keeps the frozen frame. Stop releases the window and image. [Picture-in-picture controls](https://betterdisplay.pro/guide/interface-reference/app-menu/device-menu/picture-in-picture/)
+
+**重开画中画 / Reopen picture in picture**
+
+在“画中画与串流”中选一个整屏浮窗，填写名称后点“保存方案”。停止播放后，选择方案并点“打开画中画”。应用核对原屏身份和录屏权限。原屏未连接、休眠、处于镜像组或身份重复时不会改用其他屏幕。
+
+方案保存原屏标识、帧率、长边上限、指针选项和下列画面预设参数。仅手动重开，不保存画面帧、窗口标题、路径或浮窗位置。
+
+Select a floating whole-display output, enter a name and click 保存方案 (Save setup). After stopping playback, select the setup and click 打开画中画 (Open picture in picture). MacBento checks recording permission and the original display. It stops if the display is disconnected, asleep, mirrored or ambiguous.
+
+Setups store the display UUID, frame rate, longest edge, pointer preference and the picture settings below. They start only on request. Frames, window titles, file paths and floating window positions are omitted.
 
 **画中画预设 / Picture-in-picture presets**
 

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: ScreenCaptureKit 提供候选来源和无音频帧。继续前重读来源，复核屏幕身份、窗口所属进程与录屏权限。
- * [OUTPUT]: StreamSession 独立暂停、继续和停止各路输出。各输出共享帧与原屏身份，暂停撤销指针定位。
- * [POS]: 来源读取、开始和继续互斥。离页清除候选清单，保留活动窗口、冻结画面、预设编辑与恢复命令。
+ * [INPUT]: ScreenCaptureKit 提供来源和无音频帧。手动重开方案前后复核权限、原屏 UUID 和编号。
+ * [OUTPUT]: StreamSession 独立启动、暂停、继续和停止各路输出。方案只创建浮窗，保留新建输出草稿。
+ * [POS]: 来源读取、开始和继续互斥。离页清除候选清单，作废未完成的读取，保留已启动的播放。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -127,7 +127,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
 
     // MARK: - 仅来源页持有候选清单。播放窗口直接使用启动时选定的采集流。
 
-    private func readSources() async throws -> SourceSnapshot {
+    private func readSources(displaysOnly: Bool = false) async throws -> SourceSnapshot {
         let list = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         try Task.checkCancellation()
         let screens: [Item] = list.displays.flatMap { display in
@@ -137,6 +137,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
                 Item(id: .group(display.displayID), title: "窗口组 · \(name)")
             ]
         }
+        if displaysOnly { return SourceSnapshot(content: list, items: screens) }
         let available: [Item] = list.windows.compactMap { win in
             guard win.windowLayer == 0, !win.frame.isEmpty, let app = win.owningApplication,
                   app.processID != ProcessInfo.processInfo.processIdentifier else { return nil }
@@ -157,7 +158,7 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
     }
 
     func refresh() async {
-        await refresh(read: readSources)
+        await refresh { try await self.readSources() }
     }
 
     func refresh(read: @MainActor () async throws -> SourceSnapshot) async {
@@ -259,11 +260,55 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
         return config
     }
 
+    // MARK: - 整屏方案只在点按时读取来源。读取前后必须是同一块独立屏。
+
+    func reopen(_ setup: StreamSetup) async {
+        await reopen(setup, allowed: CGPreflightScreenCaptureAccess, resolve: {
+            setup.request(screens: NSScreen.screens.compactMap(\.streamID), identity: DisplayCatalog.identity,
+                          available: { StreamPointerSource.current($0) != nil })
+        }, read: {
+            try await self.readSources(displaysOnly: true)
+        }, start: { request, style, snapshot in
+            await self.start(request, style: style, target: nil, from: snapshot)
+        })
+    }
+
+    func reopen(_ setup: StreamSetup, allowed: () -> Bool, resolve: () -> StreamRequest?,
+                read: () async throws -> SourceSnapshot,
+                start: (StreamRequest, StreamImage, SourceSnapshot) async -> Void) async {
+        guard !busy, !Task.isCancelled else { return }
+        let current = Operation.reading(UUID())
+        operation = current
+        defer { if operation == current { operation = .idle } }
+        message = nil
+        needsPermission = false
+        do {
+            try setup.validate()
+            guard let request = resolve() else { throw StreamSetup.Issue.source }
+            guard allowed() else { throw CancellationError() }
+            let snapshot = try await read()
+            guard operation == current, !Task.isCancelled else { return }
+            guard allowed() else { throw CancellationError() }
+            guard resolve() == request else { throw StreamSetup.Issue.source }
+            let picture = try setup.picture.applying(to: StreamImage())
+            await start(request, picture, snapshot)
+        } catch {
+            guard operation == current, !Task.isCancelled else { return }
+            needsPermission = !allowed()
+            message = needsPermission ? "请在系统设置中允许屏幕录制，再重新打开应用。" : error.localizedDescription
+        }
+    }
+
     // MARK: - 相同采集请求共用一条流。每个输出独立持有画面设置。
 
     func start() async {
         guard !busy, let selection = request else { return }
-        guard let content = sources?.content, let (request, filter) = input(selection, from: content) else {
+        await start(selection, style: defaultStyle, target: target, from: sources)
+    }
+
+    private func start(_ selection: StreamRequest, style: StreamImage, target: CGDirectDisplayID?,
+                       from snapshot: SourceSnapshot?) async {
+        guard let content = snapshot?.content, let (request, filter) = input(selection, from: content) else {
             message = "来源不可用。请刷新列表并重新选择。"
             return
         }
@@ -272,13 +317,13 @@ final class StreamSession: NSObject, ObservableObject, NSWindowDelegate, SCStrea
             message = "未找到目标屏幕。"
             return
         }
-        guard let output = StreamWindow(target: screen, style: defaultStyle) else {
+        guard let output = StreamWindow(target: screen, style: style) else {
             message = "当前设备无法使用 Metal 绘图。"
             return
         }
         message = nil
         sequence += 1
-        let title = items.first { $0.id == request.source }?.title ?? "本地串流"
+        let title = snapshot?.items.first { $0.id == request.source }?.title ?? "本地串流"
         let route = StreamRoute(request: request, target: target, title: "\(sequence) · \(title)")
         operation = .starting(route.id)
         defer { operation = .idle }

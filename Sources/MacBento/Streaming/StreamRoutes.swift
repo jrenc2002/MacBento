@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 接收来源、帧率、尺寸限制及当前屏幕 UUID 与窗口所属进程。
- * [OUTPUT]: StreamRequest 绑定来源身份。StreamRoutes 保留暂停的输出，仅最后一路暂停或停止时释放采集。
+ * [OUTPUT]: StreamRequest 绑定来源身份，向整屏方案提供只读 UUID。StreamRoutes 在最后一路暂停或停止时释放采集。
  * [POS]: 纯值路由隔离设备读数和窗口生命周期。继续播放时不得改用另一设备或进程。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,7 +26,7 @@ struct StreamRequest: Hashable {
     let fps: Int32
     let maxSide: Int
     let cursor: Bool
-    private var displayUUID: String?
+    private(set) var displayUUID: String?
     private var windowOwners: [CGWindowID: pid_t] = [:]
 
     init?(source: StreamSource?, selection: Set<CGWindowID>, available: Set<CGWindowID>,

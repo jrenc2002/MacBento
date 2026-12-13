@@ -1,12 +1,19 @@
 /**
- * [INPUT]: 接收用户输入的名称和当前输出的 StreamImage，只提取几何与视频滤镜
- * [OUTPUT]: StreamPreset 跨窗口复用画面，StreamPresetStore 在隔离的偏好键中读写带版本的集合
- * [POS]: 存储层不接收来源、窗口或画面帧。读写均校验参数，确认替换和删除时复核旧记录
+ * [INPUT]: 从 StreamImage 提取几何与视频滤镜。另一类记录 StreamSetup 在画面之外加上整屏身份。
+ * [OUTPUT]: StreamPreset 可跨窗口套用。StreamRecordStore 为两类记录分开保存带版本的集合。
+ * [POS]: 旧画面预设没有来源。两类记录共用参数校验与冲突检测，替换和删除须复核原记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 
-struct StreamPreset: Codable, Equatable, Identifiable {
+protocol StreamRecord: Codable, Equatable, Identifiable where ID == String {
+    static var storageKey: String { get }
+    var name: String { get }
+    func validate() throws
+}
+
+struct StreamPreset: StreamRecord {
+    static let storageKey = "stream.picturePresets"
     static let maxNameLength = 40
     let name: String
     let crop: StreamCrop?
@@ -74,11 +81,13 @@ enum StreamPresetError: LocalizedError, Equatable {
     }
 }
 
-struct StreamPresetStore {
-    static let key = "stream.picturePresets"
-    static let capacity = 32
-    private static let version = 1
-    private static let maxBytes = 256 * 1024
+typealias StreamPresetStore = StreamRecordStore<StreamPreset>
+
+struct StreamRecordStore<Record: StreamRecord> {
+    static var key: String { Record.storageKey }
+    static var capacity: Int { 32 }
+    private static var version: Int { 1 }
+    private static var maxBytes: Int { 256 * 1024 }
     private let defaults: UserDefaults
 
     private struct Header: Decodable {
@@ -87,14 +96,14 @@ struct StreamPresetStore {
 
     private struct Archive: Codable {
         let version: Int
-        let presets: [StreamPreset]
+        let presets: [Record]
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
 
-    func read() throws -> [StreamPreset] {
+    func read() throws -> [Record] {
         guard let stored = defaults.object(forKey: Self.key) else { return [] }
         let decoder = JSONDecoder()
         guard let data = stored as? Data, data.count <= Self.maxBytes,
@@ -109,7 +118,7 @@ struct StreamPresetStore {
         return archive.presets
     }
 
-    func save(_ preset: StreamPreset, replacing confirmed: StreamPreset? = nil) throws -> [StreamPreset] {
+    func save(_ preset: Record, replacing confirmed: Record? = nil) throws -> [Record] {
         try preset.validate()
         var presets = try read()
         if let confirmed {
@@ -124,14 +133,14 @@ struct StreamPresetStore {
         return try persist(presets)
     }
 
-    func remove(_ confirmed: StreamPreset) throws -> [StreamPreset] {
+    func remove(_ confirmed: Record) throws -> [Record] {
         var presets = try read()
         guard let index = presets.firstIndex(of: confirmed) else { throw StreamPresetError.changed }
         presets.remove(at: index)
         return try persist(presets)
     }
 
-    private func persist(_ presets: [StreamPreset]) throws -> [StreamPreset] {
+    private func persist(_ presets: [Record]) throws -> [Record] {
         if presets.isEmpty {
             defaults.removeObject(forKey: Self.key)
         } else {

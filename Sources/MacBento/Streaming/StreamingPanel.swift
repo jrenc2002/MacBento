@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 观察 StreamSession 会话与各路暂停状态，按输出挂载 StreamPresetControls 和滤镜面板。
- * [OUTPUT]: StreamingPanel 选择窗口组。StreamOutputRow 逐路展示播放命令和可用的原屏定位提示。
+ * [INPUT]: 观察 StreamSession 会话和各路暂停状态。与 StreamSetup 共用帧率和像素上限。
+ * [OUTPUT]: StreamingPanel 选择窗口组、手动重开整屏方案。StreamOutputRow 展示播放命令和原屏定位提示。
  * [POS]: 详情页只持有本次来源读取和裁剪预览，离页时取消读取，播放由会话独立维持
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,16 +25,20 @@ struct StreamingPanel: View {
     var body: some View {
         Form {
             if !session.routes.entries.isEmpty { outputSection }
+            StreamSetupControls(session: session) { setup in
+                sourceRead?.cancel()
+                sourceRead = Task { [session] in await session.reopen(setup) }
+            }
             sourceSection
             Section("采集") {
                 Picker("最高帧率", selection: $session.fps) {
-                    ForEach([Int32(15), 24, 30, 60, 120], id: \.self) { rate in
+                    ForEach(StreamSetup.rates, id: \.self) { rate in
                         Text("\(rate) 帧/秒").tag(rate)
                     }
                 }
                 Picker("长边上限", selection: $session.maxSide) {
                     Text("原始像素").tag(0)
-                    ForEach([1280, 1920, 2560, 3840, 5120, 7680], id: \.self) { length in
+                    ForEach(StreamSetup.lengths, id: \.self) { length in
                         Text("\(length, format: .number.grouping(.never)) 像素").tag(length)
                     }
                 }
