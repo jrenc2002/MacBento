@@ -531,11 +531,11 @@ The current mode stays visible outside the range. With no alternative the slider
 
 **分辨率收藏与往返 / Resolution favorites and previous mode**
 
-在显示器的“概览 → 缩放”点星标，或在“浏览模式”中收藏。展开“分辨率收藏快捷键”，为这台屏幕指定最多五个编号。在“快捷键与启动”中搜索“分辨率收藏”并绑键。取消星标会清除对应编号。模式暂时缺失时保留编号。桌面尺寸、渲染像素和刷新率必须全部匹配。
+在显示器的“概览 → 缩放”点星标，或在“浏览模式”中收藏。展开“分辨率收藏快捷键”，为这台屏幕指定最多五个编号。在“快捷键与启动”中搜索“分辨率收藏”并绑键。也可右键点按模式行直接指定编号。未收藏的模式会自动加星。点“收藏与系统模式”可跨筛选试用编号、默认、原生和半尺寸模式。移除或替换编号保留星标。取消星标会清除对应编号。缺席时保留标签，无法试用。桌面尺寸、渲染像素和刷新率必须全部匹配。
 
 [显示模式快捷键](https://betterdisplay.pro/guide/interface-reference/settings/keyboard/shortcuts/)作用于指针所在屏幕。可试用系统默认、原生或原生半尺寸 HiDPI 模式。系统未标明尺寸、标志冲突或没有精确档位时保持原状。“切回上一次显示模式”在最近一次手动保留的前后两个模式间往返。只记本次运行，当前模式已改变时跳过。仍需在 15 秒内确认。
 
-Star modes under Overview → Scaling or in the mode browser. Expand 分辨率收藏快捷键 to assign up to five slots per display. Search for 分辨率收藏 in Shortcuts and Launch to bind keys. Removing a star clears its slots. An unavailable mode keeps its slot. Desktop size, render size and refresh rate must match.
+Star modes under Overview → Scaling or in the mode browser. Expand 分辨率收藏快捷键 to assign up to five slots per display. Search for 分辨率收藏 in Shortcuts and Launch to bind keys. Right-click a mode row to assign a slot and add a star in one step. Open 收藏与系统模式 to try numbered, default, native or half-size modes independently of filters. Clearing or replacing a slot keeps the star. Removing the star clears its slots. Unavailable modes keep their labels and cannot be applied. Desktop size, render size and refresh rate must match.
 
 Mode shortcuts target the screen under the pointer. Preview the system default, native or half-native HiDPI resolution. A missing or ambiguous system flag or missing mode leaves the display unchanged. Switch Back alternates between the two modes in the last manually confirmed switch during this launch. It skips a screen whose current mode has changed. Each switch still requires confirmation within 15 seconds.
 

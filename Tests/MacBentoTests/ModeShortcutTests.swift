@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 合成带系统标志的桌面、独立偏好域与内存中的模式切换。
- * [OUTPUT]: 验证原生尺寸、默认模式、五个手动收藏位和连续两次保留后的往返。
+ * [OUTPUT]: 验证原生尺寸、默认模式、五个手动收藏位、右键分配、离线标签和连续两次保留后的往返。
  * [POS]: 验证从按键到试用的选择边界。无真实桌面写入，不注册系统按键。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,6 +56,43 @@ final class ModeShortcutTests: XCTestCase {
         XCTAssertNil(resolve(.nativeMode, on: screen))
         XCTAssertNil(resolve(.nativeHiDPI, on: screen))
         XCTAssertNil(resolve(.defaultMode, on: screen))
+    }
+
+    func testAssignFromBrowserStarsExactModeAndKeepsReplacedStar() throws {
+        let suite = "MacBento.test." + UUID().uuidString
+        let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { prefs.removePersistentDomain(forName: suite) }
+        let screen = panel(desktop)
+        let slots = ModeSlots(uuid: screen.uuid, defaults: prefs)
+        XCTAssertNil(slots.assign(fast, to: 0, on: screen))
+        XCTAssertNil(slots.assign(fast, to: 2, on: panel(desktop, uuid: "other")))
+        XCTAssertNil(slots.assign(fast, to: 2, on: panel(desktop, modes: [half, desktop])))
+        XCTAssertTrue(prefs.persistentDomain(forName: suite)?.isEmpty ?? true)
+        XCTAssertEqual(slots.assign(half, to: 2, on: screen), [half.id])
+        XCTAssertEqual(slots.assign(fast, to: 2, on: screen), [half.id, fast.id])
+        XCTAssertEqual(slots.assign(fast, to: 3, on: screen), [half.id, fast.id])
+        XCTAssertEqual(slots[2], fast.id)
+        slots[2] = nil
+        XCTAssertEqual(slots[3], fast.id)
+        XCTAssertEqual(Set(prefs.stringArray(forKey: screen.favoriteKey) ?? []), [half.id, fast.id])
+        XCTAssertEqual(slots.toggle(fast.id, on: screen), [half.id])
+        XCTAssertNil(slots[3])
+        XCTAssertEqual(prefs.stringArray(forKey: screen.favoriteKey), [half.id])
+    }
+
+    func testMissingSlotKeepsItsLabelWithoutInventingAReplacement() {
+        for mode in [half, fast, desktop, native,
+                     DisplayMode(width: 720, height: 1280, pixelWidth: 720, pixelHeight: 1280, milliHz: 0)] {
+            XCTAssertEqual(ModeSlots.savedMode(mode.id), mode)
+        }
+        for id in ["", "8x8", "00x2-4x4-1", "1x1-1x1-1-extra", "1x1-1x1--1", "1x1-1x1-99999999999999999999"] {
+            XCTAssertNil(ModeSlots.savedMode(id))
+        }
+        XCTAssertEqual(ScreenShortcut.systemMode(.defaultMode, on: panel(desktop)), desktop)
+        XCTAssertEqual(ScreenShortcut.systemMode(.nativeMode, on: panel(desktop)), native)
+        XCTAssertEqual(ScreenShortcut.systemMode(.nativeHiDPI, on: panel(desktop)), half)
+        XCTAssertNil(ScreenShortcut.systemMode(.nativeMode, on: panel(desktop, modes: [cropped, desktop])))
+        XCTAssertNil(ScreenShortcut.systemMode(.largerText, on: panel(desktop)))
     }
 
     func testFiveSlotsUseFullModeAndDisplayIdentity() throws {

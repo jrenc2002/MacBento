@@ -1,6 +1,6 @@
 /**
  * [INPUT]: Workspace 按屏幕身份提供完整模式和收藏。ModeInspection 提供渲染位深和标志。ScalingAudit 按需核对已安装尺寸。ModeTrial 负责试用及超时恢复。
- * [OUTPUT]: ModeBrowser 提供原生表格与收藏操作。ModeSelectors 和 ModeFilter 共用多选条件，ModeSummary 展示选中行。
+ * [OUTPUT]: ModeBrowser 提供原生表格、右键分配编号和独立于筛选的快速试用。ModeSelectors 和 ModeFilter 共用多选条件，ModeSummary 展示选中行。
  * [POS]: 概览页的精确模式入口。筛选和选中行只改变本地状态，用户点试用后才请求切换。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,6 +13,7 @@ struct ModeBrowser: View {
     @EnvironmentObject private var workspace: Workspace
     @Environment(\.dismiss) private var dismiss
     @State private var filter = ModeFilter()
+    @State private var showingPicks = false
     @State private var selectedID: DisplayMode.ID?
     @State private var inspections: [DisplayMode: ModeInspection] = [:]
 
@@ -26,6 +27,7 @@ struct ModeBrowser: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let display = workspace.screens.first(where: { $0.uuid == displayUUID }) {
+                let unique = workspace.screens.filter { $0.uuid == displayUUID }.count == 1
                 let favorites = workspace.favorites[displayUUID] ?? []
                 let visible = filter.results(in: display.modes, favorites: favorites,
                                              nativeWidth: display.scaleReference?.nativeWidth, inspections: inspections)
@@ -37,6 +39,17 @@ struct ModeBrowser: View {
                             .foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
+                    Button { showingPicks = true } label: {
+                        Label("收藏与系统模式", systemImage: "star.circle")
+                    }
+                    .disabled(!unique || trial.pending)
+                    .popover(isPresented: $showingPicks) {
+                        ModeQuickPicks(display: display, favorites: favorites) { mode in
+                            showingPicks = false
+                            preview(mode)
+                        }
+                        .disabled(!unique || trial.pending)
+                    }
                     TextField("尺寸、刷新率或 125%", text: $filter.query)
                         .textFieldStyle(.roundedBorder).frame(width: 200)
                 }
@@ -60,12 +73,10 @@ struct ModeBrowser: View {
                     Spacer()
                     Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
                     Button("试用 15 秒") {
-                        guard let selected, !trial.pending, selected != display.current else { return }
-                        trial.preview(selected, on: display)
-                        dismiss()
+                        if let selected { preview(selected) }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(selected == nil || selected == display.current || trial.pending)
+                    .disabled(!unique || selected == nil || selected == display.current || trial.pending)
                 }
             } else {
                 ContentUnavailableView("显示器已断开", systemImage: "display.trianglebadge.exclamationmark")
@@ -87,6 +98,14 @@ struct ModeBrowser: View {
               CGDisplayRotation(display.id) == angle, DisplayCatalog.identity(display.id) == display.uuid
         else { return [] }
         return audit.matchingModes(in: display.modes, rotated: rotated)
+    }
+
+    private func preview(_ mode: DisplayMode) {
+        let matches = workspace.screens.filter { $0.uuid == displayUUID }
+        guard matches.count == 1, let display = matches.first,
+              !trial.pending, mode != display.current, display.modes.contains(mode) else { return }
+        trial.preview(mode, on: display)
+        dismiss()
     }
 
     private func modeTable(_ modes: [DisplayMode], display: DisplayInfo, favorites: Set<String>) -> some View {
@@ -120,6 +139,14 @@ struct ModeBrowser: View {
                 .help(saved ? "取消收藏" : "收藏模式")
                 .accessibilityLabel(saved ? "取消收藏该模式" : "收藏该模式")
             }.width(44)
+        }
+        .contextMenu(forSelectionType: DisplayMode.ID.self) { ids in
+            if ids.count == 1, let id = ids.first, let mode = modes.first(where: { $0.id == id }),
+               workspace.screens.filter({ $0.uuid == displayUUID }).count == 1 {
+                ModeSlotMenu(display: display, mode: mode) { slot in
+                    workspace.assignFavorite(mode, to: slot, on: display)
+                }
+            }
         }
         .overlay {
             if modes.isEmpty {
