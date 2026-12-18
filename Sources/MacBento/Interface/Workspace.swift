@@ -1,6 +1,6 @@
 /**
  * [INPUT]: DisplayDelegate 传入合盖控制器并通知桌面变更。工作区刷新屏幕列表和虚拟屏关联。顶排媒体键与自定义键共用调节路径，亮度键按偏好选屏。连续选档锁定起始屏，松键后核实桌面与缩放范围。
- * [OUTPUT]: Workspace 同步当前屏幕的星标与收藏编号。按后台任务决定启动时机，向模式保护传递桌面变化，分发双窗分屏、工具入口与调节键。音量键按独立偏好选择当前输出或唯一外屏。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。图片转换和纯文本动作只打开页面，不读取文件或剪贴板。
+ * [OUTPUT]: Workspace 同步当前屏幕的星标与收藏编号，记录最近在线内建屏供断屏兜底。按后台任务决定启动时机，向模式保护传递桌面变化，分发双窗分屏、工具入口与调节键。音量键按独立偏好选择当前输出或唯一外屏。防休眠键只切换临时请求。色彩收藏锁定指针屏或菜单选屏。图片转换和纯文本动作只打开页面，不读取文件或剪贴板。
  * [POS]: 应用级状态只保留一个实例。快捷键复用模式试用和显示器睡眠请求，避开正在试用的布局和高级设置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -76,6 +76,11 @@ final class Workspace: ObservableObject {
         scalePreview.cancel()
         let previous = missingPanel?.target
         screens = DisplayCatalog.screens()
+        if let builtIn = screens.first(where: \.builtIn) {
+            DisplayRecoveryStore(defaults: .standard).recordBuiltIn(
+                DisplayEndpoint(id: builtIn.id, uuid: builtIn.uuid, name: builtIn.name)
+            )
+        }
         if started {
             VirtualStore.shared.update(screens: screens)
             modeRecovery.update()

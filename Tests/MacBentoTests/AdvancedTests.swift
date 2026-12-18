@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 读取铰链报告、内建屏与摄像头模式、设备分类、信号和单调时钟。
- * [OUTPUT]: 验证合盖判定、摄像头区域、设备类别、信号格式、断开保护与恢复，不写实体屏。
+ * [OUTPUT]: 验证合盖判定、摄像头区域、设备类别与虚拟屏强防误判、信号格式、断开保护、漏报重连兜底与断屏持久化，不写实体屏。
  * [POS]: 默认使用离线数据。按实测场景分别核对外屏桌面、独立内屏保持唤醒与可选睡眠。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -200,5 +200,117 @@ final class AdvancedTests: XCTestCase {
         XCTAssertEqual(preview.decision(now: deadline, observed: .rotation(90), hasOtherScreen: true), .restore)
         XCTAssertEqual(preview.decision(now: deadline - .milliseconds(1), observed: .rotation(90),
                                         hasOtherScreen: false), .allowConfirmation)
+    }
+
+    func testReconnectDisplayIDFallsBackToDirectIDWhenSystemListOmitsDisabledDisplay() {
+        let panel = DisplayEndpoint(id: 1, uuid: "panel-uuid", name: "内建显示屏")
+        // 1) UUID 在系统清单中命中（即使编号变化）
+        XCTAssertEqual(
+            AdvancedDisplayAPI.reconnectDisplayID(
+                for: panel, allIDs: [2, 7],
+                identity: { $0 == 7 ? "panel-uuid" : "ext-uuid" },
+                isOnline: { $0 == 2 }
+            ),
+            7
+        )
+        // 2) 清单中保留原编号且 UUID 暂时为空
+        XCTAssertEqual(
+            AdvancedDisplayAPI.reconnectDisplayID(
+                for: panel, allIDs: [1, 2],
+                identity: { $0 == 1 ? nil : "ext-uuid" },
+                isOnline: { $0 == 2 }
+            ),
+            1
+        )
+        // 3) SLSGetDisplayList 漏报已断开的 1 号屏时直连目标 ID 兜底
+        XCTAssertEqual(
+            AdvancedDisplayAPI.reconnectDisplayID(
+                for: panel, allIDs: [2],
+                identity: { $0 == 2 ? "ext-uuid" : nil },
+                isOnline: { $0 == 2 }
+            ),
+            1
+        )
+        XCTAssertEqual(
+            AdvancedDisplayAPI.reconnectDisplayID(
+                for: panel, allIDs: [2],
+                identity: { $0 == 1 ? "panel-uuid" : "ext-uuid" },
+                isOnline: { $0 == 2 }
+            ),
+            1
+        )
+        // 4) 目标 ID 被其他在线屏复用或 UUID 不匹配时拒绝误连
+        XCTAssertNil(
+            AdvancedDisplayAPI.reconnectDisplayID(
+                for: panel, allIDs: [1, 2],
+                identity: { $0 == 1 ? "other-uuid" : "ext-uuid" },
+                isOnline: { _ in true }
+            )
+        )
+        XCTAssertNil(
+            AdvancedDisplayAPI.reconnectDisplayID(
+                for: panel, allIDs: [2],
+                identity: { $0 == 1 ? "other-uuid" : "ext-uuid" },
+                isOnline: { $0 == 2 }
+            )
+        )
+        let zero = DisplayEndpoint(id: 0, uuid: "panel-uuid", name: "内建显示屏")
+        XCTAssertNil(
+            AdvancedDisplayAPI.reconnectDisplayID(
+                for: zero, allIDs: [2],
+                identity: { _ in nil },
+                isOnline: { _ in false }
+            )
+        )
+    }
+
+    func testMacBentoVirtualVendorAndOwnedDisplayAreAlwaysVirtual() {
+        let misleadingInfo: [String: Any] = [
+            "IODisplayLocation": "IOService:/AppleMobileCLCD2",
+            "IODisplayEDID": Data(repeating: 0, count: 128),
+            "kCGDisplayIsVirtualDevice": false
+        ]
+        XCTAssertEqual(
+            AdvancedDisplayAPI.virtualState(misleadingInfo, vendorID: AdvancedDisplayAPI.macBentoVirtualVendor),
+            true
+        )
+        XCTAssertEqual(
+            AdvancedDisplayAPI.virtualState(misleadingInfo, vendorID: 0x0610, ownedVirtual: true),
+            true
+        )
+        XCTAssertEqual(
+            AdvancedDisplayAPI.virtualState(["IODisplayLocation": "IOService:/display"],
+                                            vendorID: AdvancedDisplayAPI.macBentoVirtualVendor),
+            true
+        )
+    }
+
+    func testRecoveryStorePersistsAndClearsDisconnectedDisplays() throws {
+        let suite = "MacBentoTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = DisplayRecoveryStore(defaults: defaults)
+        let builtIn = DisplayEndpoint(id: 1, uuid: "built-in", name: "内建显示屏")
+        let external = DisplayEndpoint(id: 2, uuid: "ext-1", name: "外接显示器")
+
+        XCTAssertNil(store.loadLidDisconnected())
+        XCTAssertEqual(store.loadManualDisconnected(), [])
+        XCTAssertNil(store.loadLastBuiltIn())
+
+        store.saveLidDisconnected(builtIn)
+        XCTAssertEqual(store.loadLidDisconnected(), builtIn)
+        store.saveLidDisconnected(nil)
+        XCTAssertNil(store.loadLidDisconnected())
+
+        store.saveManualDisconnected([builtIn, external])
+        XCTAssertEqual(store.loadManualDisconnected(), [builtIn, external])
+        store.saveManualDisconnected([])
+        XCTAssertEqual(store.loadManualDisconnected(), [])
+
+        store.recordBuiltIn(builtIn)
+        XCTAssertEqual(store.loadLastBuiltIn(), builtIn)
+        let updated = DisplayEndpoint(id: 3, uuid: "built-in", name: "内建显示屏")
+        store.recordBuiltIn(updated)
+        XCTAssertEqual(store.loadLastBuiltIn(), updated)
     }
 }

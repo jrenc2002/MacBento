@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口和菜单事件。
- * [OUTPUT]: Launcher 分派普通命令和 JSON 请求，非法输入也保留无窗口路径。DisplayDelegate 独立恢复防休眠规则、已启用的拖动分屏、电视联动和电量提醒。按需创建合盖控制器、工作区和主窗口。快捷指令读取试用状态。退出时等待本进程录屏封装，撤回传输色彩和 XDR 试用，再恢复调色。
- * [POS]: 桌面变更只订阅一次。工作区接管原有控制器和恢复记录。注册快捷键前先安装主菜单。退出时释放已开启的顶排媒体键。
+ * [INPUT]: 命令行参数区分全局设置、单屏命令与图形界面。AppKit 发送应用、窗口、菜单、屏幕变更和系统唤醒事件。
+ * [OUTPUT]: Launcher 分派普通命令和 JSON 请求，非法输入也保留无窗口路径。DisplayDelegate 独立恢复防休眠规则、已启用的拖动分屏、电视联动、电量提醒和失联内建屏。按需创建合盖控制器、工作区和主窗口。快捷指令读取试用状态。退出时先还原合盖断开的内建屏，再等待本进程录屏封装，撤回传输色彩和 XDR 试用，再恢复调色。
+ * [POS]: 桌面变更与系统唤醒只订阅一次。工作区接管原有控制器和恢复记录。注册快捷键前先安装主菜单。退出时释放已开启的顶排媒体键。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -28,7 +28,7 @@ enum Launcher {
 @MainActor
 final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var lidMode = LidModeController()
-    private var screenChanges: AnyCancellable?
+    private var screenChanges = Set<AnyCancellable>()
     private var activeWorkspace: Workspace?
     var hasDisplayPreview: Bool { activeWorkspace?.lidMode.isPreviewing() ?? false }
     private var workspace: Workspace {
@@ -60,20 +60,29 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             observeScreens()
             lidMode.start()
         }
+        lidMode.recoverOrphanedIfNeeded()
         if !menuOnly { showWindow() }
     }
 
     // 订阅跨越首次打开工具的时刻。按通知送达时的状态选目标，避免重复采样。
     private func observeScreens() {
-        guard screenChanges == nil else { return }
-        screenChanges = NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+        guard screenChanges.isEmpty else { return }
+        let handleChange: () -> Void = { [weak self] in
+            guard let self else { return }
+            if let awake = AwakeSession.current, !awake.displays.isEmpty { awake.refresh() }
+            if let activeWorkspace { activeWorkspace.refresh() }
+            else { lidMode.screensChanged() }
+        }
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                if let awake = AwakeSession.current, !awake.displays.isEmpty { awake.refresh() }
-                if let activeWorkspace { activeWorkspace.refresh() }
-                else { lidMode.screensChanged() }
-            }
+            .sink { _ in handleChange() }
+            .store(in: &screenChanges)
+        let workspaceCenter = NSWorkspace.shared.notificationCenter
+        workspaceCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .merge(with: workspaceCenter.publisher(for: NSWorkspace.screensDidWakeNotification))
+            .debounce(for: .milliseconds(350), scheduler: RunLoop.main)
+            .sink { _ in handleChange() }
+            .store(in: &screenChanges)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
@@ -87,6 +96,7 @@ final class DisplayDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        lidMode.restoreBeforeExit()
         SignalTrial.stopIfNeeded()
         XDRTrial.stopIfNeeded()
         AwakeSession.current?.shutdown()

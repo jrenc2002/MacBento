@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 AdvancedDisplayAPI 的实时读写、AppKit 的屏幕变化通知和独立确认窗。
+ * [INPUT]: 依赖 AdvancedDisplayAPI 的实时读写与持久化断屏记录、AppKit 的屏幕变化和唤醒通知以及独立确认窗。
  * [OUTPUT]: 提供试用、恢复、重连和显示器睡眠。画面保护、虚拟屏连接、自动化、XDR、传输色彩与手动试用互斥，确认后更新已选项目。手动控制与合盖共用同一条睡眠请求。
- * [POS]: Advanced 的事务协调者。仅记住本应用断开的设备。外部已断开的内建屏只响应手动重连。
+ * [POS]: Advanced 的事务协调者。持久化本应用手动断开的设备并在重启、唤醒或忙碌结束后补检兜底。外部已断开的内建屏只响应手动重连。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -38,18 +38,30 @@ final class DisplayTrial: ObservableObject {
 
     private var recovery: ModePreferences?
     var recoveringName: String? { recovery == nil ? nil : trial?.requested.protectedName }
+    private let recoveryStore = DisplayRecoveryStore(defaults: .standard)
     private var trial: DisplayPreview?
     private var panel: NSPanel?
     private var timer: Task<Void, Never>?
     private var observers = Set<AnyCancellable>()
 
     private init() {
+        let saved = recoveryStore.loadManualDisconnected()
+        disconnected = saved.filter { API.onlineID($0) == nil }
+        if disconnected.count != saved.count { recoveryStore.saveManualDisconnected(disconnected) }
         let center = NotificationCenter.default
         center.publisher(for: NSApplication.willTerminateNotification)
             .sink { [weak self] _ in self?.restoreBeforeExit() }.store(in: &observers)
         center.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.checkRemainingDisplays() }.store(in: &observers)
+        let workspaceCenter = NSWorkspace.shared.notificationCenter
+        workspaceCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .merge(with: workspaceCenter.publisher(for: NSWorkspace.screensDidWakeNotification))
+            .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
+            .sink { [weak self] _ in self?.checkRemainingDisplays() }.store(in: &observers)
+        if !disconnected.isEmpty {
+            Task { @MainActor [weak self] in self?.checkRemainingDisplays() }
+        }
     }
 
     // 虚拟屏、XDR 与传输色彩沿用模式保护、布局和模拟合盖的忙碌状态。只允许占用方释放。
@@ -67,6 +79,7 @@ final class DisplayTrial: ObservableObject {
         guard reservation == purpose else { return }
         reservation = nil
         busy = false
+        if !disconnected.isEmpty { checkRemainingDisplays() }
     }
 
     func automate(_ change: DisplayAdjustment, on screen: DisplayInfo) async throws -> AdvancedSetting {
@@ -155,6 +168,7 @@ final class DisplayTrial: ObservableObject {
         store.acceptAppearance(trial.requested, for: trial.target.uuid, recovering: recovery != nil)
         stopPreview()
         busy = false
+        if !disconnected.isEmpty { checkRemainingDisplays() }
     }
 
     func revert() {
@@ -193,7 +207,10 @@ final class DisplayTrial: ObservableObject {
 
     // MARK: - 恢复也要读回，失败时保留重试入口
     private func remember(_ target: DisplayEndpoint) {
-        if !disconnected.contains(where: { $0.uuid == target.uuid }) { disconnected.append(target) }
+        if !disconnected.contains(where: { $0.uuid == target.uuid }) {
+            disconnected.append(target)
+            recoveryStore.saveManualDisconnected(disconnected)
+        }
     }
 
     func reconnect(_ target: DisplayEndpoint) {
@@ -226,12 +243,20 @@ final class DisplayTrial: ObservableObject {
 
     private func verify(_ value: AdvancedSetting, on target: DisplayEndpoint) {
         Task {
-            defer { busy = false }
+            var succeeded = false
+            defer {
+                busy = false
+                if !disconnected.isEmpty, succeeded || value != .connected(true) {
+                    checkRemainingDisplays()
+                }
+            }
             for _ in 0..<20 {
                 try? await Task.sleep(for: .milliseconds(250))
                 if API.current(value, on: target) == value {
+                    succeeded = true
                     if value == .connected(true) {
                         disconnected.removeAll { $0.uuid == target.uuid }
+                        recoveryStore.saveManualDisconnected(disconnected)
                     }
                     return
                 }
@@ -242,7 +267,9 @@ final class DisplayTrial: ObservableObject {
 
     private func checkRemainingDisplays() {
         guard !busy else { return }
+        let before = disconnected.count
         disconnected.removeAll { API.onlineID($0) != nil }
+        if disconnected.count != before { recoveryStore.saveManualDisconnected(disconnected) }
         if let target = disconnected.first, !API.hasVisibleDisplay(except: target.id) {
             reconnect(target)
         }
@@ -253,7 +280,13 @@ final class DisplayTrial: ObservableObject {
             if recovery != nil { try? restoreAppearance(trial) }
             else { try? API.apply(trial.original, to: trial.target) }
         }
-        for target in disconnected { try? API.apply(.connected(true), to: target) }
+        var remaining = [DisplayEndpoint]()
+        for target in disconnected {
+            try? API.apply(.connected(true), to: target)
+            if API.onlineID(target) == nil { remaining.append(target) }
+        }
+        disconnected = remaining
+        recoveryStore.saveManualDisconnected(remaining)
     }
 
     func sleepAll() {

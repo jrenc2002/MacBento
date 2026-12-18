@@ -1,7 +1,7 @@
 /**
- * [INPUT]: LidSensor 提供角度。应用委托或工作区报告桌面变化。工作区提供试用状态。
- * [OUTPUT]: LidModeController 按 LidPolicy 启停单个采样任务，核验内屏连接与睡眠结果。
- * [POS]: 仅内屏且无监测需求时释放传感器。仅另选睡眠时订阅唤醒事件，由 DisplayTrial 请求关屏。
+ * [INPUT]: LidSensor 提供角度。应用委托或工作区报告桌面变化与唤醒。DisplayRecoveryStore 持久化断屏与内建屏身份。
+ * [OUTPUT]: LidModeController 按 LidPolicy 启停单个采样任务，核验内屏连接与唤醒结果，并在启动、唤醒、失败重试和退出时兜底恢复内建屏。
+ * [POS]: 仅内屏且无监测需求时释放传感器。启用或存在待恢复状态时订阅唤醒和会话激活通知，由 DisplayTrial 请求关屏。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -26,6 +26,7 @@ final class LidModeController: ObservableObject {
     static let preference = "simulateClosedLid"
     static let sleepPreference = "sleepDisplayOnLidClose"
     private let defaults: UserDefaults
+    private let recoveryStore: DisplayRecoveryStore
     @Published private(set) var enabled = false
     @Published var sleepWhenAlone: Bool {
         didSet {
@@ -42,7 +43,9 @@ final class LidModeController: ObservableObject {
     @Published private(set) var message: String?
     private var policy = LidPolicy()
     private var monitor: Task<Void, Never>?
-    private var wakeObserver: AnyCancellable?
+    private var wakeObservers = Set<AnyCancellable>()
+    private var retryTask: Task<Void, Never>?
+    private var recoveryRetries = 0
     private var showingAngle = false
     private var revision: UInt = 0
     private var applying = false
@@ -51,10 +54,20 @@ final class LidModeController: ObservableObject {
     private var activity: IOPMAssertionID = 0
     var isPreviewing: () -> Bool = { false }
     var onChange: (() -> Void)?
+    var pendingRestoreDisplay: DisplayEndpoint? { policy.owned }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        recoveryStore = DisplayRecoveryStore(defaults: defaults)
         sleepWhenAlone = defaults.bool(forKey: Self.sleepPreference)
+        if let saved = recoveryStore.loadLidDisconnected() {
+            if API.onlineID(saved) != nil {
+                recoveryStore.saveLidDisconnected(nil)
+            } else {
+                policy.adoptDisconnected(saved)
+            }
+        }
+        observeWake()
     }
 
     static func needsLaunch(in defaults: UserDefaults) -> Bool {
@@ -69,6 +82,9 @@ final class LidModeController: ObservableObject {
     }
 
     func refresh() {
+        recoveryRetries = 0
+        retryTask?.cancel()
+        retryTask = nil
         let sample = LidReading.read()
         reading = sample
         if enabled {
@@ -78,7 +94,56 @@ final class LidModeController: ObservableObject {
         onChange?()
     }
 
-    func screensChanged() { recheck() }
+    func screensChanged() {
+        recoveryRetries = 0
+        retryTask?.cancel()
+        retryTask = nil
+        if enabled { recheck() }
+        else if policy.owned != nil || policy.sleeping { restoreIfNeeded() }
+    }
+
+    func recoverOrphanedIfNeeded() {
+        guard !applying else { return }
+        if let saved = policy.owned ?? recoveryStore.loadLidDisconnected() {
+            if API.onlineID(saved) != nil {
+                recoveryStore.saveLidDisconnected(nil)
+                if policy.owned == saved { policy.confirm(.restore(saved)) }
+                observeWake()
+            } else {
+                if policy.owned == nil {
+                    policy.adoptDisconnected(saved)
+                    observeWake()
+                }
+                if !enabled || Self.displays().external == .none || LidReading.read().closed == false {
+                    perform(.restore(saved))
+                }
+            }
+            return
+        }
+        if Self.currentPanel() == nil, Self.displays().external == .none,
+           let missing = API.missingBuiltIn(among: DisplayCatalog.screens(includeModes: false), defaults: defaults),
+           missing.lid.closed == false {
+            perform(.restore(missing.target))
+        }
+    }
+
+    func restoreBeforeExit() {
+        retryTask?.cancel()
+        retryTask = nil
+        recoveryRetries = 0
+        stopMonitoring()
+        wakeObservers.removeAll()
+        if let target = policy.owned ?? recoveryStore.loadLidDisconnected() {
+            try? API.apply(.connected(true), to: target)
+            if API.onlineID(target) != nil {
+                recoveryStore.saveLidDisconnected(nil)
+                policy.confirm(.restore(target))
+            }
+        }
+        if policy.sleeping {
+            _ = IOPMAssertionDeclareUserActivity("MacBento Exit" as CFString, kIOPMUserActiveLocal, &activity)
+        }
+    }
 
     func setShowingAngle(_ visible: Bool) {
         guard showingAngle != visible else { return }
@@ -102,6 +167,9 @@ final class LidModeController: ObservableObject {
         observeWake()
         if enabled { recheck() }
         else {
+            recoveryRetries = 0
+            retryTask?.cancel()
+            retryTask = nil
             stopMonitoring()
             policy.retry()
             restoreIfNeeded()
@@ -109,11 +177,29 @@ final class LidModeController: ObservableObject {
     }
 
     private func observeWake() {
-        wakeObserver = nil
-        guard enabled && sleepWhenAlone else { return }
-        wakeObserver = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.recheck() }
+        wakeObservers.removeAll()
+        guard enabled || policy.owned != nil || policy.sleeping else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        let notifications: [Notification.Name] = [
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidWakeNotification,
+            NSWorkspace.sessionDidBecomeActiveNotification
+        ]
+        for name in notifications {
+            center.publisher(for: name)
+                .receive(on: RunLoop.main)
+                .sink { [weak self] _ in self?.handleWake() }
+                .store(in: &wakeObservers)
+        }
+    }
+
+    private func handleWake() {
+        recoveryRetries = 0
+        retryTask?.cancel()
+        retryTask = nil
+        policy.clearRecoveryAttempt()
+        if enabled { recheck() }
+        else { restoreIfNeeded() }
     }
 
     // MARK: - 复用已有任务。外屏插拔、唤醒或切换睡眠偏好后，丢弃正在读取的旧样本。
@@ -133,8 +219,14 @@ final class LidModeController: ObservableObject {
                 self?.receive(angle)
                 guard !Task.isCancelled else { return }
                 do {
-                    try await Task.sleep(for: angle == nil ? .seconds(4) : .milliseconds(650),
-                                         tolerance: .milliseconds(100))
+                    let delay: Duration
+                    if angle == nil {
+                        let pendingRecovery = self?.policy.owned != nil || self?.policy.sleeping == true
+                        delay = pendingRecovery ? .milliseconds(1500) : .seconds(4)
+                    } else {
+                        delay = .milliseconds(650)
+                    }
+                    try await Task.sleep(for: delay, tolerance: .milliseconds(100))
                 } catch { return }
             }
         }
@@ -158,7 +250,9 @@ final class LidModeController: ObservableObject {
         if angle == nil {
             message = "暂时读不到铰链角度，已暂停自动关屏。"
             needsUpdate = true
-            if policy.owned != nil, Self.displays().external == .none { restoreIfNeeded() }
+            if policy.owned != nil, Self.displays().external == .none || reading?.closed == false {
+                restoreIfNeeded()
+            }
             return
         }
         guard let closed = stable, previous != closed || needsUpdate else { return }
@@ -166,6 +260,14 @@ final class LidModeController: ObservableObject {
         previous = closed
         let (external, online) = Self.displays()
         let active = Self.currentPanel()
+        if let active {
+            recoveryStore.recordBuiltIn(active)
+            if policy.owned?.uuid == active.uuid {
+                recoveryStore.saveLidDisconnected(nil)
+                policy.confirm(.restore(active))
+                observeWake()
+            }
+        }
         let asleep = active.flatMap { panel -> Bool? in
             switch CGDisplayIsAsleep(panel.id) {
             case 0: return false
@@ -173,8 +275,12 @@ final class LidModeController: ObservableObject {
             default: return nil
             }
         }
+        let missingBuiltIn = active == nil
+            ? API.missingBuiltIn(among: DisplayCatalog.screens(includeModes: false), defaults: defaults)?.target
+            : nil
         if let action = policy.next(closed: closed, active: active, external: external,
-                                    sleepWhenAlone: sleepWhenAlone, panelAsleep: asleep) {
+                                    sleepWhenAlone: sleepWhenAlone, panelAsleep: asleep,
+                                    missingBuiltIn: missingBuiltIn) {
             perform(action)
         } else if policy.canPause(active: active, online: online, external: external,
                                   sleepWhenAlone: sleepWhenAlone, showingAngle: showingAngle) {
@@ -237,6 +343,7 @@ final class LidModeController: ObservableObject {
                           CGDisplayIsBuiltin(target.id) == 1 else {
                         throw AdvancedDisplayError("屏幕已变化，已取消断开内建屏。")
                     }
+                    recoveryStore.saveLidDisconnected(target)
                 }
                 try API.apply(.connected(restoring), to: target)
                 verify(action, failure: "系统未确认内建屏连接变化，请重新检测。") {
@@ -256,13 +363,25 @@ final class LidModeController: ObservableObject {
         case .wake:
             let result = IOPMAssertionDeclareUserActivity("MacBento Lid Open" as CFString,
                                                          kIOPMUserActiveLocal, &activity)
-            finish(action, error: result == kIOReturnSuccess ? nil : "系统未接受唤醒请求。")
+            guard result == kIOReturnSuccess else {
+                finish(action, error: "系统未接受唤醒请求。")
+                return
+            }
+            if let active = Self.currentPanel() {
+                verify(action, attempts: 10, failure: "系统未确认内建屏唤醒，请重新检测。") {
+                    guard let id = API.onlineID(active) else { return false }
+                    return CGDisplayIsAsleep(id) == 0
+                }
+            } else {
+                finish(action)
+            }
         }
     }
 
-    private func verify(_ action: LidPolicy.Action, failure: String, confirmed: @escaping @MainActor () -> Bool) {
+    private func verify(_ action: LidPolicy.Action, attempts: Int = 20, failure: String,
+                        confirmed: @escaping @MainActor () -> Bool) {
         Task { [weak self] in
-            for _ in 0..<20 {
+            for _ in 0..<attempts {
                 try? await Task.sleep(for: .milliseconds(200))
                 guard self != nil else { return }
                 if confirmed() { self?.finish(action); return }
@@ -273,8 +392,34 @@ final class LidModeController: ObservableObject {
 
     private func finish(_ action: LidPolicy.Action, error: String? = nil) {
         applying = false
-        if let error { message = error; return }
+        if let error {
+            message = error
+            if case .disconnect(let target) = action, API.onlineID(target) != nil {
+                recoveryStore.saveLidDisconnected(nil)
+            }
+            if action.isRecovery, recoveryRetries < 6 {
+                recoveryRetries += 1
+                retryTask?.cancel()
+                retryTask = Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(1500))
+                    guard !Task.isCancelled, let self else { return }
+                    self.policy.clearRecoveryAttempt()
+                    if self.enabled { self.recheck() }
+                    else {
+                        self.restoreIfNeeded()
+                        if !self.applying { self.recoverOrphanedIfNeeded() }
+                    }
+                }
+            }
+            observeWake()
+            return
+        }
+        recoveryRetries = 0
+        retryTask?.cancel()
+        retryTask = nil
         policy.confirm(action)
+        if case .restore = action { recoveryStore.saveLidDisconnected(nil) }
+        observeWake()
         needsUpdate = true
         onChange?()
         if !enabled { restoreIfNeeded() }

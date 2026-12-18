@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 读取 DisplayCatalog 身份和 LidReading 盖子位置。通过 CoreGraphics、CoreDisplay、MonitorPanel 和 SkyLight 查询及配置。
- * [OUTPUT]: 提供虚拟设备判定、内屏产品名、系统 EDID、设备路径、按编号定位桌面、能力快照、配置读写和内建屏恢复。自动化写入须匹配原编号与 UUID。
+ * [INPUT]: 读取 DisplayCatalog 身份、LidReading 盖子位置和 VirtualStore 已连接虚拟屏。通过 CoreGraphics、CoreDisplay、MonitorPanel 和 SkyLight 查询及配置。
+ * [OUTPUT]: 提供 DisplayRecoveryStore 持久化断屏与内建屏记录、虚拟设备强判定、内屏产品名、系统 EDID、设备路径、按编号定位桌面、能力快照、配置读写和漏报兜底重连。自动化写入须匹配原编号与 UUID。
  * [POS]: Advanced 的系统边界。DisplayTrial 只保留设备身份与设置值，不持有易过期的系统对象。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -27,10 +27,62 @@ struct AdvancedCapabilities {
     var peakHeadroom: CGFloat?
 }
 
-struct DisplayEndpoint: Equatable {
+struct DisplayEndpoint: Equatable, Codable {
     let id: CGDirectDisplayID
     let uuid: String
     let name: String
+}
+
+// MARK: - 持久化断屏与内建屏记录，供崩溃、重启或唤醒后兜底恢复
+struct DisplayRecoveryStore {
+    static let lidDisconnectedKey = "lidDisconnectedDisplay.v1"
+    static let manualDisconnectedKey = "manualDisconnectedDisplays.v1"
+    static let lastBuiltInKey = "lastBuiltInDisplay.v1"
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    func loadLidDisconnected() -> DisplayEndpoint? {
+        load(DisplayEndpoint.self, forKey: Self.lidDisconnectedKey)
+    }
+
+    func saveLidDisconnected(_ display: DisplayEndpoint?) {
+        save(display, forKey: Self.lidDisconnectedKey)
+    }
+
+    func loadManualDisconnected() -> [DisplayEndpoint] {
+        load([DisplayEndpoint].self, forKey: Self.manualDisconnectedKey) ?? []
+    }
+
+    func saveManualDisconnected(_ displays: [DisplayEndpoint]) {
+        if displays.isEmpty { defaults.removeObject(forKey: Self.manualDisconnectedKey) }
+        else { save(displays, forKey: Self.manualDisconnectedKey) }
+    }
+
+    func loadLastBuiltIn() -> DisplayEndpoint? {
+        load(DisplayEndpoint.self, forKey: Self.lastBuiltInKey)
+    }
+
+    func recordBuiltIn(_ display: DisplayEndpoint) {
+        guard loadLastBuiltIn() != display else { return }
+        save(display, forKey: Self.lastBuiltInKey)
+    }
+
+    private func load<T: Decodable>(_ type: T.Type, forKey key: String) -> T? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    private func save<T: Encodable>(_ value: T?, forKey key: String) {
+        guard let value, let data = try? JSONEncoder().encode(value) else {
+            defaults.removeObject(forKey: key)
+            return
+        }
+        defaults.set(data, forKey: key)
+    }
 }
 
 enum AdvancedSetting: Equatable {
@@ -137,6 +189,7 @@ enum AdvancedDisplayAPI {
     private typealias CopyInfo = @convention(c) (CGDirectDisplayID) -> Unmanaged<CFDictionary>?
     private typealias SetEnabled = @convention(c) (CGDisplayConfigRef, CGDirectDisplayID, Bool) -> CGError
     private typealias List = @convention(c) (UInt32, UnsafeMutablePointer<UInt32>, UnsafeMutablePointer<UInt32>) -> CGError
+    nonisolated static let macBentoVirtualVendor: UInt32 = 0x3C44
     private static let core = dlopen("/System/Library/Frameworks/CoreDisplay.framework/CoreDisplay", RTLD_LAZY)
     private static let sky = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
     private static let setEnabled: SetEnabled? = symbol(sky, "SLSConfigureDisplayEnabled")
@@ -159,16 +212,36 @@ enum AdvancedDisplayAPI {
         return DisplayEndpoint(id: id, uuid: uuid, name: screen(id)?.localizedName ?? "显示器 \(id)")
     }
 
-    // NSScreen 只列出可放置窗口的桌面。断开或镜像的内建屏仍可留在系统清单里。
-    static func missingBuiltIn(among desktops: [DisplayInfo]) -> BuiltInRecovery? {
+    // NSScreen 只列出可放置窗口的桌面。断开或镜像的内建屏仍可留在系统清单里，漏报时回退持久化记录。
+    static func missingBuiltIn(among desktops: [DisplayInfo],
+                               defaults: UserDefaults = .standard) -> BuiltInRecovery? {
         guard !desktops.contains(where: \.builtIn) else { return nil }
+        let store = DisplayRecoveryStore(defaults: defaults)
+        let lidSaved = store.loadLidDisconnected()
+        let lastBuiltIn = store.loadLastBuiltIn()
+        let manualBuiltIns = store.loadManualDisconnected().filter {
+            CGDisplayIsBuiltin($0.id) == 1 || (lastBuiltIn != nil && $0.uuid == lastBuiltIn?.uuid)
+        }
+        var candidates = [DisplayEndpoint]()
+        for item in [lidSaved].compactMap({ $0 }) + manualBuiltIns + [lastBuiltIn].compactMap({ $0 }) {
+            if !candidates.contains(where: { $0.uuid == item.uuid && $0.id == item.id }) {
+                candidates.append(item)
+            }
+        }
         for id in allDisplayIDs() where CGDisplayIsBuiltin(id) == 1 {
-            guard let uuid = DisplayCatalog.identity(id),
-                  !desktops.contains(where: { $0.id == id || $0.uuid == uuid }) else { continue }
+            let uuid = DisplayCatalog.identity(id) ?? candidates.first(where: { $0.id == id })?.uuid
+            guard let uuid, !desktops.contains(where: { $0.id == id || $0.uuid == uuid }) else { continue }
             return BuiltInRecovery(id: id, uuid: uuid, builtIn: Int32(truncatingIfNeeded: CGDisplayIsBuiltin(id)),
                                    online: Int32(truncatingIfNeeded: CGDisplayIsOnline(id)),
                                    mirrored: Int32(truncatingIfNeeded: CGDisplayIsInMirrorSet(id)),
                                    lid: LidReading.read(), canEnable: setEnabled != nil)
+        }
+        for candidate in candidates where candidate.id != 0 {
+            guard !desktops.contains(where: { $0.id == candidate.id || $0.uuid == candidate.uuid }),
+                  !DisplayCatalog.isOnline(candidate.id) else { continue }
+            if let actual = DisplayCatalog.identity(candidate.id), actual != candidate.uuid { continue }
+            return BuiltInRecovery(id: candidate.id, uuid: candidate.uuid, builtIn: 1, online: 0,
+                                   mirrored: 0, lid: LidReading.read(), canEnable: setEnabled != nil)
         }
         return nil
     }
@@ -184,11 +257,16 @@ enum AdvancedDisplayAPI {
     static func isVirtual(_ id: CGDirectDisplayID) -> Bool? {
         guard DisplayCatalog.isOnline(id) else { return nil }
         if CGDisplayIsBuiltin(id) == 1 { return false }
+        let vendorID = CGDisplayVendorNumber(id)
+        let owned = VirtualStore.shared.connections.values.contains { $0.displayID == id }
+        if owned || vendorID == macBentoVirtualVendor { return true }
         guard let info = copyInfo?(id)?.takeRetainedValue() as? [String: Any] else { return nil }
-        return virtualState(info)
+        return virtualState(info, vendorID: vendorID, ownedVirtual: owned)
     }
 
-    nonisolated static func virtualState(_ info: [String: Any]) -> Bool? {
+    nonisolated static func virtualState(_ info: [String: Any], vendorID: UInt32 = 0,
+                                         ownedVirtual: Bool = false) -> Bool? {
+        if ownedVirtual || vendorID == macBentoVirtualVendor { return true }
         if info["kCGDisplayIsAirPlay"] as? Bool == true || info["kCGDisplayIsSidecar"] as? Bool == true {
             return true
         }
@@ -271,12 +349,24 @@ enum AdvancedDisplayAPI {
         try panel.set(value)
     }
 
+    nonisolated static func reconnectDisplayID(for target: DisplayEndpoint, allIDs: [CGDirectDisplayID],
+                                               identity: (CGDirectDisplayID) -> String?,
+                                               isOnline: (CGDirectDisplayID) -> Bool) -> CGDirectDisplayID? {
+        if let match = allIDs.first(where: { identity($0) == target.uuid }) { return match }
+        if let match = allIDs.first(where: { $0 == target.id && identity($0) == nil }) { return match }
+        if target.id != 0, !isOnline(target.id) {
+            let current = identity(target.id)
+            if current == nil || current == target.uuid { return target.id }
+        }
+        return nil
+    }
+
     static func apply(_ value: AdvancedSetting, to target: DisplayEndpoint) throws {
         if value == .connected(true) {
             guard onlineID(target) == nil else { return }
-            let ids = allDisplayIDs()
-            guard let id = ids.first(where: { DisplayCatalog.identity($0) == target.uuid })
-                ?? ids.first(where: { $0 == target.id && DisplayCatalog.identity($0) == nil }) else {
+            guard let id = reconnectDisplayID(for: target, allIDs: allDisplayIDs(),
+                                              identity: DisplayCatalog.identity,
+                                              isOnline: DisplayCatalog.isOnline) else {
                 throw AdvancedDisplayError("系统找不到原来的屏幕。请重新插拔信号线，或退出应用恢复连接。")
             }
             return try configure(id, enabled: true)
@@ -332,6 +422,8 @@ enum AdvancedDisplayAPI {
                   other != id, CGDisplayIsActive(other) == 1, DisplayCatalog.isOnline(other),
                   CGDisplayIsAsleep(other) == 0, CGDisplayIsInMirrorSet(other) == 0 else { return false }
             if CGDisplayIsBuiltin(other) != 0 { return true }
+            if VirtualStore.shared.connections.values.contains(where: { $0.displayID == other }) ||
+               CGDisplayVendorNumber(other) == macBentoVirtualVendor { return false }
             guard let info = copyInfo?(other)?.takeRetainedValue() as? [String: Any] else { return false }
             return isPhysicalDisplay(info)
         }
